@@ -276,36 +276,6 @@ export default function AuditOperationsDashboard({
         </div>
       </div>
 
-      {/* 4 KPI Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px' }}>
-        <div style={{ backgroundColor: '#14245C', color: '#ffffff', borderRadius: '18px', padding: '18px 20px' }}>
-          <div style={{ fontSize: '11px', fontWeight: '700', color: '#94a3b8', textTransform: 'uppercase' }}>Non-academic avg score</div>
-          <div style={{ fontSize: '26px', fontWeight: '800', marginTop: '6px' }}>{kpis.avgPct}%</div>
-          <div style={{ fontSize: '11.5px', color: '#cbd5e1', marginTop: '4px' }}>{kpis.naCount} departments audited</div>
-        </div>
-        <div style={{ backgroundColor: '#ffffff', border: '1px solid #E1E6F2', borderTop: '4px solid #18A058', borderRadius: '18px', padding: '18px 20px' }}>
-          <div style={{ fontSize: '11px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase' }}>Audit schedule</div>
-          <div style={{ fontSize: '26px', fontWeight: '800', color: '#0F6B3A', marginTop: '6px' }}>{kpis.schDone} / {kpis.schTotal}</div>
-          <div style={{ width: '100%', height: '6px', borderRadius: '9999px', backgroundColor: '#E4F6EC', marginTop: '8px', overflow: 'hidden' }}>
-            <div style={{ width: `${kpis.schTotal > 0 ? Math.round((kpis.schDone / kpis.schTotal) * 100) : 0}%`, height: '100%', backgroundColor: '#18A058', borderRadius: '9999px' }} />
-          </div>
-          <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '6px' }}>Scheduled audits completed</div>
-        </div>
-        <div style={{ backgroundColor: '#ffffff', border: '1px solid #E1E6F2', borderTop: '4px solid #D6455D', borderRadius: '18px', padding: '18px 20px' }}>
-          <div style={{ fontSize: '11px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase' }}>NC tracker 2026</div>
-          <div style={{ fontSize: '26px', fontWeight: '800', color: '#A32626', marginTop: '6px' }}>{kpis.ncOpen} open</div>
-          <div style={{ width: '100%', height: '6px', borderRadius: '9999px', backgroundColor: '#FBE3E3', marginTop: '8px', overflow: 'hidden' }}>
-            <div style={{ width: `${kpis.ncTotal > 0 ? Math.round((kpis.ncClosed / kpis.ncTotal) * 100) : 0}%`, height: '100%', backgroundColor: '#18A058', borderRadius: '9999px' }} />
-          </div>
-          <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '6px' }}>{kpis.ncClosed} closed of {kpis.ncTotal} total</div>
-        </div>
-        <div style={{ backgroundColor: '#ffffff', border: '1px solid #E1E6F2', borderTop: '4px solid #2F4BB8', borderRadius: '18px', padding: '18px 20px' }}>
-          <div style={{ fontSize: '11px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase' }}>Internal audit avg</div>
-          <div style={{ fontSize: '26px', fontWeight: '800', color: '#14245C', marginTop: '6px' }}>{kpis.intAvg}</div>
-          <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '6px' }}>{kpis.intDone} / {kpis.intTotal} completed</div>
-        </div>
-      </div>
-
       {/* 4-Topic Switcher & Live Table */}
       <div style={{ backgroundColor: '#ffffff', borderRadius: '20px', border: '1px solid #E1E6F2', overflow: 'hidden', boxShadow: '0 2px 10px rgba(20, 36, 92, 0.04)' }}>
         <div style={{ padding: '14px 20px', borderBottom: '1px solid #E1E6F2', display: 'flex', gap: '8px', flexWrap: 'wrap', backgroundColor: '#F7F9FD' }}>
