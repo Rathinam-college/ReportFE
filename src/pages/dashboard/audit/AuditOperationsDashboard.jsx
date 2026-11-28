@@ -24,6 +24,7 @@ export default function AuditOperationsDashboard({
 }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [activeTopic, setActiveTopic] = useState('non_academic_report');
+  const [showCategoryScores, setShowCategoryScores] = useState(false);
   const [loading, setLoading] = useState(false);
   const [summaryData, setSummaryData] = useState({
     non_academic_report: [],
@@ -89,10 +90,10 @@ export default function AuditOperationsDashboard({
   );
 
   const topics = [
-    { id: 'non_academic_report', label: `Non-Academic Report (${summaryData.non_academic_report.length})` },
-    { id: 'non_academic_schedule', label: `Audit Schedule (${summaryData.non_academic_schedule.length})` },
-    { id: 'nc_tracker', label: `NC Tracker 2026 (${summaryData.nc_tracker.length})` },
-    { id: 'internal_report', label: `Internal Audit Report (${summaryData.internal_report.length})` }
+    { id: 'non_academic_report', label: 'Non-academic report', count: summaryData.non_academic_report.length },
+    { id: 'non_academic_schedule', label: 'Audit schedule', count: summaryData.non_academic_schedule.length },
+    { id: 'nc_tracker', label: 'NC tracker 2026', count: summaryData.nc_tracker.length },
+    { id: 'internal_report', label: 'Internal audit report', count: summaryData.internal_report.length }
   ];
 
   const getStatusStyle = (status) => {
@@ -139,21 +140,21 @@ export default function AuditOperationsDashboard({
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                 <h1 style={{ fontSize: '20px', fontWeight: '800', color: '#14245C', margin: 0, letterSpacing: '-0.02em' }}>
-                  Audit Operations &amp; Compliance Dashboard
+                  Audit Operations and Compliance Dashboard
                 </h1>
                 <span style={{
                   fontSize: '11px',
                   fontWeight: '700',
                   padding: '3px 10px',
                   borderRadius: '9999px',
-                  backgroundColor: '#EAF0FF',
-                  color: '#2F4BB8'
+                  backgroundColor: '#E4F6EC',
+                  color: '#0F6B3A'
                 }}>
-                  Audit &amp; Compliance
+                  Audit and compliance
                 </span>
               </div>
               <p style={{ fontSize: '12.5px', color: '#64748b', margin: '3px 0 0 0', fontWeight: '500' }}>
-                Non-Academic Audit · Schedule · NC Tracker 2026 · Internal Audit Department Wise
+                Non-academic audit · schedule · NC tracker 2026 · internal audit department wise
               </p>
             </div>
           </div>
@@ -166,7 +167,8 @@ export default function AuditOperationsDashboard({
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '6px',
-                padding: '9px 14px',
+                minHeight: '38px',
+                padding: '8px 14px',
                 borderRadius: '10px',
                 backgroundColor: '#ffffff',
                 border: '1px solid #E1E6F2',
@@ -187,7 +189,8 @@ export default function AuditOperationsDashboard({
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '6px',
-                padding: '9px 16px',
+                minHeight: '38px',
+                padding: '8px 16px',
                 borderRadius: '10px',
                 backgroundColor: '#F5A524',
                 border: 'none',
@@ -197,7 +200,7 @@ export default function AuditOperationsDashboard({
                 cursor: 'pointer'
               }}
             >
-              <span>Open Data Entry</span>
+              <span>Open data entry</span>
               <ArrowUpRight size={14} />
             </button>
           </div>
@@ -212,8 +215,8 @@ export default function AuditOperationsDashboard({
               type="button"
               onClick={() => setActivePeriod('all')}
               style={{
-                minHeight: '34px',
-                padding: '5px 14px',
+                minHeight: '36px',
+                padding: '6px 14px',
                 borderRadius: '9999px',
                 border: isAllMonths ? '1px solid #14245C' : '1px solid #E1E6F2',
                 backgroundColor: isAllMonths ? '#14245C' : '#ffffff',
@@ -233,8 +236,8 @@ export default function AuditOperationsDashboard({
                   type="button"
                   onClick={() => setActivePeriod(String(p.id))}
                   style={{
-                    minHeight: '34px',
-                    padding: '5px 14px',
+                    minHeight: '36px',
+                    padding: '6px 14px',
                     borderRadius: '9999px',
                     border: isSel ? '1px solid #14245C' : '1px solid #E1E6F2',
                     backgroundColor: isSel ? '#14245C' : '#ffffff',
@@ -254,11 +257,13 @@ export default function AuditOperationsDashboard({
             <Search size={14} color="#64748b" style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)' }} />
             <input
               type="text"
+              aria-label="Search department or NC"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search department or NC..."
+              placeholder="Search department or NC…"
               style={{
                 width: '100%',
+                minHeight: '38px',
                 padding: '7px 12px 7px 32px',
                 borderRadius: '10px',
                 border: '1px solid #E1E6F2',
@@ -273,30 +278,36 @@ export default function AuditOperationsDashboard({
 
       {/* 4 KPI Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px' }}>
-        <div style={{ backgroundColor: '#14245C', color: '#ffffff', borderRadius: '16px', padding: '18px 20px' }}>
-          <div style={{ fontSize: '11px', fontWeight: '700', color: '#94a3b8', textTransform: 'uppercase' }}>Non-Academic Avg Score</div>
+        <div style={{ backgroundColor: '#14245C', color: '#ffffff', borderRadius: '18px', padding: '18px 20px' }}>
+          <div style={{ fontSize: '11px', fontWeight: '700', color: '#94a3b8', textTransform: 'uppercase' }}>Non-academic avg score</div>
           <div style={{ fontSize: '26px', fontWeight: '800', marginTop: '6px' }}>{kpis.avgPct}%</div>
           <div style={{ fontSize: '11.5px', color: '#cbd5e1', marginTop: '4px' }}>{kpis.naCount} departments audited</div>
         </div>
-        <div style={{ backgroundColor: '#ffffff', border: '1px solid #E1E6F2', borderTop: '4px solid #18A058', borderRadius: '16px', padding: '18px 20px' }}>
-          <div style={{ fontSize: '11px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase' }}>Audit Schedule</div>
+        <div style={{ backgroundColor: '#ffffff', border: '1px solid #E1E6F2', borderTop: '4px solid #18A058', borderRadius: '18px', padding: '18px 20px' }}>
+          <div style={{ fontSize: '11px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase' }}>Audit schedule</div>
           <div style={{ fontSize: '26px', fontWeight: '800', color: '#0F6B3A', marginTop: '6px' }}>{kpis.schDone} / {kpis.schTotal}</div>
-          <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '4px' }}>Scheduled audits completed</div>
+          <div style={{ width: '100%', height: '6px', borderRadius: '9999px', backgroundColor: '#E4F6EC', marginTop: '8px', overflow: 'hidden' }}>
+            <div style={{ width: `${kpis.schTotal > 0 ? Math.round((kpis.schDone / kpis.schTotal) * 100) : 0}%`, height: '100%', backgroundColor: '#18A058', borderRadius: '9999px' }} />
+          </div>
+          <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '6px' }}>Scheduled audits completed</div>
         </div>
-        <div style={{ backgroundColor: '#ffffff', border: '1px solid #E1E6F2', borderTop: '4px solid #D6455D', borderRadius: '16px', padding: '18px 20px' }}>
-          <div style={{ fontSize: '11px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase' }}>NC Tracker 2026</div>
-          <div style={{ fontSize: '26px', fontWeight: '800', color: '#A32626', marginTop: '6px' }}>{kpis.ncOpen} Open</div>
-          <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '4px' }}>{kpis.ncClosed} closed of {kpis.ncTotal} total</div>
+        <div style={{ backgroundColor: '#ffffff', border: '1px solid #E1E6F2', borderTop: '4px solid #D6455D', borderRadius: '18px', padding: '18px 20px' }}>
+          <div style={{ fontSize: '11px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase' }}>NC tracker 2026</div>
+          <div style={{ fontSize: '26px', fontWeight: '800', color: '#A32626', marginTop: '6px' }}>{kpis.ncOpen} open</div>
+          <div style={{ width: '100%', height: '6px', borderRadius: '9999px', backgroundColor: '#FBE3E3', marginTop: '8px', overflow: 'hidden' }}>
+            <div style={{ width: `${kpis.ncTotal > 0 ? Math.round((kpis.ncClosed / kpis.ncTotal) * 100) : 0}%`, height: '100%', backgroundColor: '#18A058', borderRadius: '9999px' }} />
+          </div>
+          <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '6px' }}>{kpis.ncClosed} closed of {kpis.ncTotal} total</div>
         </div>
-        <div style={{ backgroundColor: '#ffffff', border: '1px solid #E1E6F2', borderTop: '4px solid #2F4BB8', borderRadius: '16px', padding: '18px 20px' }}>
-          <div style={{ fontSize: '11px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase' }}>Internal Audit Avg</div>
+        <div style={{ backgroundColor: '#ffffff', border: '1px solid #E1E6F2', borderTop: '4px solid #2F4BB8', borderRadius: '18px', padding: '18px 20px' }}>
+          <div style={{ fontSize: '11px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase' }}>Internal audit avg</div>
           <div style={{ fontSize: '26px', fontWeight: '800', color: '#14245C', marginTop: '6px' }}>{kpis.intAvg}</div>
-          <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '4px' }}>{kpis.intDone} / {kpis.intTotal} completed</div>
+          <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '6px' }}>{kpis.intDone} / {kpis.intTotal} completed</div>
         </div>
       </div>
 
       {/* 4-Topic Switcher & Live Table */}
-      <div style={{ backgroundColor: '#ffffff', borderRadius: '18px', border: '1px solid #E1E6F2', overflow: 'hidden', boxShadow: '0 2px 10px rgba(20, 36, 92, 0.04)' }}>
+      <div style={{ backgroundColor: '#ffffff', borderRadius: '20px', border: '1px solid #E1E6F2', overflow: 'hidden', boxShadow: '0 2px 10px rgba(20, 36, 92, 0.04)' }}>
         <div style={{ padding: '14px 20px', borderBottom: '1px solid #E1E6F2', display: 'flex', gap: '8px', flexWrap: 'wrap', backgroundColor: '#F7F9FD' }}>
           {topics.map((t) => {
             const isSel = activeTopic === t.id;
@@ -306,9 +317,12 @@ export default function AuditOperationsDashboard({
                 type="button"
                 onClick={() => setActiveTopic(t.id)}
                 style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '8px',
                   minHeight: '36px',
                   padding: '6px 14px',
-                  borderRadius: '9px',
+                  borderRadius: '9999px',
                   border: isSel ? '1px solid #14245C' : '1px solid #E1E6F2',
                   backgroundColor: isSel ? '#14245C' : '#ffffff',
                   color: isSel ? '#ffffff' : '#334155',
@@ -317,162 +331,351 @@ export default function AuditOperationsDashboard({
                   cursor: 'pointer'
                 }}
               >
-                {t.label}
+                <span>{t.label}</span>
+                <span style={{
+                  fontSize: '11px',
+                  fontWeight: '800',
+                  padding: '2px 7px',
+                  borderRadius: '9999px',
+                  backgroundColor: isSel ? 'rgba(255,255,255,0.2)' : '#F3F5FA',
+                  color: isSel ? '#F5A524' : '#475569'
+                }}>
+                  {t.count}
+                </span>
               </button>
             );
           })}
         </div>
 
-        <div style={{ overflowX: 'auto', padding: '16px 20px' }}>
+        <div style={{ overflowX: 'auto', padding: '18px 20px' }}>
           {loading ? (
             <div style={{ padding: '40px', textAlign: 'center', color: '#64748b', fontSize: '13px' }}>Loading Audit records...</div>
           ) : (
             <>
               {activeTopic === 'non_academic_report' && (
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px', minWidth: '1150px' }}>
-                  <thead>
-                    <tr style={{ backgroundColor: '#14245C', color: '#ffffff' }}>
-                      <th style={{ padding: '10px 8px' }}>Sl.no</th>
-                      <th style={{ padding: '10px 10px', textAlign: 'left' }}>Department / Function</th>
-                      <th style={{ padding: '10px 10px', textAlign: 'left' }}>Auditee(s)</th>
-                      {SCORE_COLS.map((c) => <th key={c.key} style={{ padding: '10px 6px', textAlign: 'center' }}>{c.label}</th>)}
-                      <th style={{ padding: '10px 8px', textAlign: 'right', backgroundColor: '#FFF1DD', color: '#8A4A00' }}>Total</th>
-                      <th style={{ padding: '10px 8px', textAlign: 'right', backgroundColor: '#FFF1DD', color: '#8A4A00' }}>Score %</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filterByDept(summaryData.non_academic_report).length === 0 ? (
-                      <tr><td colSpan={15} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No Non-Academic Audit Report entries recorded for this period.</td></tr>
-                    ) : filterByDept(summaryData.non_academic_report).map((r, i) => (
-                      <tr key={r.id || i} style={{ borderBottom: '1px solid #E1E6F2' }}>
-                        <td style={{ padding: '9px 8px', textAlign: 'center', fontWeight: '700' }}>{r.s_no || i + 1}</td>
-                        <td style={{ padding: '9px 10px', fontWeight: '700', color: '#14245C' }}>{r.department}</td>
-                        <td style={{ padding: '9px 10px', color: '#475569' }}>{r.auditees || '—'}</td>
-                        {SCORE_COLS.map((c) => <td key={c.key} style={{ padding: '9px 6px', textAlign: 'center', fontWeight: '600' }}>{r[c.key] || '—'}</td>)}
-                        <td style={{ padding: '9px 8px', textAlign: 'right', fontWeight: '800', color: '#14245C', backgroundColor: '#FFFDF5' }}>{r.total_score}</td>
-                        <td style={{ padding: '9px 8px', textAlign: 'right', fontWeight: '800', color: '#0F6B3A', backgroundColor: '#FFFDF5' }}>{r.score_pct}%</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
+                    <div>
+                      <h2 style={{ fontSize: '15.5px', fontWeight: '800', color: '#14245C', margin: 0 }}>
+                        Non-academic audit consolidated report
+                      </h2>
+                      <p style={{ fontSize: '12px', color: '#64748b', margin: '2px 0 0 0' }}>
+                        Department-wise compliance score summary
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowCategoryScores(s => !s)}
+                      style={{
+                        minHeight: '36px',
+                        padding: '6px 14px',
+                        borderRadius: '10px',
+                        border: '1px solid #14245C',
+                        backgroundColor: showCategoryScores ? '#14245C' : '#ffffff',
+                        color: showCategoryScores ? '#ffffff' : '#14245C',
+                        fontSize: '12px',
+                        fontWeight: '700',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      {showCategoryScores ? 'Hide category scores' : 'Show category scores'}
+                    </button>
+                  </div>
+
+                  <div style={{ overflowX: 'auto' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px', minWidth: showCategoryScores ? '1150px' : '720px' }}>
+                      <thead>
+                        <tr style={{ backgroundColor: '#14245C', color: '#ffffff' }}>
+                          <th style={{ padding: '10px 8px' }}>Sl.no</th>
+                          <th style={{ padding: '10px 10px', textAlign: 'left' }}>Department / function</th>
+                          <th style={{ padding: '10px 10px', textAlign: 'left' }}>Auditee(s)</th>
+                          {showCategoryScores && SCORE_COLS.map((c) => <th key={c.key} style={{ padding: '10px 6px', textAlign: 'center' }}>{c.label}</th>)}
+                          <th style={{ padding: '10px 10px', textAlign: 'right' }}>Total</th>
+                          <th style={{ padding: '10px 12px', textAlign: 'left', minWidth: '170px' }}>Score %</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filterByDept(summaryData.non_academic_report).length === 0 ? (
+                          <tr><td colSpan={showCategoryScores ? 15 : 5} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No Non-Academic Audit Report entries recorded for this period.</td></tr>
+                        ) : filterByDept(summaryData.non_academic_report).map((r, i) => {
+                          const pctNum = Number(r.score_pct || 0);
+                          const barColor = pctNum >= 90 ? '#0F6B3A' : (pctNum >= 70 ? '#8A4A00' : '#A32626');
+                          const pillBg = pctNum >= 90 ? '#E4F6EC' : (pctNum >= 70 ? '#FFF1DD' : '#FBE3E3');
+                          return (
+                            <tr key={r.id || i} style={{ borderBottom: '1px solid #E1E6F2' }}>
+                              <td style={{ padding: '9px 8px', textAlign: 'center', fontWeight: '700' }}>{r.s_no || i + 1}</td>
+                              <td style={{ padding: '9px 10px', fontWeight: '700', color: '#14245C' }}>{r.department}</td>
+                              <td style={{ padding: '9px 10px', color: '#475569' }}>{r.auditees || '—'}</td>
+                              {showCategoryScores && SCORE_COLS.map((c) => <td key={c.key} style={{ padding: '9px 6px', textAlign: 'center', fontWeight: '600' }}>{r[c.key] || '—'}</td>)}
+                              <td style={{ padding: '9px 10px', textAlign: 'right', fontWeight: '800', color: '#14245C' }}>{r.total_score}</td>
+                              <td style={{ padding: '9px 12px' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                  <div style={{ flex: 1, height: '7px', borderRadius: '9999px', backgroundColor: '#F3F5FA', overflow: 'hidden' }}>
+                                    <div style={{ width: `${Math.min(100, Math.max(0, pctNum))}%`, height: '100%', backgroundColor: barColor, borderRadius: '9999px' }} />
+                                  </div>
+                                  <span style={{ padding: '2px 8px', borderRadius: '9999px', fontSize: '11.5px', fontWeight: '800', backgroundColor: pillBg, color: barColor, whiteSpace: 'nowrap' }}>
+                                    {r.score_pct}%
+                                  </span>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
               )}
 
               {activeTopic === 'non_academic_schedule' && (
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px', minWidth: '900px' }}>
-                  <thead>
-                    <tr style={{ backgroundColor: '#14245C', color: '#ffffff' }}>
-                      <th style={{ padding: '10px 8px' }}>Sl.no</th>
-                      <th style={{ padding: '10px 10px', textAlign: 'left' }}>Department / Function</th>
-                      <th style={{ padding: '10px 10px', textAlign: 'left' }}>Auditee(s)</th>
-                      <th style={{ padding: '10px 10px', textAlign: 'left' }}>Planned Date</th>
-                      <th style={{ padding: '10px 10px', textAlign: 'left' }}>Time</th>
-                      <th style={{ padding: '10px 10px', textAlign: 'left' }}>Auditor(s)</th>
-                      <th style={{ padding: '10px 10px', textAlign: 'left' }}>Status as on date</th>
-                      <th style={{ padding: '10px 10px', textAlign: 'left' }}>Remarks</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filterByDept(summaryData.non_academic_schedule).length === 0 ? (
-                      <tr><td colSpan={8} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No Audit Schedule entries recorded for this period.</td></tr>
-                    ) : filterByDept(summaryData.non_academic_schedule).map((r, i) => {
-                      const st = getStatusStyle(r.status);
-                      return (
-                        <tr key={r.id || i} style={{ borderBottom: '1px solid #E1E6F2' }}>
-                          <td style={{ padding: '9px 8px', textAlign: 'center', fontWeight: '700' }}>{r.s_no || i + 1}</td>
-                          <td style={{ padding: '9px 10px', fontWeight: '700', color: '#14245C' }}>{r.department}</td>
-                          <td style={{ padding: '9px 10px', color: '#475569' }}>{r.auditees || '—'}</td>
-                          <td style={{ padding: '9px 10px' }}>{r.planned_date || '—'}</td>
-                          <td style={{ padding: '9px 10px' }}>{r.time_slot || '—'}</td>
-                          <td style={{ padding: '9px 10px' }}>{r.auditors || '—'}</td>
-                          <td style={{ padding: '9px 10px' }}>
-                            <span style={{ padding: '3px 10px', borderRadius: '999px', fontSize: '11.5px', fontWeight: '700', backgroundColor: st.bg, color: st.color }}>
-                              {r.status || 'Pending'}
-                            </span>
-                          </td>
-                          <td style={{ padding: '9px 10px', color: '#475569' }}>{r.remarks || '—'}</td>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
+                    <h2 style={{ fontSize: '15.5px', fontWeight: '800', color: '#14245C', margin: 0 }}>
+                      Non-academic audit schedule
+                    </h2>
+                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                      <span style={{ padding: '4px 12px', borderRadius: '9999px', fontSize: '12px', fontWeight: '800', backgroundColor: '#E4F6EC', color: '#0F6B3A' }}>
+                        {kpis.schDone} completed
+                      </span>
+                      <span style={{ padding: '4px 12px', borderRadius: '9999px', fontSize: '12px', fontWeight: '800', backgroundColor: '#FFF1DD', color: '#8A4A00' }}>
+                        {Math.max(0, kpis.schTotal - kpis.schDone)} in progress
+                      </span>
+                    </div>
+                  </div>
+                  <div style={{ overflowX: 'auto' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px', minWidth: '900px' }}>
+                      <thead>
+                        <tr style={{ backgroundColor: '#14245C', color: '#ffffff' }}>
+                          <th style={{ padding: '10px 8px' }}>Sl.no</th>
+                          <th style={{ padding: '10px 10px', textAlign: 'left' }}>Department / function</th>
+                          <th style={{ padding: '10px 10px', textAlign: 'left' }}>Auditee(s)</th>
+                          <th style={{ padding: '10px 10px', textAlign: 'left' }}>Planned date</th>
+                          <th style={{ padding: '10px 10px', textAlign: 'left' }}>Time</th>
+                          <th style={{ padding: '10px 10px', textAlign: 'left' }}>Auditor(s)</th>
+                          <th style={{ padding: '10px 10px', textAlign: 'left' }}>Status as on date</th>
+                          <th style={{ padding: '10px 10px', textAlign: 'left' }}>Remarks</th>
                         </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                      </thead>
+                      <tbody>
+                        {filterByDept(summaryData.non_academic_schedule).length === 0 ? (
+                          <tr><td colSpan={8} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No Audit Schedule entries recorded for this period.</td></tr>
+                        ) : filterByDept(summaryData.non_academic_schedule).map((r, i) => {
+                          const st = getStatusStyle(r.status);
+                          return (
+                            <tr key={r.id || i} style={{ borderBottom: '1px solid #E1E6F2' }}>
+                              <td style={{ padding: '9px 8px', textAlign: 'center', fontWeight: '700' }}>{r.s_no || i + 1}</td>
+                              <td style={{ padding: '9px 10px', fontWeight: '700', color: '#14245C' }}>{r.department}</td>
+                              <td style={{ padding: '9px 10px', color: '#475569' }}>{r.auditees || '—'}</td>
+                              <td style={{ padding: '9px 10px' }}>{r.planned_date || '—'}</td>
+                              <td style={{ padding: '9px 10px' }}>{r.time_slot || '—'}</td>
+                              <td style={{ padding: '9px 10px' }}>{r.auditors || '—'}</td>
+                              <td style={{ padding: '9px 10px' }}>
+                                <span style={{ padding: '3px 10px', borderRadius: '999px', fontSize: '11.5px', fontWeight: '700', backgroundColor: st.bg, color: st.color }}>
+                                  {r.status || 'Pending'}
+                                </span>
+                              </td>
+                              <td style={{ padding: '9px 10px', color: '#475569' }}>{r.remarks || '—'}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
               )}
 
               {activeTopic === 'nc_tracker' && (
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px', minWidth: '1050px' }}>
-                  <thead>
-                    <tr style={{ backgroundColor: '#14245C', color: '#ffffff' }}>
-                      <th style={{ padding: '10px 8px' }}>NC No</th>
-                      <th style={{ padding: '10px 10px', textAlign: 'left' }}>Department</th>
-                      <th style={{ padding: '10px 10px', textAlign: 'left' }}>Area</th>
-                      <th style={{ padding: '10px 10px', textAlign: 'left' }}>NC Description</th>
-                      <th style={{ padding: '10px 10px', textAlign: 'left' }}>Severity</th>
-                      <th style={{ padding: '10px 10px', textAlign: 'left' }}>Corrective Action</th>
-                      <th style={{ padding: '10px 10px', textAlign: 'left' }}>Responsible</th>
-                      <th style={{ padding: '10px 10px', textAlign: 'left' }}>Target Date</th>
-                      <th style={{ padding: '10px 10px', textAlign: 'left' }}>Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filterByDept(summaryData.nc_tracker).length === 0 ? (
-                      <tr><td colSpan={9} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No Non-Conformity records for this period.</td></tr>
-                    ) : filterByDept(summaryData.nc_tracker).map((r, i) => {
-                      const st = getStatusStyle(r.status);
-                      return (
-                        <tr key={r.id || i} style={{ borderBottom: '1px solid #E1E6F2' }}>
-                          <td style={{ padding: '9px 8px', fontWeight: '700', color: '#14245C' }}>{r.nc_no || i + 1}</td>
-                          <td style={{ padding: '9px 10px', fontWeight: '700' }}>{r.department}</td>
-                          <td style={{ padding: '9px 10px' }}>{r.area || '—'}</td>
-                          <td style={{ padding: '9px 10px', color: '#334155' }}>{r.nc_description || '—'}</td>
-                          <td style={{ padding: '9px 10px' }}>{r.severity || 'Minor'}</td>
-                          <td style={{ padding: '9px 10px', color: '#334155' }}>{r.corrective_action || '—'}</td>
-                          <td style={{ padding: '9px 10px' }}>{r.responsible_person || '—'}</td>
-                          <td style={{ padding: '9px 10px' }}>{r.target_date || '—'}</td>
-                          <td style={{ padding: '9px 10px' }}>
-                            <span style={{ padding: '3px 10px', borderRadius: '999px', fontSize: '11.5px', fontWeight: '700', backgroundColor: st.bg, color: st.color }}>
-                              {r.status || 'Open'}
-                            </span>
-                          </td>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                  {/* NC Summary Donut + Department Shortcut Chips */}
+                  {(() => {
+                    const tot = Math.max(0, kpis.ncTotal);
+                    const r = 42;
+                    const circ = 2 * Math.PI * r;
+                    const closedDash = tot > 0 ? (kpis.ncClosed / tot) * circ : 0;
+                    const openDash = tot > 0 ? (kpis.ncOpen / tot) * circ : 0;
+                    const shortcuts = [
+                      { label: 'KPM', q: 'KPM' },
+                      { label: 'RPS', q: 'RPS' },
+                      { label: 'RTC', q: 'RTC' },
+                      { label: 'Physio', q: 'Physio' },
+                      { label: 'RGU', q: 'RGU' },
+                      { label: 'Pharmacy', q: 'Pharmacy' },
+                      { label: 'ZIA', q: 'ZIA' },
+                      { label: 'TIPS', q: 'TIPS' },
+                      { label: 'IT & CCTV', q: 'IT' },
+                      { label: 'Stores', q: 'Stores' }
+                    ];
+                    return (
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '18px', padding: '16px', backgroundColor: '#F7F9FD', borderRadius: '14px', border: '1px solid #E1E6F2' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '18px', flexWrap: 'wrap' }}>
+                          <svg width="112" height="112" viewBox="0 0 112 112" role="img" aria-label={`NC tracker donut chart: ${kpis.ncOpen} in progress, ${kpis.ncClosed} closed`}>
+                            <circle cx="56" cy="56" r={r} fill="none" stroke="#E2E8F0" strokeWidth="14" />
+                            {tot > 0 && (
+                              <>
+                                <circle cx="56" cy="56" r={r} fill="none" stroke="#D6455D" strokeWidth="14" strokeDasharray={`${openDash} ${circ}`} transform="rotate(-90 56 56)" />
+                                <circle cx="56" cy="56" r={r} fill="none" stroke="#18A058" strokeWidth="14" strokeDasharray={`${closedDash} ${circ}`} strokeDashoffset={-openDash} transform="rotate(-90 56 56)" />
+                              </>
+                            )}
+                            <text x="56" y="53" textAnchor="middle" fill="#14245C" fontSize="18" fontWeight="800">{kpis.ncTotal}</text>
+                            <text x="56" y="69" textAnchor="middle" fill="#64748b" fontSize="10" fontWeight="700">Total NCs</text>
+                          </svg>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12.5px', fontWeight: '700', color: '#14245C' }}>
+                              <span style={{ width: '10px', height: '10px', borderRadius: '9999px', backgroundColor: '#D6455D', display: 'inline-block' }} />
+                              <span>In progress: {kpis.ncOpen}</span>
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12.5px', fontWeight: '700', color: '#14245C' }}>
+                              <span style={{ width: '10px', height: '10px', borderRadius: '9999px', backgroundColor: '#18A058', display: 'inline-block' }} />
+                              <span>Closed: {kpis.ncClosed}</span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', flex: 1, justifyContent: 'flex-end' }}>
+                          {shortcuts.map((sc) => {
+                            const isAct = searchTerm.toLowerCase() === sc.q.toLowerCase();
+                            return (
+                              <button
+                                key={sc.label}
+                                type="button"
+                                onClick={() => setSearchTerm(isAct ? '' : sc.q)}
+                                style={{
+                                  minHeight: '34px',
+                                  padding: '5px 12px',
+                                  borderRadius: '9999px',
+                                  border: isAct ? '1px solid #14245C' : '1px solid #D5DCEE',
+                                  backgroundColor: isAct ? '#14245C' : '#ffffff',
+                                  color: isAct ? '#ffffff' : '#334155',
+                                  fontSize: '11.5px',
+                                  fontWeight: '700',
+                                  cursor: 'pointer'
+                                }}
+                              >
+                                {sc.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  <div style={{ overflowX: 'auto' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px', minWidth: '1050px' }}>
+                      <thead>
+                        <tr style={{ backgroundColor: '#14245C', color: '#ffffff' }}>
+                          <th style={{ padding: '10px 8px' }}>NC No</th>
+                          <th style={{ padding: '10px 10px', textAlign: 'left' }}>Department</th>
+                          <th style={{ padding: '10px 10px', textAlign: 'left' }}>Area</th>
+                          <th style={{ padding: '10px 10px', textAlign: 'left' }}>NC description</th>
+                          <th style={{ padding: '10px 10px', textAlign: 'left' }}>Severity</th>
+                          <th style={{ padding: '10px 10px', textAlign: 'left' }}>Corrective action</th>
+                          <th style={{ padding: '10px 10px', textAlign: 'left' }}>Responsible</th>
+                          <th style={{ padding: '10px 10px', textAlign: 'left' }}>Target date</th>
+                          <th style={{ padding: '10px 10px', textAlign: 'left' }}>Status</th>
                         </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                      </thead>
+                      <tbody>
+                        {filterByDept(summaryData.nc_tracker).length === 0 ? (
+                          <tr><td colSpan={9} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No Non-Conformity records for this period.</td></tr>
+                        ) : filterByDept(summaryData.nc_tracker).map((r, i) => {
+                          const st = getStatusStyle(r.status);
+                          return (
+                            <tr key={r.id || i} style={{ borderBottom: '1px solid #E1E6F2' }}>
+                              <td style={{ padding: '9px 8px', fontWeight: '700', color: '#14245C' }}>{r.nc_no || i + 1}</td>
+                              <td style={{ padding: '9px 10px', fontWeight: '700' }}>{r.department}</td>
+                              <td style={{ padding: '9px 10px' }}>{r.area || '—'}</td>
+                              <td style={{ padding: '9px 10px', color: '#334155' }}>{r.nc_description || '—'}</td>
+                              <td style={{ padding: '9px 10px' }}>{r.severity || 'Minor'}</td>
+                              <td style={{ padding: '9px 10px', color: '#334155' }}>{r.corrective_action || '—'}</td>
+                              <td style={{ padding: '9px 10px' }}>{r.responsible_person || '—'}</td>
+                              <td style={{ padding: '9px 10px' }}>{r.target_date || '—'}</td>
+                              <td style={{ padding: '9px 10px' }}>
+                                <span style={{ padding: '3px 10px', borderRadius: '999px', fontSize: '11.5px', fontWeight: '700', backgroundColor: st.bg, color: st.color }}>
+                                  {r.status || 'Open'}
+                                </span>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
               )}
 
               {activeTopic === 'internal_report' && (
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' }}>
-                  <thead>
-                    <tr style={{ backgroundColor: '#14245C', color: '#ffffff' }}>
-                      <th style={{ padding: '10px 8px', width: '60px' }}>Sl.no</th>
-                      <th style={{ padding: '10px 12px', textAlign: 'left' }}>Department / Function</th>
-                      <th style={{ padding: '10px 12px', textAlign: 'left' }}>Cycle / Criteria</th>
-                      <th style={{ padding: '10px 12px', textAlign: 'left' }}>Status as on date</th>
-                      <th style={{ padding: '10px 12px', textAlign: 'right' }}>Total Scores</th>
-                      <th style={{ padding: '10px 12px', textAlign: 'left' }}>Remarks</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filterByDept(summaryData.internal_report).length === 0 ? (
-                      <tr><td colSpan={6} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No Internal Audit entries recorded for this period.</td></tr>
-                    ) : filterByDept(summaryData.internal_report).map((r, i) => {
-                      const st = getStatusStyle(r.status);
-                      return (
-                        <tr key={r.id || i} style={{ borderBottom: '1px solid #E1E6F2' }}>
-                          <td style={{ padding: '9px 8px', textAlign: 'center', fontWeight: '700' }}>{r.s_no || i + 1}</td>
-                          <td style={{ padding: '9px 12px', fontWeight: '700', color: '#14245C' }}>{r.department}</td>
-                          <td style={{ padding: '9px 12px', color: '#475569' }}>Cycle {r.cycle_no || '—'} · {r.criteria || 'QMS - 9001:2015'}</td>
-                          <td style={{ padding: '9px 12px' }}>
-                            <span style={{ padding: '3px 10px', borderRadius: '999px', fontSize: '11.5px', fontWeight: '700', backgroundColor: st.bg, color: st.color }}>
-                              {r.status || 'Pending'}
-                            </span>
-                          </td>
-                          <td style={{ padding: '9px 12px', textAlign: 'right', fontWeight: '800', color: '#14245C' }}>{r.total_scores}</td>
-                          <td style={{ padding: '9px 12px', color: '#475569' }}>{r.remarks || '—'}</td>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                  {/* Department Summary Cards Row */}
+                  {filterByDept(summaryData.internal_report).length > 0 && (
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px' }}>
+                      {filterByDept(summaryData.internal_report).map((r, i) => {
+                        const st = getStatusStyle(r.status);
+                        const isDone = String(r.status || '').toLowerCase().includes('completed');
+                        return (
+                          <div
+                            key={r.id || i}
+                            style={{
+                              backgroundColor: '#F7F9FD',
+                              borderRadius: '14px',
+                              border: '1px solid #E1E6F2',
+                              borderTop: `4px solid ${isDone ? '#18A058' : '#E5A100'}`,
+                              padding: '14px 16px',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: '8px'
+                            }}
+                          >
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                              <span style={{ fontSize: '11px', fontWeight: '800', color: '#64748b' }}>SL {r.s_no || i + 1}</span>
+                              <span style={{ padding: '2px 8px', borderRadius: '9999px', fontSize: '11px', fontWeight: '700', backgroundColor: st.bg, color: st.color }}>
+                                {r.status || 'Pending'}
+                              </span>
+                            </div>
+                            <div style={{ fontSize: '13.5px', fontWeight: '800', color: '#14245C' }}>{r.department}</div>
+                            <div style={{ fontSize: '26px', fontWeight: '800', color: '#14245C' }}>{r.total_scores}</div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  <div style={{ overflowX: 'auto' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' }}>
+                      <thead>
+                        <tr style={{ backgroundColor: '#14245C', color: '#ffffff' }}>
+                          <th style={{ padding: '10px 8px', width: '60px' }}>Sl.no</th>
+                          <th style={{ padding: '10px 12px', textAlign: 'left' }}>Department / function</th>
+                          <th style={{ padding: '10px 12px', textAlign: 'left' }}>Cycle / criteria</th>
+                          <th style={{ padding: '10px 12px', textAlign: 'left' }}>Status as on date</th>
+                          <th style={{ padding: '10px 12px', textAlign: 'right' }}>Total scores</th>
+                          <th style={{ padding: '10px 12px', textAlign: 'left' }}>Remarks</th>
                         </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                      </thead>
+                      <tbody>
+                        {filterByDept(summaryData.internal_report).length === 0 ? (
+                          <tr><td colSpan={6} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No Internal Audit entries recorded for this period.</td></tr>
+                        ) : filterByDept(summaryData.internal_report).map((r, i) => {
+                          const st = getStatusStyle(r.status);
+                          return (
+                            <tr key={r.id || i} style={{ borderBottom: '1px solid #E1E6F2' }}>
+                              <td style={{ padding: '9px 8px', textAlign: 'center', fontWeight: '700' }}>{r.s_no || i + 1}</td>
+                              <td style={{ padding: '9px 12px', fontWeight: '700', color: '#14245C' }}>{r.department}</td>
+                              <td style={{ padding: '9px 12px', color: '#475569' }}>Cycle {r.cycle_no || '—'} · {r.criteria || 'QMS - 9001:2015'}</td>
+                              <td style={{ padding: '9px 12px' }}>
+                                <span style={{ padding: '3px 10px', borderRadius: '999px', fontSize: '11.5px', fontWeight: '700', backgroundColor: st.bg, color: st.color }}>
+                                  {r.status || 'Pending'}
+                                </span>
+                              </td>
+                              <td style={{ padding: '9px 12px', textAlign: 'right', fontWeight: '800', color: '#14245C' }}>{r.total_scores}</td>
+                              <td style={{ padding: '9px 12px', color: '#475569' }}>{r.remarks || '—'}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
               )}
             </>
           )}

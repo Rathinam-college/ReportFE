@@ -438,12 +438,13 @@ export default function AuditSpreadsheetEntry({
                     ))}
                     <th style={{ padding: '10px 8px', minWidth: '80px', textAlign: 'right', backgroundColor: '#FFF1DD', color: '#8A4A00' }}>Total</th>
                     <th style={{ padding: '10px 8px', minWidth: '80px', textAlign: 'right', backgroundColor: '#FFF1DD', color: '#8A4A00' }}>Score %</th>
+                    <th style={{ padding: '10px 10px', minWidth: '160px', textAlign: 'left' }}>Remarks (Optional)</th>
                     <th style={{ padding: '10px 8px', width: '50px' }}>Action</th>
                   </tr>
                 </thead>
                 <tbody>
                   {naReportRows.length === 0 ? (
-                    <tr><td colSpan={16} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No rows yet. Click "+ Add Row" to add departments.</td></tr>
+                    <tr><td colSpan={17} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No rows yet. Click "+ Add Row" to add departments.</td></tr>
                   ) : naReportRows.map((row, idx) => {
                     const calc = computeReportTotals(row);
                     return (
@@ -468,6 +469,7 @@ export default function AuditSpreadsheetEntry({
                         ))}
                         <td style={{ padding: '6px 8px', textAlign: 'right', fontWeight: '800', color: '#14245C', backgroundColor: '#FFFDF5' }}>{calc.total_score}</td>
                         <td style={{ padding: '6px 8px', textAlign: 'right', fontWeight: '800', color: '#0F6B3A', backgroundColor: '#FFFDF5' }}>{calc.score_pct}%</td>
+                        <td style={{ padding: '6px 6px' }}><input disabled={isClosed} value={row.remarks || ''} onChange={(e) => setNaReportRows(p => p.map((r, i) => i === idx ? { ...r, remarks: e.target.value } : r))} placeholder="Optional remark..." style={inputStyle()} /></td>
                         <td style={{ padding: '6px 8px', textAlign: 'center' }}>
                           {!isClosed && (
                             <button type="button" onClick={() => setNaReportRows(p => p.filter((_, i) => i !== idx))} style={{ color: '#A32626', background: 'none', border: 'none', cursor: 'pointer' }}>
@@ -541,12 +543,13 @@ export default function AuditSpreadsheetEntry({
                     <th style={{ padding: '10px 8px', minWidth: '110px', textAlign: 'left' }}>Target Date</th>
                     <th style={{ padding: '10px 8px', minWidth: '110px', textAlign: 'left' }}>Closed Date</th>
                     <th style={{ padding: '10px 8px', minWidth: '110px', textAlign: 'left' }}>Status</th>
+                    <th style={{ padding: '10px 10px', minWidth: '160px', textAlign: 'left' }}>Remarks (Optional)</th>
                     <th style={{ padding: '10px 8px', width: '50px' }}>Action</th>
                   </tr>
                 </thead>
                 <tbody>
                   {ncTrackerRows.length === 0 ? (
-                    <tr><td colSpan={13} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No NC records yet. Click "+ Add Row".</td></tr>
+                    <tr><td colSpan={14} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No NC records yet. Click "+ Add Row".</td></tr>
                   ) : ncTrackerRows.map((row, idx) => (
                     <tr key={idx} style={{ borderBottom: '1px solid #E1E6F2' }}>
                       <td style={{ padding: '6px 8px', textAlign: 'center', fontWeight: '700' }}>{idx + 1}</td>
@@ -573,6 +576,7 @@ export default function AuditSpreadsheetEntry({
                           <option value="Closed">Closed</option>
                         </select>
                       </td>
+                      <td style={{ padding: '6px 6px' }}><input disabled={isClosed} value={row.remarks || ''} onChange={(e) => setNcTrackerRows(p => p.map((r, i) => i === idx ? { ...r, remarks: e.target.value } : r))} placeholder="Optional remark..." style={inputStyle()} /></td>
                       <td style={{ padding: '6px 8px', textAlign: 'center' }}>
                         {!isClosed && (
                           <button type="button" onClick={() => setNcTrackerRows(p => p.filter((_, i) => i !== idx))} style={{ color: '#A32626', background: 'none', border: 'none', cursor: 'pointer' }}>
