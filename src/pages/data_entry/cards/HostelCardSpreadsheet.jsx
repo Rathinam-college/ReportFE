@@ -4,7 +4,7 @@ import {
   Save, RefreshCw, CheckCircle2, AlertCircle, Plus, Copy, Lock, Unlock,
   LayoutGrid, Table, Home, BedDouble, Users, Droplets, Wrench, ShieldCheck,
   Calculator, Zap, DollarSign, Activity, Sparkles, Check,
-  FileText, Receipt, Calendar, Shirt, RotateCcw
+  FileText, Receipt, Calendar, Shirt, RotateCcw, Building2
 } from 'lucide-react';
 import { 
   HOSTEL_BUDGET_HEADS, 
@@ -488,6 +488,27 @@ export default function HostelCardSpreadsheet({
               >
                 <Table size={12} />
                 <span>Grid</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('daily_institute')}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  padding: '5px 12px',
+                  borderRadius: '9999px',
+                  border: 'none',
+                  cursor: 'pointer',
+                  backgroundColor: viewMode === 'daily_institute' ? '#0aa0e8' : 'transparent',
+                  color: viewMode === 'daily_institute' ? '#ffffff' : 'var(--text-muted, #66708f)',
+                  fontSize: '11.5px',
+                  fontWeight: viewMode === 'daily_institute' ? '800' : '500',
+                  boxShadow: viewMode === 'daily_institute' ? '0 2px 6px rgba(10, 160, 232, 0.25)' : 'none'
+                }}
+              >
+                <Building2 size={12} />
+                <span>Institute Wise (Daily)</span>
               </button>
             </div>
           )}

@@ -7,6 +7,7 @@ import {
   ChevronRight, Calendar, ArrowRight, Settings, TrendingUp, TrendingDown, Paperclip
 } from 'lucide-react';
 import HostelCardSpreadsheet from './cards/HostelCardSpreadsheet';
+import HostelDailyOccupancyPanel from './HostelDailyOccupancyPanel';
 import {
   HOSTEL_BUDGET_HEADS,
   TOTAL_SANCTIONED_BUDGET,
@@ -479,6 +480,15 @@ export default function HostelSpreadsheetEntry({
     });
   };
 
+  if (activeView === 'daily_institute') {
+    return (
+      <HostelDailyOccupancyPanel
+        viewMode={activeView}
+        setViewMode={setActiveView}
+      />
+    );
+  }
+
   if (activeView === 'cards') {
     return (
       <HostelCardSpreadsheet
@@ -750,6 +760,23 @@ export default function HostelSpreadsheetEntry({
             }}
           >
             📊 Multi-Month Ledger View
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveView('daily_institute')}
+            style={{
+              padding: '5px 16px',
+              borderRadius: '9999px',
+              fontSize: '11.5px',
+              fontWeight: '700',
+              border: 'none',
+              cursor: 'pointer',
+              backgroundColor: activeView === 'daily_institute' ? '#0aa0e8' : 'transparent',
+              color: activeView === 'daily_institute' ? '#ffffff' : '#6e768e',
+              transition: 'all 0.15s ease'
+            }}
+          >
+            🏫 Institute Wise (Daily)
           </button>
         </div>
       </div>

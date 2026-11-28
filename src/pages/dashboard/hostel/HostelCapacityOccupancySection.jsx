@@ -1,7 +1,7 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { 
   Building2, BedDouble, Users, UserCheck, ShieldCheck, ArrowRight,
-  TrendingUp, Award, CheckCircle2, AlertCircle, Info, Filter
+  TrendingUp, Award, CheckCircle2, AlertCircle, Info, Filter, Calendar
 } from 'lucide-react';
 import { formatPeriodLabel } from '../../../utils/formatters';
 
@@ -21,6 +21,18 @@ export default function HostelCapacityOccupancySection({
   const setMovementFilter = onMovementFilterChange || setInternalMovementFilter;
 
   const isAllMonths = activePeriodId === 'all';
+  const [dailyOccupancy, setDailyOccupancy] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/hostel/daily-occupancy')
+      .then(r => (r.ok ? r.json() : null))
+      .then(data => {
+        if (active && data) setDailyOccupancy(data);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   const num = (v, fb = 0) => {
     if (v === undefined || v === null || v === '') return fb;
@@ -681,6 +693,340 @@ export default function HostelCapacityOccupancySection({
           </div>
         </div>
       </div>
+
+      {/* INSTITUTE WISE OCCUPIED & DAILY BED SUMMARY (NO MONTH - DAILY UPDATE) */}
+      {dailyOccupancy && (dailyOccupancy.institutes?.length > 0 || dailyOccupancy.bed_summary?.length > 0) && (() => {
+        const rankedInstitutes = [...(dailyOccupancy.institutes || [])].sort(
+          (a, b) => Number(b.total || 0) - Number(a.total || 0)
+        );
+        const maxInstTotal = Math.max(1, ...rankedInstitutes.map(r => Number(r.total || 0)));
+
+        const bedByKey = {};
+        (dailyOccupancy.bed_summary || []).forEach(r => {
+          bedByKey[r.metric_key] = r;
+        });
+
+        const getGroup = (bcKey, occKey) => {
+          const bc = bedByKey[bcKey] || {};
+          const oc = bedByKey[occKey] || {};
+          const cap = Number(bc.total || 0);
+          const occ = Number(oc.total || 0);
+          const pct = cap > 0 ? ((occ / cap) * 100).toFixed(1) : '0.0';
+          return {
+            cap,
+            occ,
+            pct,
+            boys: Number(oc.boys || 0),
+            girls: Number(oc.girls || 0)
+          };
+        };
+
+        const collegeGrp = getGroup('college_bc', 'college_students_occ');
+        const sportsGrp = getGroup('college_sports_bc', 'college_sports_occ');
+        const schoolGrp = getGroup('school_students_bc', 'school_students_occ');
+        const staffRow = bedByKey.staff_occ || {};
+        const kpmStaffRow = bedByKey.kpm_hostel_staff_occ || {};
+
+        return (
+          <div style={{ marginTop: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            {/* 2-Column Section */}
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))',
+              gap: '16px'
+            }}>
+              {/* LEFT: Institute wise occupied */}
+              <div style={{
+                backgroundColor: '#ffffff',
+                borderRadius: '18px',
+                padding: '18px 20px',
+                border: '1px solid #e2e8f0',
+                boxShadow: '0 2px 10px rgba(15, 23, 42, 0.04)',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                gap: '14px'
+              }}>
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '10px', marginBottom: '14px' }}>
+                    <div>
+                      <h3 style={{ margin: 0, fontSize: '16px', fontWeight: '900', color: '#0f172a' }}>
+                        Institute wise occupied
+                      </h3>
+                      <p style={{ margin: '2px 0 0 0', fontSize: '11.5px', color: '#64748b' }}>
+                        Ranked by occupied beds · Boys and girls
+                      </p>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '11.5px', fontWeight: '700', color: '#475569' }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                        <span style={{ width: '8px', height: '8px', borderRadius: '3px', backgroundColor: '#1d4ed8' }} />
+                        Boys
+                      </span>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                        <span style={{ width: '8px', height: '8px', borderRadius: '3px', backgroundColor: '#e11d48' }} />
+                        Girls
+                      </span>
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                    {rankedInstitutes.map((row, idx) => {
+                      const b = Number(row.boys || 0);
+                      const g = Number(row.girls || 0);
+                      const t = Number(row.total || 0);
+                      const bWidth = (b / maxInstTotal) * 100;
+                      const gWidth = (g / maxInstTotal) * 100;
+                      return (
+                        <div key={row.id || row.institute || idx} style={{
+                          display: 'grid',
+                          gridTemplateColumns: '64px 1fr 56px 46px',
+                          alignItems: 'center',
+                          gap: '10px'
+                        }}>
+                          <div style={{ fontSize: '13px', fontWeight: '800', color: '#0f172a' }}>
+                            {row.institute}
+                          </div>
+                          <div>
+                            <div style={{
+                              width: '100%',
+                              height: '9px',
+                              backgroundColor: '#f1f5f9',
+                              borderRadius: '9999px',
+                              overflow: 'hidden',
+                              display: 'flex'
+                            }}>
+                              {b > 0 && (
+                                <div style={{ width: `${bWidth}%`, height: '100%', backgroundColor: '#1d4ed8' }} />
+                              )}
+                              {g > 0 && (
+                                <div style={{ width: `${gWidth}%`, height: '100%', backgroundColor: '#e11d48' }} />
+                              )}
+                            </div>
+                            <div style={{ fontSize: '10.5px', color: '#64748b', marginTop: '3px' }}>
+                              <span style={{ color: '#1d4ed8', fontWeight: '700' }}>{b.toLocaleString()}</span> boys ·{' '}
+                              <span style={{ color: '#e11d48', fontWeight: '700' }}>{g > 0 ? g.toLocaleString() : '—'}</span> girls
+                            </div>
+                          </div>
+                          <div style={{ textAlign: 'right', fontSize: '13.5px', fontWeight: '900', color: '#0f172a' }}>
+                            {t.toLocaleString()}
+                          </div>
+                          <div style={{ textAlign: 'right' }}>
+                            <span style={{
+                              display: 'inline-block',
+                              padding: '2px 8px',
+                              borderRadius: '9999px',
+                              backgroundColor: '#dcfce7',
+                              color: '#15803d',
+                              fontSize: '11px',
+                              fontWeight: '800'
+                            }}>
+                              {row.pct ?? 0}%
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Navy Total Bar */}
+                <div style={{
+                  backgroundColor: '#0B1A4B',
+                  color: '#ffffff',
+                  borderRadius: '12px',
+                  padding: '11px 14px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '10px',
+                  marginTop: '4px'
+                }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                    <span style={{ fontSize: '13px', fontWeight: '900' }}>Total</span>
+                    <span style={{ fontSize: '11.5px', color: '#cbd5e1', fontWeight: '600' }}>
+                      {Number(dailyOccupancy.institutes_totals?.boys || 0).toLocaleString()} boys · {Number(dailyOccupancy.institutes_totals?.girls || 0).toLocaleString()} girls
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                    <span style={{ fontSize: '15px', fontWeight: '900' }}>
+                      {Number(dailyOccupancy.institutes_totals?.total || 0).toLocaleString()}
+                    </span>
+                    <span style={{ fontSize: '12px', fontWeight: '900', color: '#F5A524' }}>100%</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* RIGHT: Daily bed capacity and occupancy breakdown */}
+              <div style={{
+                backgroundColor: '#ffffff',
+                borderRadius: '18px',
+                padding: '18px 20px',
+                border: '1px solid #e2e8f0',
+                boxShadow: '0 2px 10px rgba(15, 23, 42, 0.04)'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '10px', marginBottom: '14px', flexWrap: 'wrap' }}>
+                  <div>
+                    <h3 style={{ margin: 0, fontSize: '16px', fontWeight: '900', color: '#0f172a' }}>
+                      Daily bed capacity and occupancy breakdown
+                    </h3>
+                    <p style={{ margin: '2px 0 0 0', fontSize: '11.5px', color: '#64748b' }}>
+                      Capacity against occupied beds by resident group · Boys and girls
+                    </p>
+                  </div>
+                  <span style={{ fontSize: '11.5px', fontWeight: '800', color: '#059669' }}>
+                    As on {dailyOccupancy.updated_date || 'Today'}
+                  </span>
+                </div>
+
+                <div style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+                  gap: '12px'
+                }}>
+                  {/* 1. College students */}
+                  <div style={{
+                    border: '1px solid #e2e8f0',
+                    borderLeft: '3.5px solid #1d4ed8',
+                    borderRadius: '12px',
+                    padding: '12px 14px',
+                    backgroundColor: '#ffffff'
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', marginBottom: '8px' }}>
+                      <span style={{ fontSize: '13px', fontWeight: '800', color: '#0f172a' }}>College students</span>
+                      <span style={{ padding: '2px 8px', borderRadius: '9999px', backgroundColor: '#fef3c7', color: '#92400e', fontSize: '10.5px', fontWeight: '800' }}>
+                        {collegeGrp.pct}% used
+                      </span>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#64748b', marginBottom: '3px' }}>
+                      <span>Bed capacity</span>
+                      <strong style={{ color: '#0f172a' }}>{collegeGrp.cap.toLocaleString()}</strong>
+                    </div>
+                    <div style={{ height: '5px', backgroundColor: '#cbd5e1', borderRadius: '9999px', marginBottom: '7px' }} />
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#64748b', marginBottom: '3px' }}>
+                      <span>Occupied</span>
+                      <strong style={{ color: '#0f172a' }}>{collegeGrp.occ.toLocaleString()}</strong>
+                    </div>
+                    <div style={{ height: '5px', backgroundColor: '#e2e8f0', borderRadius: '9999px', overflow: 'hidden', marginBottom: '8px' }}>
+                      <div style={{ width: `${Math.min(100, Number(collegeGrp.pct))}%`, height: '100%', backgroundColor: '#1d4ed8', borderRadius: '9999px' }} />
+                    </div>
+                    <div style={{ fontSize: '10.5px', color: '#64748b' }}>
+                      Boys {collegeGrp.boys.toLocaleString()} · Girls {collegeGrp.girls ? collegeGrp.girls.toLocaleString() : '—'} occupied
+                    </div>
+                  </div>
+
+                  {/* 2. College sports students */}
+                  <div style={{
+                    border: '1px solid #e2e8f0',
+                    borderLeft: '3.5px solid #0d9488',
+                    borderRadius: '12px',
+                    padding: '12px 14px',
+                    backgroundColor: '#ffffff'
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', marginBottom: '8px' }}>
+                      <span style={{ fontSize: '13px', fontWeight: '800', color: '#0f172a' }}>College sports students</span>
+                      <span style={{ padding: '2px 8px', borderRadius: '9999px', backgroundColor: '#fef3c7', color: '#92400e', fontSize: '10.5px', fontWeight: '800' }}>
+                        {sportsGrp.pct}% used
+                      </span>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#64748b', marginBottom: '3px' }}>
+                      <span>Bed capacity</span>
+                      <strong style={{ color: '#0f172a' }}>{sportsGrp.cap.toLocaleString()}</strong>
+                    </div>
+                    <div style={{ height: '5px', backgroundColor: '#cbd5e1', borderRadius: '9999px', marginBottom: '7px' }} />
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#64748b', marginBottom: '3px' }}>
+                      <span>Occupied</span>
+                      <strong style={{ color: '#0f172a' }}>{sportsGrp.occ.toLocaleString()}</strong>
+                    </div>
+                    <div style={{ height: '5px', backgroundColor: '#e2e8f0', borderRadius: '9999px', overflow: 'hidden', marginBottom: '8px' }}>
+                      <div style={{ width: `${Math.min(100, Number(sportsGrp.pct))}%`, height: '100%', backgroundColor: '#0d9488', borderRadius: '9999px' }} />
+                    </div>
+                    <div style={{ fontSize: '10.5px', color: '#64748b' }}>
+                      Boys {sportsGrp.boys.toLocaleString()} · Girls {sportsGrp.girls ? sportsGrp.girls.toLocaleString() : '—'} occupied
+                    </div>
+                  </div>
+
+                  {/* 3. School students */}
+                  <div style={{
+                    border: '1px solid #e2e8f0',
+                    borderLeft: '3.5px solid #ea580c',
+                    borderRadius: '12px',
+                    padding: '12px 14px',
+                    backgroundColor: '#ffffff'
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', marginBottom: '8px' }}>
+                      <span style={{ fontSize: '13px', fontWeight: '800', color: '#0f172a' }}>School students</span>
+                      <span style={{ padding: '2px 8px', borderRadius: '9999px', backgroundColor: '#fef3c7', color: '#92400e', fontSize: '10.5px', fontWeight: '800' }}>
+                        {schoolGrp.pct}% used
+                      </span>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#64748b', marginBottom: '3px' }}>
+                      <span>Bed capacity</span>
+                      <strong style={{ color: '#0f172a' }}>{schoolGrp.cap.toLocaleString()}</strong>
+                    </div>
+                    <div style={{ height: '5px', backgroundColor: '#cbd5e1', borderRadius: '9999px', marginBottom: '7px' }} />
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#64748b', marginBottom: '3px' }}>
+                      <span>Occupied</span>
+                      <strong style={{ color: '#0f172a' }}>{schoolGrp.occ.toLocaleString()}</strong>
+                    </div>
+                    <div style={{ height: '5px', backgroundColor: '#e2e8f0', borderRadius: '9999px', overflow: 'hidden', marginBottom: '8px' }}>
+                      <div style={{ width: `${Math.min(100, Number(schoolGrp.pct))}%`, height: '100%', backgroundColor: '#ea580c', borderRadius: '9999px' }} />
+                    </div>
+                    <div style={{ fontSize: '10.5px', color: '#64748b' }}>
+                      Boys {schoolGrp.boys.toLocaleString()} · Girls {schoolGrp.girls ? schoolGrp.girls.toLocaleString() : '—'} occupied
+                    </div>
+                  </div>
+
+                  {/* 4. Staff occupied */}
+                  <div style={{
+                    border: '1px solid #e2e8f0',
+                    borderLeft: '3.5px solid #7c3aed',
+                    borderRadius: '12px',
+                    padding: '12px 14px',
+                    backgroundColor: '#ffffff',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between'
+                  }}>
+                    <div style={{ fontSize: '13px', fontWeight: '800', color: '#0f172a' }}>Staff occupied</div>
+                    <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', margin: '8px 0' }}>
+                      <span style={{ fontSize: '26px', fontWeight: '900', color: '#6d28d9' }}>
+                        {Number(staffRow.total || 0).toLocaleString()}
+                      </span>
+                      <span style={{ fontSize: '11.5px', color: '#64748b', fontWeight: '600' }}>occupied</span>
+                    </div>
+                    <div style={{ fontSize: '10.5px', color: '#64748b' }}>
+                      Boys {Number(staffRow.boys || 0).toLocaleString()} · Girls {staffRow.girls ? Number(staffRow.girls).toLocaleString() : '—'}
+                    </div>
+                  </div>
+
+                  {/* 5. KPM hostel staff occupied */}
+                  <div style={{
+                    border: '1px solid #e2e8f0',
+                    borderLeft: '3.5px solid #eab308',
+                    borderRadius: '12px',
+                    padding: '12px 14px',
+                    backgroundColor: '#ffffff',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between'
+                  }}>
+                    <div style={{ fontSize: '13px', fontWeight: '800', color: '#0f172a' }}>KPM hostel staff occupied</div>
+                    <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', margin: '8px 0' }}>
+                      <span style={{ fontSize: '26px', fontWeight: '900', color: '#ca8a04' }}>
+                        {Number(kpmStaffRow.total || 0).toLocaleString()}
+                      </span>
+                      <span style={{ fontSize: '11.5px', color: '#64748b', fontWeight: '600' }}>occupied</span>
+                    </div>
+                    <div style={{ fontSize: '10.5px', color: '#64748b' }}>
+                      Boys {Number(kpmStaffRow.boys || 0).toLocaleString()} · Girls {kpmStaffRow.girls ? Number(kpmStaffRow.girls).toLocaleString() : '—'}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </section>
   );
 }
