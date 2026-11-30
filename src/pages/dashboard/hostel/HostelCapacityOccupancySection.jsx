@@ -485,215 +485,6 @@ export default function HostelCapacityOccupancySection({
         </div>
       </div>
 
-      {/* MONTHLY STUDENT MOVEMENT ANALYTICS */}
-      <div style={{
-        backgroundColor: '#ffffff',
-        borderRadius: '16px',
-        border: '1.5px solid #e2e8f0',
-        padding: '20px 22px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '16px',
-        boxShadow: '0 2px 8px rgba(15, 23, 42, 0.03)'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
-          <div>
-            <h3 style={{ fontSize: '15.5px', fontWeight: '800', color: 'var(--primary, #14245C)', margin: 0 }}>
-              Monthly Student Movement{movementFilter !== 'all' ? ` • ${movementFilter.charAt(0).toUpperCase() + movementFilter.slice(1)}` : ''}
-            </h3>
-            <p style={{ fontSize: '12px', color: '#64748b', margin: '3px 0 0 0' }}>
-              Calculation: Current Students = Last Month ({filteredMovement.previous.toLocaleString()}) + Joined (+{filteredMovement.admissions.toLocaleString()}) - Left (-{filteredMovement.vacated.toLocaleString()})
-            </p>
-          </div>
-
-          {/* Filter Pills (hidden when controlled from Sticky Top Filter Bar) */}
-          {!hideMovementFilter && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-            <span style={{ fontSize: '11px', fontWeight: '800', color: '#64748b', marginRight: '2px', textTransform: 'uppercase' }}>
-              <Filter size={11} style={{ display: 'inline', marginRight: '3px' }} />
-              Filter:
-            </span>
-            {[
-              { id: 'all', label: 'All Residents' },
-              { id: 'boys', label: 'Boys' },
-              { id: 'girls', label: 'Girls' },
-              { id: 'college', label: 'College' },
-              { id: 'school', label: 'School' },
-              { id: 'sports', label: 'Sports' },
-              { id: 'staff', label: 'Staff' }
-            ].map(f => (
-              <button
-                key={f.id}
-                type="button"
-                onClick={() => setMovementFilter(f.id)}
-                style={{
-                  padding: '5px 12px',
-                  borderRadius: '9999px',
-                  fontSize: '11.5px',
-                  fontWeight: movementFilter === f.id ? '800' : '600',
-                  border: movementFilter === f.id ? '1px solid #059669' : '1px solid #e2e8f0',
-                  backgroundColor: movementFilter === f.id ? '#059669' : '#f8fafc',
-                  color: movementFilter === f.id ? '#ffffff' : '#475569',
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease'
-                }}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
-          )}
-        </div>
-
-        {/* Movement Metric Cards (6 Cards) */}
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
-          gap: '12px'
-        }}>
-          <div style={{ backgroundColor: '#f8fafc', borderRadius: '12px', padding: '12px 14px', border: '1px solid #e2e8f0' }}>
-            <div style={{ fontSize: '10.5px', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>Previous Month</div>
-            <div style={{ fontSize: '18px', fontWeight: '800', color: '#0f172a', marginTop: '3px' }}>{isAllMonths ? '—' : filteredMovement.previous.toLocaleString()}</div>
-            <div style={{ fontSize: '10px', color: '#94a3b8' }}>Students last month</div>
-          </div>
-          <div style={{ backgroundColor: '#f0fdf4', borderRadius: '12px', padding: '12px 14px', border: '1px solid #bbf7d0' }}>
-            <div style={{ fontSize: '10.5px', fontWeight: '800', color: '#15803d', textTransform: 'uppercase' }}>New Admissions</div>
-            <div style={{ fontSize: '18px', fontWeight: '800', color: '#16a34a', marginTop: '3px' }}>{isAllMonths ? '—' : `+${filteredMovement.admissions.toLocaleString()}`}</div>
-            <div style={{ fontSize: '10px', color: '#15803d' }}>Students joined</div>
-          </div>
-          <div style={{ backgroundColor: '#fff7ed', borderRadius: '12px', padding: '12px 14px', border: '1px solid #fed7aa' }}>
-            <div style={{ fontSize: '10.5px', fontWeight: '800', color: '#c2410c', textTransform: 'uppercase' }}>Students Left</div>
-            <div style={{ fontSize: '18px', fontWeight: '800', color: '#ea580c', marginTop: '3px' }}>{isAllMonths ? '—' : `-${filteredMovement.vacated.toLocaleString()}`}</div>
-            <div style={{ fontSize: '10px', color: '#c2410c' }}>Students who left</div>
-          </div>
-          <div style={{ backgroundColor: '#ecfdf5', borderRadius: '12px', padding: '12px 14px', border: '1.5px solid #10b981' }}>
-            <div style={{ fontSize: '10.5px', fontWeight: '800', color: '#047857', textTransform: 'uppercase' }}>Current Residents</div>
-            <div style={{ fontSize: '18px', fontWeight: '900', color: '#064e3b', marginTop: '3px' }}>{isAllMonths ? '—' : filteredMovement.current.toLocaleString()}</div>
-            <div style={{ fontSize: '10px', color: '#047857' }}>Students staying now</div>
-          </div>
-          <div style={{ backgroundColor: '#eff6ff', borderRadius: '12px', padding: '12px 14px', border: '1px solid #bfdbfe' }}>
-            <div style={{ fontSize: '10.5px', fontWeight: '800', color: '#1d4ed8', textTransform: 'uppercase' }}>Net Student Growth</div>
-            <div style={{ fontSize: '18px', fontWeight: '800', color: '#2563eb', marginTop: '3px' }}>
-              {isAllMonths ? '—' : (filteredMovement.growth >= 0 ? `+${filteredMovement.growth.toLocaleString()}` : filteredMovement.growth.toLocaleString())}
-            </div>
-            <div style={{ fontSize: '10px', color: '#1d4ed8' }}>Joined minus left</div>
-          </div>
-          <div style={{ backgroundColor: '#f0fdfa', borderRadius: '12px', padding: '12px 14px', border: '1px solid #99f6e4' }}>
-            <div style={{ fontSize: '10.5px', fontWeight: '800', color: '#0f766e', textTransform: 'uppercase' }}>Available Beds</div>
-            <div style={{ fontSize: '18px', fontWeight: '800', color: '#0d9488', marginTop: '3px' }}>{isAllMonths ? '—' : filteredMovement.available.toLocaleString()}</div>
-            <div style={{ fontSize: '10px', color: '#0f766e' }}>Free beds available</div>
-          </div>
-        </div>
-
-        {/* MONTHLY OCCUPANCY TRENDS CHART (SVG Line / Area across 13 cycles) */}
-        <div style={{ marginTop: '8px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-            <span style={{ fontSize: '12.5px', fontWeight: '800', color: '#334155' }}>
-              Monthly Occupancy Trend (Sep'25 – Sep'26)
-            </span>
-            <span style={{ fontSize: '11px', color: '#64748b' }}>
-              Highest: <strong style={{ color: '#047857' }}>95.5% (Sep'26)</strong> • Average: <strong>88.4%</strong>
-            </span>
-          </div>
-
-          <div style={{ backgroundColor: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0', padding: '16px 20px', overflowX: 'auto' }}>
-            {trendData.length > 0 && (() => {
-              const svgW = 860;
-              const svgH = 170;
-              const padLeft = 45;
-              const padRight = 30;
-              const padTop = 20;
-              const padBottom = 35;
-              const chartW = svgW - padLeft - padRight;
-              const chartH = svgH - padTop - padBottom;
-
-              const minPct = 60;
-              const maxPct = 100;
-
-              const points = trendData.map((d, i) => {
-                const x = padLeft + (i / Math.max(1, trendData.length - 1)) * chartW;
-                const normY = (d.pct - minPct) / (maxPct - minPct);
-                const y = padTop + chartH - normY * chartH;
-                return { ...d, x, y };
-              });
-
-              const polyPoints = [
-                `${padLeft},${padTop + chartH}`,
-                ...points.map(p => `${p.x},${p.y}`),
-                `${padLeft + chartW},${padTop + chartH}`
-              ].join(' ');
-
-              const linePoints = points.map(p => `${p.x},${p.y}`).join(' ');
-
-              return (
-                <svg viewBox={`0 0 ${svgW} ${svgH}`} style={{ width: '100%', height: 'auto', display: 'block' }}>
-                  {/* Y gridlines */}
-                  {[60, 70, 80, 90, 100].map(val => {
-                    const y = padTop + chartH - ((val - minPct) / (maxPct - minPct)) * chartH;
-                    return (
-                      <g key={val}>
-                        <line x1={padLeft} y1={y} x2={svgW - padRight} y2={y} stroke="#e2e8f0" strokeDasharray="3 3" />
-                        <text x={padLeft - 8} y={y + 4} textAnchor="end" fontSize="10" fill="#94a3b8" fontWeight="600">
-                          {val}%
-                        </text>
-                      </g>
-                    );
-                  })}
-
-                  {/* Gradient Fill */}
-                  <defs>
-                    <linearGradient id="hostelOccGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#10b981" stopOpacity="0.35" />
-                      <stop offset="100%" stopColor="#10b981" stopOpacity="0.02" />
-                    </linearGradient>
-                  </defs>
-
-                  <polygon points={polyPoints} fill="url(#hostelOccGrad)" />
-                  <polyline points={linePoints} fill="none" stroke="#059669" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-
-                  {/* Points and Labels */}
-                  {points.map((pt, idx) => {
-                    const isSelected = activePeriodId && String(pt.id) === String(activePeriodId);
-                    return (
-                      <g key={pt.id || idx} style={{ cursor: 'pointer' }} onClick={() => onPeriodSelect && onPeriodSelect(pt.id)}>
-                        <circle
-                          cx={pt.x}
-                          cy={pt.y}
-                          r={isSelected ? 6 : 4}
-                          fill={isSelected ? '#047857' : '#ffffff'}
-                          stroke="#059669"
-                          strokeWidth={isSelected ? 3 : 2}
-                        />
-                        <text
-                          x={pt.x}
-                          y={pt.y - 8}
-                          textAnchor="middle"
-                          fontSize="9.5"
-                          fontWeight="800"
-                          fill="#065f46"
-                        >
-                          {pt.pct}%
-                        </text>
-                        <text
-                          x={pt.x}
-                          y={svgH - padBottom + 16}
-                          textAnchor="middle"
-                          fontSize="10"
-                          fontWeight={isSelected ? '800' : '600'}
-                          fill={isSelected ? '#047857' : '#64748b'}
-                        >
-                          {pt.label}
-                        </text>
-                      </g>
-                    );
-                  })}
-                </svg>
-              );
-            })()}
-          </div>
-        </div>
-      </div>
-
       {/* INSTITUTE WISE OCCUPIED & DAILY BED SUMMARY (NO MONTH - DAILY UPDATE) */}
       {dailyOccupancy && (dailyOccupancy.institutes?.length > 0 || dailyOccupancy.bed_summary?.length > 0) && (() => {
         const rankedInstitutes = [...(dailyOccupancy.institutes || [])].sort(
@@ -728,7 +519,7 @@ export default function HostelCapacityOccupancySection({
         const kpmStaffRow = bedByKey.kpm_hostel_staff_occ || {};
 
         return (
-          <div style={{ marginTop: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             {/* 2-Column Section */}
             <div style={{
               display: 'grid',
@@ -1027,6 +818,215 @@ export default function HostelCapacityOccupancySection({
           </div>
         );
       })()}
+
+      {/* MONTHLY STUDENT MOVEMENT ANALYTICS */}
+      <div style={{
+        backgroundColor: '#ffffff',
+        borderRadius: '16px',
+        border: '1.5px solid #e2e8f0',
+        padding: '20px 22px',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '16px',
+        boxShadow: '0 2px 8px rgba(15, 23, 42, 0.03)'
+      }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
+          <div>
+            <h3 style={{ fontSize: '15.5px', fontWeight: '800', color: 'var(--primary, #14245C)', margin: 0 }}>
+              Monthly Student Movement{movementFilter !== 'all' ? ` • ${movementFilter.charAt(0).toUpperCase() + movementFilter.slice(1)}` : ''}
+            </h3>
+            <p style={{ fontSize: '12px', color: '#64748b', margin: '3px 0 0 0' }}>
+              Calculation: Current Students = Last Month ({filteredMovement.previous.toLocaleString()}) + Joined (+{filteredMovement.admissions.toLocaleString()}) - Left (-{filteredMovement.vacated.toLocaleString()})
+            </p>
+          </div>
+
+          {/* Filter Pills (hidden when controlled from Sticky Top Filter Bar) */}
+          {!hideMovementFilter && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: '11px', fontWeight: '800', color: '#64748b', marginRight: '2px', textTransform: 'uppercase' }}>
+              <Filter size={11} style={{ display: 'inline', marginRight: '3px' }} />
+              Filter:
+            </span>
+            {[
+              { id: 'all', label: 'All Residents' },
+              { id: 'boys', label: 'Boys' },
+              { id: 'girls', label: 'Girls' },
+              { id: 'college', label: 'College' },
+              { id: 'school', label: 'School' },
+              { id: 'sports', label: 'Sports' },
+              { id: 'staff', label: 'Staff' }
+            ].map(f => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setMovementFilter(f.id)}
+                style={{
+                  padding: '5px 12px',
+                  borderRadius: '9999px',
+                  fontSize: '11.5px',
+                  fontWeight: movementFilter === f.id ? '800' : '600',
+                  border: movementFilter === f.id ? '1px solid #059669' : '1px solid #e2e8f0',
+                  backgroundColor: movementFilter === f.id ? '#059669' : '#f8fafc',
+                  color: movementFilter === f.id ? '#ffffff' : '#475569',
+                  cursor: 'pointer',
+                  transition: 'all 0.15s ease'
+                }}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+          )}
+        </div>
+
+        {/* Movement Metric Cards (6 Cards) */}
+        <div style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+          gap: '12px'
+        }}>
+          <div style={{ backgroundColor: '#f8fafc', borderRadius: '12px', padding: '12px 14px', border: '1px solid #e2e8f0' }}>
+            <div style={{ fontSize: '10.5px', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>Previous Month</div>
+            <div style={{ fontSize: '18px', fontWeight: '800', color: '#0f172a', marginTop: '3px' }}>{isAllMonths ? '—' : filteredMovement.previous.toLocaleString()}</div>
+            <div style={{ fontSize: '10px', color: '#94a3b8' }}>Students last month</div>
+          </div>
+          <div style={{ backgroundColor: '#f0fdf4', borderRadius: '12px', padding: '12px 14px', border: '1px solid #bbf7d0' }}>
+            <div style={{ fontSize: '10.5px', fontWeight: '800', color: '#15803d', textTransform: 'uppercase' }}>New Admissions</div>
+            <div style={{ fontSize: '18px', fontWeight: '800', color: '#16a34a', marginTop: '3px' }}>{isAllMonths ? '—' : `+${filteredMovement.admissions.toLocaleString()}`}</div>
+            <div style={{ fontSize: '10px', color: '#15803d' }}>Students joined</div>
+          </div>
+          <div style={{ backgroundColor: '#fff7ed', borderRadius: '12px', padding: '12px 14px', border: '1px solid #fed7aa' }}>
+            <div style={{ fontSize: '10.5px', fontWeight: '800', color: '#c2410c', textTransform: 'uppercase' }}>Students Left</div>
+            <div style={{ fontSize: '18px', fontWeight: '800', color: '#ea580c', marginTop: '3px' }}>{isAllMonths ? '—' : `-${filteredMovement.vacated.toLocaleString()}`}</div>
+            <div style={{ fontSize: '10px', color: '#c2410c' }}>Students who left</div>
+          </div>
+          <div style={{ backgroundColor: '#ecfdf5', borderRadius: '12px', padding: '12px 14px', border: '1.5px solid #10b981' }}>
+            <div style={{ fontSize: '10.5px', fontWeight: '800', color: '#047857', textTransform: 'uppercase' }}>Current Residents</div>
+            <div style={{ fontSize: '18px', fontWeight: '900', color: '#064e3b', marginTop: '3px' }}>{isAllMonths ? '—' : filteredMovement.current.toLocaleString()}</div>
+            <div style={{ fontSize: '10px', color: '#047857' }}>Students staying now</div>
+          </div>
+          <div style={{ backgroundColor: '#eff6ff', borderRadius: '12px', padding: '12px 14px', border: '1px solid #bfdbfe' }}>
+            <div style={{ fontSize: '10.5px', fontWeight: '800', color: '#1d4ed8', textTransform: 'uppercase' }}>Net Student Growth</div>
+            <div style={{ fontSize: '18px', fontWeight: '800', color: '#2563eb', marginTop: '3px' }}>
+              {isAllMonths ? '—' : (filteredMovement.growth >= 0 ? `+${filteredMovement.growth.toLocaleString()}` : filteredMovement.growth.toLocaleString())}
+            </div>
+            <div style={{ fontSize: '10px', color: '#1d4ed8' }}>Joined minus left</div>
+          </div>
+          <div style={{ backgroundColor: '#f0fdfa', borderRadius: '12px', padding: '12px 14px', border: '1px solid #99f6e4' }}>
+            <div style={{ fontSize: '10.5px', fontWeight: '800', color: '#0f766e', textTransform: 'uppercase' }}>Available Beds</div>
+            <div style={{ fontSize: '18px', fontWeight: '800', color: '#0d9488', marginTop: '3px' }}>{isAllMonths ? '—' : filteredMovement.available.toLocaleString()}</div>
+            <div style={{ fontSize: '10px', color: '#0f766e' }}>Free beds available</div>
+          </div>
+        </div>
+
+        {/* MONTHLY OCCUPANCY TRENDS CHART (SVG Line / Area across 13 cycles) */}
+        <div style={{ marginTop: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+            <span style={{ fontSize: '12.5px', fontWeight: '800', color: '#334155' }}>
+              Monthly Occupancy Trend (Sep'25 – Sep'26)
+            </span>
+            <span style={{ fontSize: '11px', color: '#64748b' }}>
+              Highest: <strong style={{ color: '#047857' }}>95.5% (Sep'26)</strong> • Average: <strong>88.4%</strong>
+            </span>
+          </div>
+
+          <div style={{ backgroundColor: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0', padding: '16px 20px', overflowX: 'auto' }}>
+            {trendData.length > 0 && (() => {
+              const svgW = 860;
+              const svgH = 170;
+              const padLeft = 45;
+              const padRight = 30;
+              const padTop = 20;
+              const padBottom = 35;
+              const chartW = svgW - padLeft - padRight;
+              const chartH = svgH - padTop - padBottom;
+
+              const minPct = 60;
+              const maxPct = 100;
+
+              const points = trendData.map((d, i) => {
+                const x = padLeft + (i / Math.max(1, trendData.length - 1)) * chartW;
+                const normY = (d.pct - minPct) / (maxPct - minPct);
+                const y = padTop + chartH - normY * chartH;
+                return { ...d, x, y };
+              });
+
+              const polyPoints = [
+                `${padLeft},${padTop + chartH}`,
+                ...points.map(p => `${p.x},${p.y}`),
+                `${padLeft + chartW},${padTop + chartH}`
+              ].join(' ');
+
+              const linePoints = points.map(p => `${p.x},${p.y}`).join(' ');
+
+              return (
+                <svg viewBox={`0 0 ${svgW} ${svgH}`} style={{ width: '100%', height: 'auto', display: 'block' }}>
+                  {/* Y gridlines */}
+                  {[60, 70, 80, 90, 100].map(val => {
+                    const y = padTop + chartH - ((val - minPct) / (maxPct - minPct)) * chartH;
+                    return (
+                      <g key={val}>
+                        <line x1={padLeft} y1={y} x2={svgW - padRight} y2={y} stroke="#e2e8f0" strokeDasharray="3 3" />
+                        <text x={padLeft - 8} y={y + 4} textAnchor="end" fontSize="10" fill="#94a3b8" fontWeight="600">
+                          {val}%
+                        </text>
+                      </g>
+                    );
+                  })}
+
+                  {/* Gradient Fill */}
+                  <defs>
+                    <linearGradient id="hostelOccGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#10b981" stopOpacity="0.35" />
+                      <stop offset="100%" stopColor="#10b981" stopOpacity="0.02" />
+                    </linearGradient>
+                  </defs>
+
+                  <polygon points={polyPoints} fill="url(#hostelOccGrad)" />
+                  <polyline points={linePoints} fill="none" stroke="#059669" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+
+                  {/* Points and Labels */}
+                  {points.map((pt, idx) => {
+                    const isSelected = activePeriodId && String(pt.id) === String(activePeriodId);
+                    return (
+                      <g key={pt.id || idx} style={{ cursor: 'pointer' }} onClick={() => onPeriodSelect && onPeriodSelect(pt.id)}>
+                        <circle
+                          cx={pt.x}
+                          cy={pt.y}
+                          r={isSelected ? 6 : 4}
+                          fill={isSelected ? '#047857' : '#ffffff'}
+                          stroke="#059669"
+                          strokeWidth={isSelected ? 3 : 2}
+                        />
+                        <text
+                          x={pt.x}
+                          y={pt.y - 8}
+                          textAnchor="middle"
+                          fontSize="9.5"
+                          fontWeight="800"
+                          fill="#065f46"
+                        >
+                          {pt.pct}%
+                        </text>
+                        <text
+                          x={pt.x}
+                          y={svgH - padBottom + 16}
+                          textAnchor="middle"
+                          fontSize="10"
+                          fontWeight={isSelected ? '800' : '600'}
+                          fill={isSelected ? '#047857' : '#64748b'}
+                        >
+                          {pt.label}
+                        </text>
+                      </g>
+                    );
+                  })}
+                </svg>
+              );
+            })()}
+          </div>
+        </div>
+      </div>
     </section>
   );
 }
