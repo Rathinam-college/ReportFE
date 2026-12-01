@@ -40,7 +40,10 @@ export default function MatrixTable({
   isDirty,
   fetchData,
   handleCloneFromPrev,
-  handleToggleLock
+  handleToggleLock,
+  attachmentCount = 0,
+  onOpenAttachments = null,
+  entryMessage = null
 }) {
   if (!computedMatrix || !computedMatrix.categories) return null;
 
@@ -152,6 +155,9 @@ export default function MatrixTable({
           openAddCategoryModal={openAddCategoryModal}
           handleCloneFromPrev={handleCloneFromPrev}
           handleToggleLock={handleToggleLock}
+          attachmentCount={attachmentCount}
+          onOpenAttachments={onOpenAttachments}
+          entryMessage={entryMessage}
         />
       )}
 
@@ -179,6 +185,9 @@ export default function MatrixTable({
           openAddCategoryModal={openAddCategoryModal}
           handleCloneFromPrev={handleCloneFromPrev}
           handleToggleLock={handleToggleLock}
+          attachmentCount={attachmentCount}
+          onOpenAttachments={onOpenAttachments}
+          entryMessage={entryMessage}
         />
       )}
 
@@ -258,6 +267,9 @@ export default function MatrixTable({
           openAddCategoryModal={openAddCategoryModal}
           handleCloneFromPrev={handleCloneFromPrev}
           handleToggleLock={handleToggleLock}
+          attachmentCount={attachmentCount}
+          onOpenAttachments={onOpenAttachments}
+          entryMessage={entryMessage}
         />
       )}
     </div>

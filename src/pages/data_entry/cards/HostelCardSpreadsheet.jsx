@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { formatINR } from '../../../utils/formatters';
+import { RemarkToggleButton, RemarkNoteBar, MonthRemarksSection } from '../../../components/common/EntryRemarkControl';
 import { 
   Save, RefreshCw, CheckCircle2, AlertCircle, Plus, Copy, Lock, Unlock,
   LayoutGrid, Table, Home, BedDouble, Users, Droplets, Wrench, ShieldCheck,
@@ -34,55 +35,87 @@ export default function HostelCardSpreadsheet({
   setViewMode
 }) {
   const [focusedKey, setFocusedKey] = useState(null);
+  const [openRemarkKeys, setOpenRemarkKeys] = useState({});
 
   const currPeriodIdStr = String(editingPeriodId);
   const activePeriod = periods.find(p => String(p.id) === currPeriodIdStr) || activePeriodObj || periods[0];
   const activePeriodLabel = activePeriod?.period_label || 'Focus Month';
 
-  // Helper for numeric inputs with live state updating
+  const toggleRemarkKey = (key) => {
+    setOpenRemarkKeys(prev => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  // Helper for numeric inputs with live state updating + inline remark toggle
   const renderNumericInput = (fieldKey, placeholder = '0', unit = '', disabled = false) => {
     const val = currData[fieldKey] ?? '';
     const isFocused = focusedKey === fieldKey;
+    const remarkKey = `remark_${fieldKey}`;
+    const currentRemark = String(currData[remarkKey] || '');
+    const hasRemark = currentRemark.trim().length > 0;
+    const isRemarkOpen = Boolean(openRemarkKeys[fieldKey]) || hasRemark;
 
     return (
-      <div style={{ position: 'relative', width: '130px' }}>
-        <input
-          type="number"
-          step="any"
-          value={val === 0 || val === '0' ? '' : val}
-          placeholder={placeholder}
-          disabled={disabled || isClosed}
-          onFocus={() => setFocusedKey(fieldKey)}
-          onBlur={() => setFocusedKey(null)}
-          onChange={(e) => handleValChange(fieldKey, e.target.value)}
-          style={{
-            width: '100%',
-            textAlign: 'right',
-            fontSize: '13px',
-            fontWeight: '700',
-            fontVariantNumeric: 'tabular-nums',
-            fontFamily: 'system-ui, -apple-system, sans-serif',
-            padding: '6px 10px',
-            borderRadius: '10px',
-            border: isFocused ? '2px solid #0aa0e8' : '1px solid var(--border-card, #e3e8f3)',
-            backgroundColor: disabled ? '#f8fafc' : 'var(--bg-card, #ffffff)',
-            color: disabled ? '#64748b' : 'var(--text-main, #12182b)',
-            opacity: isClosed ? 0.55 : 1,
-            outline: 'none',
-            boxSizing: 'border-box',
-            transition: 'all 0.15s ease'
-          }}
-        />
-        {unit && (
-          <span style={{ position: 'absolute', right: '-24px', top: '7px', fontSize: '10.5px', color: '#94a3b8' }}>
-            {unit}
-          </span>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+          <div style={{ position: 'relative', width: '130px' }}>
+            <input
+              type="number"
+              step="any"
+              value={val === 0 || val === '0' ? '' : val}
+              placeholder={placeholder}
+              disabled={disabled || isClosed}
+              onFocus={() => setFocusedKey(fieldKey)}
+              onBlur={() => setFocusedKey(null)}
+              onChange={(e) => handleValChange(fieldKey, e.target.value)}
+              style={{
+                width: '100%',
+                textAlign: 'right',
+                fontSize: '13px',
+                fontWeight: '700',
+                fontVariantNumeric: 'tabular-nums',
+                fontFamily: 'system-ui, -apple-system, sans-serif',
+                padding: '6px 10px',
+                borderRadius: '10px',
+                border: isFocused ? '2px solid #0aa0e8' : '1px solid var(--border-card, #e3e8f3)',
+                backgroundColor: disabled ? '#f8fafc' : 'var(--bg-card, #ffffff)',
+                color: disabled ? '#64748b' : 'var(--text-main, #12182b)',
+                opacity: isClosed ? 0.55 : 1,
+                outline: 'none',
+                boxSizing: 'border-box',
+                transition: 'all 0.15s ease'
+              }}
+            />
+            {unit && (
+              <span style={{ position: 'absolute', right: '-24px', top: '7px', fontSize: '10.5px', color: '#94a3b8' }}>
+                {unit}
+              </span>
+            )}
+          </div>
+          <RemarkToggleButton
+            hasRemark={hasRemark}
+            currentRemark={currentRemark}
+            periodLabel={activePeriodLabel}
+            itemLabel={fieldKey}
+            onClick={() => toggleRemarkKey(fieldKey)}
+          />
+        </div>
+        {isRemarkOpen && (
+          <div style={{ width: '210px' }}>
+            <RemarkNoteBar
+              value={currentRemark}
+              onChange={(rVal) => handleValChange(remarkKey, rVal)}
+              onClear={() => handleValChange(remarkKey, '')}
+              onClose={() => setOpenRemarkKeys(prev => ({ ...prev, [fieldKey]: false }))}
+              disabled={isClosed}
+              periodLabel={activePeriodLabel}
+            />
+          </div>
         )}
       </div>
     );
   };
 
-  // Helper for 9 Budget Heads input with currency prefix and DB/default fallback
+  // Helper for 9 Budget Heads input with currency prefix and DB/default fallback + inline remark toggle
   const renderBudgetHeadInput = (head) => {
     const userVal = currData[head.key];
     const breakdownVal = metrics.budget_heads_breakdown?.[head.key];
@@ -93,50 +126,77 @@ export default function HostelCardSpreadsheet({
       : (breakdownVal !== undefined && breakdownVal !== null ? breakdownVal : '');
 
     const isFocused = focusedKey === head.key;
+    const remarkKey = `remark_${head.key}`;
+    const currentRemark = String(currData[remarkKey] || '');
+    const hasRemark = currentRemark.trim().length > 0;
+    const isRemarkOpen = Boolean(openRemarkKeys[head.key]) || hasRemark;
 
     return (
-      <div style={{ position: 'relative', width: '145px' }}>
-        <span
-          style={{
-            position: 'absolute',
-            left: '10px',
-            top: '50%',
-            transform: 'translateY(-50%)',
-            fontSize: '12px',
-            fontWeight: '700',
-            color: '#94a3b8',
-            pointerEvents: 'none'
-          }}
-        >
-          ₹
-        </span>
-        <input
-          type="number"
-          step="any"
-          value={val}
-          placeholder="0"
-          disabled={isClosed}
-          onFocus={() => setFocusedKey(head.key)}
-          onBlur={() => setFocusedKey(null)}
-          onChange={(e) => handleValChange(head.key, e.target.value)}
-          style={{
-            width: '100%',
-            textAlign: 'right',
-            fontSize: '13px',
-            fontWeight: '750',
-            fontVariantNumeric: 'tabular-nums',
-            fontFamily: 'system-ui, -apple-system, sans-serif',
-            padding: '7px 10px 7px 24px',
-            borderRadius: '9px',
-            border: isFocused ? '2px solid #0284c7' : '1px solid #cbd5e1',
-            backgroundColor: isClosed ? '#f8fafc' : '#ffffff',
-            color: '#0f172a',
-            outline: 'none',
-            boxSizing: 'border-box',
-            boxShadow: isFocused ? '0 0 0 3px rgba(2, 132, 199, 0.15)' : 'none',
-            transition: 'all 0.15s ease'
-          }}
-        />
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+          <div style={{ position: 'relative', width: '145px' }}>
+            <span
+              style={{
+                position: 'absolute',
+                left: '10px',
+                top: '50%',
+                transform: 'translateY(-50%)',
+                fontSize: '12px',
+                fontWeight: '700',
+                color: '#94a3b8',
+                pointerEvents: 'none'
+              }}
+            >
+              ₹
+            </span>
+            <input
+              type="number"
+              step="any"
+              value={val}
+              placeholder="0"
+              disabled={isClosed}
+              onFocus={() => setFocusedKey(head.key)}
+              onBlur={() => setFocusedKey(null)}
+              onChange={(e) => handleValChange(head.key, e.target.value)}
+              style={{
+                width: '100%',
+                textAlign: 'right',
+                fontSize: '13px',
+                fontWeight: '750',
+                fontVariantNumeric: 'tabular-nums',
+                fontFamily: 'system-ui, -apple-system, sans-serif',
+                padding: '7px 10px 7px 24px',
+                borderRadius: '9px',
+                border: isFocused ? '2px solid #0284c7' : '1px solid #cbd5e1',
+                backgroundColor: isClosed ? '#f8fafc' : '#ffffff',
+                color: '#0f172a',
+                outline: 'none',
+                boxSizing: 'border-box',
+                boxShadow: isFocused ? '0 0 0 3px rgba(2, 132, 199, 0.15)' : 'none',
+                transition: 'all 0.15s ease'
+              }}
+            />
+          </div>
+          <RemarkToggleButton
+            hasRemark={hasRemark}
+            currentRemark={currentRemark}
+            periodLabel={activePeriodLabel}
+            itemLabel={head.head || head.key}
+            onClick={() => toggleRemarkKey(head.key)}
+          />
+        </div>
+        {isRemarkOpen && (
+          <div style={{ width: '215px' }}>
+            <RemarkNoteBar
+              value={currentRemark}
+              onChange={(rVal) => handleValChange(remarkKey, rVal)}
+              onClear={() => handleValChange(remarkKey, '')}
+              onClose={() => setOpenRemarkKeys(prev => ({ ...prev, [head.key]: false }))}
+              disabled={isClosed}
+              periodLabel={activePeriodLabel}
+            />
+          </div>
+        )}
       </div>
     );
   };
@@ -1232,6 +1292,15 @@ export default function HostelCardSpreadsheet({
           </div>
         </div>
       </div>
+
+      {/* 4B. MONTH-LEVEL OPERATIONAL REMARKS */}
+      <MonthRemarksSection
+        title={`Hostel Operational Remarks (${activePeriodLabel})`}
+        value={currData.remarks || ''}
+        onChange={(val) => handleValChange('remarks', val)}
+        disabled={isClosed}
+        placeholder="Add overall hostel occupancy, maintenance, utility, or budget remarks..."
+      />
 
       {/* 5. STICKY BOTTOM BAR */}
       <div

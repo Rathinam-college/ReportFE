@@ -54,8 +54,8 @@ export default function Navbar({
     <aside
       className="bento-navbar-aside"
       style={{
-        width: '268px',
-        minWidth: '268px',
+        width: '260px',
+        minWidth: '260px',
         height: '100%',
         flexShrink: 0,
         backgroundColor: 'var(--primary, #14245C)',

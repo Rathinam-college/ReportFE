@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Save, Lock, Unlock, Zap, Droplets, CheckCircle2, AlertCircle, RefreshCw } from 'lucide-react';
+import { MonthRemarksSection } from '../../components/common/EntryRemarkControl';
 
 const EMPTY_ROW = {
   power_units: '',
@@ -9,7 +10,8 @@ const EMPTY_ROW = {
   normal_water_cost: '',
   students_count: '',
   drinking_water_litres: '',
-  drinking_water_cost: ''
+  drinking_water_cost: '',
+  remarks: ''
 };
 
 const toNum = (v) => {
@@ -82,7 +84,8 @@ export default function FoodPowerWaterEntrySection({
         normal_water_cost: existing.normal_water_cost ?? '',
         students_count: existing.students_count ?? '',
         drinking_water_litres: existing.drinking_water_litres ?? '',
-        drinking_water_cost: existing.drinking_water_cost ?? ''
+        drinking_water_cost: existing.drinking_water_cost ?? '',
+        remarks: existing.remarks ?? ''
       });
     } else {
       setDraft({ ...EMPTY_ROW });
@@ -108,7 +111,8 @@ export default function FoodPowerWaterEntrySection({
         normal_water_cost: toNum(draft.normal_water_cost),
         students_count: toNum(draft.students_count),
         drinking_water_litres: toNum(draft.drinking_water_litres),
-        drinking_water_cost: toNum(draft.drinking_water_cost)
+        drinking_water_cost: toNum(draft.drinking_water_cost),
+        remarks: String(draft.remarks || '').trim()
       };
       const resp = await fetch('/api/food/power-water', {
         method: 'POST',
@@ -499,6 +503,18 @@ export default function FoodPowerWaterEntrySection({
               })}
             </tbody>
           </table>
+        )}
+
+        {!loading && (
+          <div style={{ marginTop: '14px' }}>
+            <MonthRemarksSection
+              title={`Power & Water Remarks (${activePeriodObj?.period_label || 'Active Month'})`}
+              value={draft.remarks || ''}
+              onChange={(val) => handleFieldChange('remarks', val)}
+              disabled={isClosed}
+              placeholder="Add remarks for kitchen electricity or water usage / billing..."
+            />
+          </div>
         )}
       </div>
     </div>

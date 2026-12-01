@@ -124,6 +124,7 @@ export default function DataEntryPage({
     <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
       
       {/* Sticky Unified Toolbar: Month Filter + Attachments + Clone + Lock in One Place */}
+      {selectedModule !== 'hostel' && (
       <div style={{
         position: 'sticky',
         top: 0,
@@ -258,8 +259,9 @@ export default function DataEntryPage({
         </button>
         </div>
       </div>
+      )}
 
-      {entryMessage && (
+      {entryMessage && selectedModule !== 'hostel' && (
         <div style={{
           padding: '12px 18px',
           borderRadius: '14px',
@@ -308,6 +310,9 @@ export default function DataEntryPage({
           fetchData={fetchData}
           handleCloneFromPrev={handleCloneFromPrev}
           handleToggleLock={handleToggleLock}
+          attachmentCount={attachmentCount}
+          onOpenAttachments={() => setShowAttachmentsModal(true)}
+          entryMessage={entryMessage}
         />
       </div>
 

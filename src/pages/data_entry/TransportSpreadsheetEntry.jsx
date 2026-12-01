@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { formatINR } from '../../utils/formatters';
 import TransportVehicleExpensesTable from './TransportVehicleExpensesTable';
 import MonthlyAttachmentsModal from '../../components/attachments/MonthlyAttachmentsModal';
+import { RemarkInlineInput, MonthRemarksSection } from '../../components/common/EntryRemarkControl';
 import { 
   Save, RefreshCw, CheckCircle2, Zap, Bus, 
   AlertCircle, Check, Copy, Settings,
@@ -713,7 +714,8 @@ export default function TransportSpreadsheetEntry({
       return dbBranchData[paramKey];
     }
 
-    // 4. Default for new month / unentered values: clean zero
+    // 4. Default for new month / unentered values: clean zero (empty string for remarks)
+    if (paramKey === 'remarks' || paramKey.startsWith('remark_')) return '';
     if (paramKey === 'vehicles_count') return '0';
     return 0;
   };
@@ -1446,9 +1448,669 @@ export default function TransportSpreadsheetEntry({
           })}
         </div>
 
-        {/* View Mode Toggle: Active Fleet Table vs All 4 Fleet Tables (Page 3: Budget) */}
-        {activeView === 'budget' && (
-        <>
+      </div>
+
+      {/* 3. CYCLE SELECTION & VIEW MODE TOGGLE */}
+      <div style={{
+        backgroundColor: '#f0f9ff',
+        padding: '10px 22px',
+        borderBottom: '1px solid #bae6fd',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        flexWrap: 'wrap',
+        gap: '12px'
+      }}>
+        {/* Focus Month Selector */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <span style={{ fontSize: '12px', fontWeight: '800', color: '#0369a1', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+            📅 Focus Month:
+          </span>
+          {visiblePeriods.map(p => {
+            const isSel = String(p.id) === currPeriodIdStr;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => setEditingPeriodId(p.id)}
+                style={{
+                  padding: '6px 18px',
+                  borderRadius: '9999px',
+                  fontSize: '12px',
+                  fontWeight: isSel ? '800' : '600',
+                  border: 'none',
+                  backgroundColor: isSel ? '#0aa0e8' : '#ffffff',
+                  color: isSel ? '#ffffff' : '#6e768e',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  boxShadow: isSel ? '0 4px 12px rgba(10, 160, 232, 0.35)' : 'none',
+                  transition: 'all 0.15s ease'
+                }}
+              >
+                <span>{p.period_label}</span>
+                {isSel && <span style={{ fontSize: '11px', color: '#ffffff' }}>★</span>}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Page 1 vs Page 2 Entry Toggle */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          {/* Main Primary Page Switcher */}
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            backgroundColor: '#ffffff',
+            padding: '3px',
+            borderRadius: '9999px',
+            border: '1.5px solid #cbd5e1',
+            boxShadow: '0 2px 6px rgba(0,0,0,0.04)'
+          }}>
+            {/* Page 1 Entry */}
+            <button
+              type="button"
+              onClick={() => setActiveView('sheet')}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '7px 18px',
+                borderRadius: '9999px',
+                fontSize: '12px',
+                fontWeight: activeView === 'sheet' ? '800' : '600',
+                border: 'none',
+                cursor: 'pointer',
+                backgroundColor: activeView === 'sheet' ? '#14245C' : 'transparent',
+                color: activeView === 'sheet' ? '#ffffff' : '#64748b',
+                boxShadow: activeView === 'sheet' ? '0 2px 8px rgba(20, 36, 92, 0.25)' : 'none',
+                transition: 'all 0.15s ease'
+              }}
+            >
+              <span>📄</span>
+              <span>Page 1 Entry (Master Spreadsheet)</span>
+            </button>
+
+            {/* Page 2 Entry */}
+            <button
+              type="button"
+              onClick={() => setActiveView('vehicles')}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '7px 18px',
+                borderRadius: '9999px',
+                fontSize: '12px',
+                fontWeight: activeView === 'vehicles' ? '800' : '600',
+                border: 'none',
+                cursor: 'pointer',
+                backgroundColor: activeView === 'vehicles' ? '#14245C' : 'transparent',
+                color: activeView === 'vehicles' ? '#ffffff' : '#64748b',
+                boxShadow: activeView === 'vehicles' ? '0 2px 8px rgba(20, 36, 92, 0.25)' : 'none',
+                transition: 'all 0.15s ease'
+              }}
+            >
+              <span>🚌</span>
+              <span>Page 2 Entry (Vehicle Wise Ledger)</span>
+            </button>
+
+            {/* Page 3 Entry: Budget */}
+            <button
+              type="button"
+              onClick={() => setActiveView('budget')}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '7px 18px',
+                borderRadius: '9999px',
+                fontSize: '12px',
+                fontWeight: activeView === 'budget' ? '800' : '600',
+                border: 'none',
+                cursor: 'pointer',
+                backgroundColor: activeView === 'budget' ? '#14245C' : 'transparent',
+                color: activeView === 'budget' ? '#ffffff' : '#64748b',
+                boxShadow: activeView === 'budget' ? '0 2px 8px rgba(20, 36, 92, 0.25)' : 'none',
+                transition: 'all 0.15s ease'
+              }}
+            >
+              <span>💰</span>
+              <span>Page 3 Entry (Budget)</span>
+            </button>
+          </div>
+
+          {/* Universal Lock/Unlock Toggle directly between Page 1 & Page 2 */}
+          <button
+            type="button"
+            onClick={() => handleUniversalToggleLock(editingPeriodId)}
+            style={{
+              padding: '6px 14px',
+              borderRadius: '9999px',
+              fontSize: '11.5px',
+              fontWeight: '800',
+              border: `1.5px solid ${isClosed ? '#fca5a5' : '#86efac'}`,
+              cursor: 'pointer',
+              backgroundColor: isClosed ? '#fef2f2' : '#f0fdf4',
+              color: isClosed ? '#b91c1c' : '#15803d',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              boxShadow: isClosed ? '0 2px 6px rgba(239, 68, 68, 0.2)' : '0 2px 6px rgba(34, 197, 94, 0.2)',
+              transition: 'all 0.15s ease'
+            }}
+            title={isClosed ? "Click to unlock this month across Page 1 & Page 2" : "Click to lock this month (read-only) across Page 1 & Page 2"}
+          >
+            {isClosed ? <Lock size={13} color="#b91c1c" /> : <Unlock size={13} color="#15803d" />}
+            <span>{isClosed ? 'Unlock Month' : 'Lock Month'}</span>
+            <span style={{
+              fontSize: '10px',
+              fontWeight: '800',
+              padding: '1px 6px',
+              borderRadius: '9999px',
+              backgroundColor: isClosed ? '#fee2e2' : '#dcfce7',
+              color: isClosed ? '#991b1b' : '#166534'
+            }}>
+              {isClosed ? 'Locked' : 'Open'}
+            </span>
+          </button>
+
+          {/* Formula Details Toggle for Page 1 */}
+          {activeView === 'sheet' && (
+            <button
+              type="button"
+              onClick={() => setShowFormulaDetails(prev => !prev)}
+              style={{
+                padding: '6px 14px',
+                borderRadius: '9999px',
+                fontSize: '11.5px',
+                fontWeight: '700',
+                border: '1.5px solid #cbd5e1',
+                cursor: 'pointer',
+                backgroundColor: showFormulaDetails ? '#0284c7' : '#ffffff',
+                color: showFormulaDetails ? '#ffffff' : '#475569',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                boxShadow: showFormulaDetails ? '0 2px 6px rgba(2, 132, 199, 0.25)' : 'none'
+              }}
+              title="Toggle Formula & Definition column"
+            >
+              <Calculator size={12} />
+              <span>{showFormulaDetails ? 'Hide fx Formulas' : 'Show fx Formulas'}</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Lock Status Alert Banner when Month is Locked across Page 1 & Page 2 */}
+      {isClosed && (
+        <div style={{
+          padding: '10px 22px',
+          backgroundColor: '#fef2f2',
+          borderBottom: '1.5px solid #fecaca',
+          color: '#991b1b',
+          fontSize: '12.5px',
+          fontWeight: '700',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '10px'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Lock size={15} color="#dc2626" />
+            <span>
+              Month <strong>{currentPeriod?.period_label || activePeriodObj?.period_label}</strong> is <strong>LOCKED (Read-Only)</strong>. Both <strong>Page 1 (Master Spreadsheet)</strong> and <strong>Page 2 (Vehicle Wise Ledger)</strong> are protected against editing.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => handleUniversalToggleLock(editingPeriodId)}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '5px',
+              padding: '4px 12px',
+              borderRadius: '6px',
+              backgroundColor: '#dc2626',
+              color: '#ffffff',
+              border: 'none',
+              fontSize: '11.5px',
+              fontWeight: '800',
+              cursor: 'pointer',
+              boxShadow: '0 2px 6px rgba(220, 38, 38, 0.3)'
+            }}
+          >
+            <Unlock size={12} />
+            <span>Unlock Month Now</span>
+          </button>
+        </div>
+      )}
+
+      {/* Local Notification Toast */}
+      {localMessage && (
+        <div style={{
+          padding: '11px 22px',
+          backgroundColor: localMessage.type === 'success' ? '#ecfdf5' : '#fef2f2',
+          borderBottom: `1.5px solid ${localMessage.type === 'success' ? '#a7f3d0' : '#fecaca'}`,
+          color: localMessage.type === 'success' ? '#065f46' : '#991b1b',
+          fontSize: '13px',
+          fontWeight: '700',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '8px'
+        }}>
+          {localMessage.type === 'success' ? <CheckCircle2 size={16} color="#059669" /> : <AlertCircle size={16} color="#dc2626" />}
+          <span>{localMessage.text}</span>
+        </div>
+      )}
+
+      {/* Consolidated Notice */}
+      {activeBranch === 'all' && (
+        <div style={{
+          backgroundColor: '#eff6ff',
+          borderBottom: '1px solid #bfdbfe',
+          padding: '9px 22px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '10px',
+          fontSize: '12.5px',
+          color: '#1e40af',
+          fontWeight: '600'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Layers size={16} color="#2563eb" />
+            <span>
+              <strong>Consolidated Fleet Total:</strong> Showing the combined automatic sum of <strong>Common</strong>, <strong>RPS</strong>, <strong>KPM</strong>, and <strong>University Fleet</strong>.
+            </span>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <span style={{ fontSize: '11.5px', color: '#64748b' }}>Select a branch to edit values:</span>
+            {['Common', 'RPS', 'KPM', 'University'].map(b => (
+              <button
+                key={b}
+                type="button"
+                onClick={() => setActiveBranch(b)}
+                style={{
+                  padding: '3px 10px',
+                  borderRadius: '12px',
+                  backgroundColor: '#ffffff',
+                  border: '1px solid #3b82f6',
+                  color: '#2563eb',
+                  fontSize: '11px',
+                  fontWeight: '700',
+                  cursor: 'pointer'
+                }}
+              >
+                Edit {b} →
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* 4. EXACT EXCEL SPREADSHEET TABLE OR VEHICLE LEDGER */}
+      {activeView === 'vehicles' ? (
+        <div style={{ padding: '20px 16px', backgroundColor: '#f8fafc' }}>
+          <TransportVehicleExpensesTable
+            periodId={editingPeriodId}
+            branch={activeBranch}
+            embedded={true}
+            periods={periods}
+            readOnly={isClosed}
+            isClosed={isClosed}
+            onBranchChange={setActiveBranch}
+            onPeriodChange={setEditingPeriodId}
+            onSyncCensus={fetchData}
+            handleToggleLock={(targetId) => handleUniversalToggleLock(targetId || editingPeriodId)}
+          />
+        </div>
+      ) : activeView === 'sheet' ? (
+        <div style={{
+          backgroundColor: '#ffffff',
+          borderRadius: '20px',
+          border: '1px solid #E1E6F2',
+          boxShadow: '0 4px 18px rgba(20, 36, 92, 0.05)',
+          overflow: 'hidden'
+        }}>
+          {/* Page 1 Navy Header Band */}
+          <div style={{
+            backgroundColor: '#14245C',
+            padding: '16px 22px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '12px',
+            color: '#ffffff'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <div style={{
+                width: '40px',
+                height: '40px',
+                borderRadius: '12px',
+                backgroundColor: '#F5A524',
+                color: '#14245C',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center'
+              }}>
+                <Bus size={20} />
+              </div>
+              <div>
+                <h3 style={{ fontSize: '16px', fontWeight: '800', margin: 0, color: '#ffffff' }}>
+                  Transport master spreadsheet · {activeBranchObj.label}
+                </h3>
+                <p style={{ margin: '2px 0 0 0', fontSize: '12px', color: '#cbd5e1' }}>
+                  6 canonical sections · live fx auto-calculations · direct DB save
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleSaveActiveBranch}
+              disabled={isSaving || isClosed || activeBranch === 'all'}
+              style={{
+                minHeight: '38px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '8px 18px',
+                borderRadius: '10px',
+                backgroundColor: '#F5A524',
+                border: 'none',
+                color: '#14245C',
+                fontSize: '12.5px',
+                fontWeight: '800',
+                cursor: (isSaving || isClosed || activeBranch === 'all') ? 'not-allowed' : 'pointer',
+                opacity: (isSaving || isClosed || activeBranch === 'all') ? 0.6 : 1
+              }}
+            >
+              {isSaving ? <RefreshCw size={14} className="spin-animate" /> : <Save size={14} />}
+              <span>{isSaving ? 'Saving...' : (activeBranch === 'all' ? 'Consolidated' : 'Save spreadsheet')}</span>
+            </button>
+          </div>
+
+        <div style={{
+          overflowX: 'auto',
+          width: '100%',
+          display: 'flex',
+          justifyContent: 'center',
+          padding: '18px 16px',
+          backgroundColor: '#F3F5FA'
+        }}>
+          <table style={{
+            width: '100%',
+            maxWidth: showFormulaDetails ? '1100px' : '940px',
+            borderCollapse: 'collapse',
+            fontSize: '13px',
+            border: '1px solid #E1E6F2',
+            borderRadius: '16px',
+            overflow: 'hidden',
+            backgroundColor: '#ffffff',
+            boxShadow: '0 4px 18px rgba(20, 36, 92, 0.06)',
+            fontFamily: "'Plus Jakarta Sans', sans-serif"
+          }}>
+            {/* Header: S.No | Parameters | [Focus Month Period] */}
+            <thead>
+              <tr style={{
+                backgroundColor: '#10183A',
+                borderBottom: '2px solid #14245C',
+                color: '#ffffff',
+                fontWeight: '800',
+                fontSize: '13px',
+                height: '40px'
+              }}>
+                <th style={{
+                  width: '60px',
+                  padding: '10px 6px',
+                  textAlign: 'center',
+                  borderRight: '1px solid rgba(255,255,255,0.12)'
+                }}>
+                  S.No
+                </th>
+                <th style={{
+                  padding: '10px 14px',
+                  textAlign: 'left',
+                  minWidth: '340px',
+                  borderRight: '1px solid rgba(255,255,255,0.12)'
+                }}>
+                  Parameters
+                </th>
+                <th style={{
+                  width: '200px',
+                  padding: '10px 14px',
+                  textAlign: 'center',
+                  backgroundColor: '#2F4BB8',
+                  color: '#ffffff',
+                  borderRight: '1px solid rgba(255,255,255,0.12)'
+                }}>
+                  ★ {activePeriodObj?.period_label || periods.find(p => String(p.id) === currPeriodIdStr)?.period_label || "Oct'26"}
+                </th>
+                <th style={{
+                  minWidth: '210px',
+                  padding: '10px 14px',
+                  textAlign: 'left',
+                  backgroundColor: '#1e3a8a',
+                  color: '#F5A524',
+                  borderRight: showFormulaDetails ? '1px solid rgba(255,255,255,0.12)' : 'none'
+                }}>
+                  Remarks (Optional)
+                </th>
+                {showFormulaDetails && (
+                  <th style={{
+                    width: '200px',
+                    padding: '10px 14px',
+                    textAlign: 'center',
+                    backgroundColor: '#14245C',
+                    color: '#F5A524'
+                  }}>
+                    Unit / Type / Formula
+                  </th>
+                )}
+              </tr>
+            </thead>
+
+            <tbody>
+              {canonicalParameters.map((param, idx) => {
+                const isFormula = !!param.formula;
+                const isTotalRow = param.param_key === 'total_expenses' || param.param_key === 'cumulative_income' || param.param_key === 'balance';
+                const cellVal = isFormula 
+                  ? (activeMetrics[param.param_key] !== undefined ? activeMetrics[param.param_key] : 0) 
+                  : getParamRawValue(activeBranch, currPeriodIdStr, param.param_key);
+                const rowStyle = getExcelRowStyle(param);
+                const formattedVal = formatCellValue(param, cellVal);
+                const isRefError = param.param_key === 'per_student_cost_expenses' && (cellVal === '#REF!' || !cellVal || cellVal === 0);
+
+                const sectionColors = { 1: '#2F4BB8', 2: '#E5A100', 3: '#18A058', 4: '#0FA3A3', 5: '#7A4DE0', 6: '#E8590C', 7: '#E8590C' };
+                const secColor = sectionColors[param.section_order] || '#2F4BB8';
+                const totalBgMap = {
+                  total_expenses: '#FFF1DD',
+                  cumulative_income: '#E4F6EC',
+                  balance: '#E0F2FE'
+                };
+                const effectiveRowBg = isTotalRow ? (totalBgMap[param.param_key] || '#FFF1DD') : '#ffffff';
+
+                return (
+                  <React.Fragment key={param.id || param.param_key}>
+                    {param.param_key === 'cumulative_demand_per_km' && (
+                      <tr style={{ backgroundColor: '#FFF1DD', height: '24px', borderBottom: '1px solid #E1E6F2' }}>
+                        <td style={{ borderRight: '1px solid #E1E6F2', backgroundColor: '#FFF1DD' }}>&nbsp;</td>
+                        <td style={{ borderRight: '1px solid #E1E6F2', backgroundColor: '#FFF1DD' }}>&nbsp;</td>
+                        <td style={{ borderRight: '1px solid #E1E6F2', backgroundColor: '#FFF1DD' }}>&nbsp;</td>
+                        <td style={{ borderRight: showFormulaDetails ? '1px solid #E1E6F2' : 'none', backgroundColor: '#FFF1DD' }}>&nbsp;</td>
+                        {showFormulaDetails && <td style={{ backgroundColor: '#FFF1DD' }}>&nbsp;</td>}
+                      </tr>
+                    )}
+
+                    <tr
+                      style={{
+                        backgroundColor: effectiveRowBg,
+                        borderBottom: isTotalRow ? `2px solid ${secColor}` : '1px solid #E1E6F2',
+                        fontWeight: isTotalRow ? '800' : '500',
+                        height: '38px'
+                      }}
+                    >
+                      {/* S.No with 5px colored section bar */}
+                      <td style={{
+                        padding: '6px 8px',
+                        textAlign: 'center',
+                        borderLeft: `5px solid ${secColor}`,
+                        borderRight: '1px solid #E1E6F2',
+                        color: '#14245C',
+                        fontWeight: isTotalRow ? '800' : '600'
+                      }}>
+                        {param.s_no !== undefined && param.s_no !== null && param.s_no !== '' ? param.s_no : (param.display_order || (idx + 1))}
+                      </td>
+
+                      {/* Parameter Name */}
+                      <td style={{
+                        padding: '6px 12px',
+                        borderRight: '1px solid #E1E6F2',
+                        color: '#14245C',
+                        fontWeight: isTotalRow ? '800' : (param.param_key === 'cumulative_income' || param.param_key === 'students_count_fee' ? '800' : '600')
+                      }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                          <span>{param.param_name}</span>
+                          {isFormula && (
+                            <span style={{
+                              fontSize: '10px',
+                              padding: '2px 7px',
+                              borderRadius: '9999px',
+                              backgroundColor: '#EDE9FE',
+                              color: '#6D28D9',
+                              fontWeight: '800',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '3px',
+                              marginLeft: '6px'
+                            }} title={`Formula: ${param.formula}`}>
+                              <Calculator size={9} /> fx
+                            </span>
+                          )}
+                        </div>
+                      </td>
+
+                      {/* Value / Input Cell */}
+                      <td style={{
+                        padding: '4px 10px',
+                        textAlign: 'right',
+                        borderRight: '1px solid #E1E6F2',
+                        backgroundColor: isTotalRow ? effectiveRowBg : '#EAF0FF',
+                        position: 'relative'
+                      }}>
+                        {/* Excel-style green triangle error indicator for #REF! */}
+                        {isRefError && (
+                          <span style={{
+                            position: 'absolute',
+                            top: 0,
+                            left: 0,
+                            width: 0,
+                            height: 0,
+                            borderTop: '6px solid #16a34a',
+                            borderRight: '6px solid transparent'
+                          }} title="Formula Reference Error" />
+                        )}
+
+                        {isFormula || activeBranch === 'all' || isClosed ? (
+                          <div style={{
+                            fontWeight: rowStyle.isBold ? '800' : '600',
+                            fontSize: isTotalRow ? '13.5px' : '13px',
+                            color: '#000000',
+                            padding: '3px 4px'
+                          }}>
+                            {isRefError ? '#REF!' : formattedVal}
+                          </div>
+                        ) : (
+                          <input
+                            type={param.input_type === 'text' ? 'text' : 'number'}
+                            step={param.input_type === 'cost' ? '1' : '0.01'}
+                            value={cellVal !== undefined && cellVal !== null ? cellVal : '0'}
+                            onChange={(e) => handleCellEdit(param.param_key, e.target.value)}
+                            onFocus={(e) => {
+                              if (e.target.value === '0') {
+                                e.target.select();
+                              }
+                            }}
+                            style={{
+                              width: '100%',
+                              padding: '3px 4px',
+                              border: 'none',
+                              borderRadius: '2px',
+                              fontSize: '13px',
+                              fontWeight: rowStyle.isBold ? '800' : '600',
+                              textAlign: 'right',
+                              outline: 'none',
+                              backgroundColor: 'transparent',
+                              color: '#000000'
+                            }}
+                            placeholder="0"
+                          />
+                        )}
+                      </td>
+
+                      {/* Remarks Column */}
+                      <td style={{
+                        padding: '4px 8px',
+                        backgroundColor: isTotalRow ? effectiveRowBg : '#fffdf9',
+                        borderRight: showFormulaDetails ? '1px solid #E1E6F2' : 'none'
+                      }}>
+                        <RemarkInlineInput
+                          ariaLabel={`Remark for ${param.param_name}`}
+                          value={getParamRawValue(activeBranch, currPeriodIdStr, `remark_${param.param_key}`) || ''}
+                          onChange={(val) => handleCellEdit(`remark_${param.param_key}`, val)}
+                          disabled={activeBranch === 'all' || isClosed}
+                          placeholder="Optional remark..."
+                        />
+                      </td>
+
+                      {/* Unit / Formula description (Optional Column) */}
+                      {showFormulaDetails && (
+                        <td style={{
+                          padding: '4px 10px',
+                          textAlign: 'left',
+                          color: '#475569',
+                          fontSize: '11px',
+                          fontWeight: '600',
+                          backgroundColor: rowStyle.bg
+                        }}>
+                          {param.formula ? (
+                            <span style={{ color: '#047857', fontWeight: '700' }}>
+                              = {param.formula}
+                            </span>
+                          ) : (
+                            <span>
+                              {param.unit ? `${param.unit} (${param.input_type})` : param.input_type}
+                            </span>
+                          )}
+                        </td>
+                      )}
+                    </tr>
+                  </React.Fragment>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        {activeBranch !== 'all' && (
+          <div style={{ padding: '0 16px 18px', backgroundColor: '#F3F5FA' }}>
+            <MonthRemarksSection
+              title={`Transport Remarks — ${activeBranchObj?.label || activeBranch} (${activePeriodObj?.period_label || 'Active Month'})`}
+              value={getParamRawValue(activeBranch, currPeriodIdStr, 'remarks') || ''}
+              onChange={(val) => handleCellEdit('remarks', val)}
+              disabled={isClosed}
+              placeholder="Add overall fleet remarks, fuel variance notes, or maintenance updates..."
+            />
+          </div>
+        )}
+        </div>
+      ) : activeView === 'budget' ? (
+        <div style={{ padding: '4px 22px 22px', backgroundColor: '#f8fafc' }}>
         <div style={{
           marginTop: '16px',
           display: 'flex',
@@ -1857,7 +2519,7 @@ export default function TransportSpreadsheetEntry({
         {/* ------------------------------------------------------------- */}
         {/* VIEW 2: ALL 4 FLEET BUDGET TABLES (KPM, RPS, Common, Univ)   */}
         {/* ------------------------------------------------------------- */}
-        {budgetDisplayMode === 'all' && (
+        {(budgetDisplayMode === 'all' || activeBranch === 'all') && (
           <div style={{
             marginTop: '12px',
             backgroundColor: '#ffffff',
@@ -2181,631 +2843,6 @@ export default function TransportSpreadsheetEntry({
             </div>
           </div>
         )}
-        </>
-        )}
-      </div>
-
-      {/* 3. CYCLE SELECTION & VIEW MODE TOGGLE */}
-      <div style={{
-        backgroundColor: '#f0f9ff',
-        padding: '10px 22px',
-        borderBottom: '1px solid #bae6fd',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: '12px'
-      }}>
-        {/* Focus Month Selector */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          <span style={{ fontSize: '12px', fontWeight: '800', color: '#0369a1', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-            📅 Focus Month:
-          </span>
-          {visiblePeriods.map(p => {
-            const isSel = String(p.id) === currPeriodIdStr;
-            return (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => setEditingPeriodId(p.id)}
-                style={{
-                  padding: '6px 18px',
-                  borderRadius: '9999px',
-                  fontSize: '12px',
-                  fontWeight: isSel ? '800' : '600',
-                  border: 'none',
-                  backgroundColor: isSel ? '#0aa0e8' : '#ffffff',
-                  color: isSel ? '#ffffff' : '#6e768e',
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  boxShadow: isSel ? '0 4px 12px rgba(10, 160, 232, 0.35)' : 'none',
-                  transition: 'all 0.15s ease'
-                }}
-              >
-                <span>{p.period_label}</span>
-                {isSel && <span style={{ fontSize: '11px', color: '#ffffff' }}>★</span>}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Page 1 vs Page 2 Entry Toggle */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          {/* Main Primary Page Switcher */}
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            backgroundColor: '#ffffff',
-            padding: '3px',
-            borderRadius: '9999px',
-            border: '1.5px solid #cbd5e1',
-            boxShadow: '0 2px 6px rgba(0,0,0,0.04)'
-          }}>
-            {/* Page 1 Entry */}
-            <button
-              type="button"
-              onClick={() => setActiveView('sheet')}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '7px 18px',
-                borderRadius: '9999px',
-                fontSize: '12px',
-                fontWeight: activeView === 'sheet' ? '800' : '600',
-                border: 'none',
-                cursor: 'pointer',
-                backgroundColor: activeView === 'sheet' ? '#14245C' : 'transparent',
-                color: activeView === 'sheet' ? '#ffffff' : '#64748b',
-                boxShadow: activeView === 'sheet' ? '0 2px 8px rgba(20, 36, 92, 0.25)' : 'none',
-                transition: 'all 0.15s ease'
-              }}
-            >
-              <span>📄</span>
-              <span>Page 1 Entry (Master Spreadsheet)</span>
-            </button>
-
-            {/* Page 2 Entry */}
-            <button
-              type="button"
-              onClick={() => setActiveView('vehicles')}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '7px 18px',
-                borderRadius: '9999px',
-                fontSize: '12px',
-                fontWeight: activeView === 'vehicles' ? '800' : '600',
-                border: 'none',
-                cursor: 'pointer',
-                backgroundColor: activeView === 'vehicles' ? '#14245C' : 'transparent',
-                color: activeView === 'vehicles' ? '#ffffff' : '#64748b',
-                boxShadow: activeView === 'vehicles' ? '0 2px 8px rgba(20, 36, 92, 0.25)' : 'none',
-                transition: 'all 0.15s ease'
-              }}
-            >
-              <span>🚌</span>
-              <span>Page 2 Entry (Vehicle Wise Ledger)</span>
-            </button>
-
-            {/* Page 3 Entry: Budget */}
-            <button
-              type="button"
-              onClick={() => setActiveView('budget')}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '7px 18px',
-                borderRadius: '9999px',
-                fontSize: '12px',
-                fontWeight: activeView === 'budget' ? '800' : '600',
-                border: 'none',
-                cursor: 'pointer',
-                backgroundColor: activeView === 'budget' ? '#14245C' : 'transparent',
-                color: activeView === 'budget' ? '#ffffff' : '#64748b',
-                boxShadow: activeView === 'budget' ? '0 2px 8px rgba(20, 36, 92, 0.25)' : 'none',
-                transition: 'all 0.15s ease'
-              }}
-            >
-              <span>💰</span>
-              <span>Page 3 Entry (Budget)</span>
-            </button>
-          </div>
-
-          {/* Universal Lock/Unlock Toggle directly between Page 1 & Page 2 */}
-          <button
-            type="button"
-            onClick={() => handleUniversalToggleLock(editingPeriodId)}
-            style={{
-              padding: '6px 14px',
-              borderRadius: '9999px',
-              fontSize: '11.5px',
-              fontWeight: '800',
-              border: `1.5px solid ${isClosed ? '#fca5a5' : '#86efac'}`,
-              cursor: 'pointer',
-              backgroundColor: isClosed ? '#fef2f2' : '#f0fdf4',
-              color: isClosed ? '#b91c1c' : '#15803d',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              boxShadow: isClosed ? '0 2px 6px rgba(239, 68, 68, 0.2)' : '0 2px 6px rgba(34, 197, 94, 0.2)',
-              transition: 'all 0.15s ease'
-            }}
-            title={isClosed ? "Click to unlock this month across Page 1 & Page 2" : "Click to lock this month (read-only) across Page 1 & Page 2"}
-          >
-            {isClosed ? <Lock size={13} color="#b91c1c" /> : <Unlock size={13} color="#15803d" />}
-            <span>{isClosed ? 'Unlock Month' : 'Lock Month'}</span>
-            <span style={{
-              fontSize: '10px',
-              fontWeight: '800',
-              padding: '1px 6px',
-              borderRadius: '9999px',
-              backgroundColor: isClosed ? '#fee2e2' : '#dcfce7',
-              color: isClosed ? '#991b1b' : '#166534'
-            }}>
-              {isClosed ? 'Locked' : 'Open'}
-            </span>
-          </button>
-
-          {/* Formula Details Toggle for Page 1 */}
-          {activeView !== 'vehicles' && (
-            <button
-              type="button"
-              onClick={() => setShowFormulaDetails(prev => !prev)}
-              style={{
-                padding: '6px 14px',
-                borderRadius: '9999px',
-                fontSize: '11.5px',
-                fontWeight: '700',
-                border: '1.5px solid #cbd5e1',
-                cursor: 'pointer',
-                backgroundColor: showFormulaDetails ? '#0284c7' : '#ffffff',
-                color: showFormulaDetails ? '#ffffff' : '#475569',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '5px',
-                boxShadow: showFormulaDetails ? '0 2px 6px rgba(2, 132, 199, 0.25)' : 'none'
-              }}
-              title="Toggle Formula & Definition column"
-            >
-              <Calculator size={12} />
-              <span>{showFormulaDetails ? 'Hide fx Formulas' : 'Show fx Formulas'}</span>
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Lock Status Alert Banner when Month is Locked across Page 1 & Page 2 */}
-      {isClosed && (
-        <div style={{
-          padding: '10px 22px',
-          backgroundColor: '#fef2f2',
-          borderBottom: '1.5px solid #fecaca',
-          color: '#991b1b',
-          fontSize: '12.5px',
-          fontWeight: '700',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '10px'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Lock size={15} color="#dc2626" />
-            <span>
-              Month <strong>{currentPeriod?.period_label || activePeriodObj?.period_label}</strong> is <strong>LOCKED (Read-Only)</strong>. Both <strong>Page 1 (Master Spreadsheet)</strong> and <strong>Page 2 (Vehicle Wise Ledger)</strong> are protected against editing.
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => handleUniversalToggleLock(editingPeriodId)}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '5px',
-              padding: '4px 12px',
-              borderRadius: '6px',
-              backgroundColor: '#dc2626',
-              color: '#ffffff',
-              border: 'none',
-              fontSize: '11.5px',
-              fontWeight: '800',
-              cursor: 'pointer',
-              boxShadow: '0 2px 6px rgba(220, 38, 38, 0.3)'
-            }}
-          >
-            <Unlock size={12} />
-            <span>Unlock Month Now</span>
-          </button>
-        </div>
-      )}
-
-      {/* Local Notification Toast */}
-      {localMessage && (
-        <div style={{
-          padding: '11px 22px',
-          backgroundColor: localMessage.type === 'success' ? '#ecfdf5' : '#fef2f2',
-          borderBottom: `1.5px solid ${localMessage.type === 'success' ? '#a7f3d0' : '#fecaca'}`,
-          color: localMessage.type === 'success' ? '#065f46' : '#991b1b',
-          fontSize: '13px',
-          fontWeight: '700',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '8px'
-        }}>
-          {localMessage.type === 'success' ? <CheckCircle2 size={16} color="#059669" /> : <AlertCircle size={16} color="#dc2626" />}
-          <span>{localMessage.text}</span>
-        </div>
-      )}
-
-      {/* Consolidated Notice */}
-      {activeBranch === 'all' && (
-        <div style={{
-          backgroundColor: '#eff6ff',
-          borderBottom: '1px solid #bfdbfe',
-          padding: '9px 22px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '10px',
-          fontSize: '12.5px',
-          color: '#1e40af',
-          fontWeight: '600'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Layers size={16} color="#2563eb" />
-            <span>
-              <strong>Consolidated Fleet Total:</strong> Showing the combined automatic sum of <strong>Common</strong>, <strong>RPS</strong>, <strong>KPM</strong>, and <strong>University Fleet</strong>.
-            </span>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span style={{ fontSize: '11.5px', color: '#64748b' }}>Select a branch to edit values:</span>
-            {['Common', 'RPS', 'KPM', 'University'].map(b => (
-              <button
-                key={b}
-                type="button"
-                onClick={() => setActiveBranch(b)}
-                style={{
-                  padding: '3px 10px',
-                  borderRadius: '12px',
-                  backgroundColor: '#ffffff',
-                  border: '1px solid #3b82f6',
-                  color: '#2563eb',
-                  fontSize: '11px',
-                  fontWeight: '700',
-                  cursor: 'pointer'
-                }}
-              >
-                Edit {b} →
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* 4. EXACT EXCEL SPREADSHEET TABLE OR VEHICLE LEDGER */}
-      {activeView === 'vehicles' ? (
-        <div style={{ padding: '20px 16px', backgroundColor: '#f8fafc' }}>
-          <TransportVehicleExpensesTable
-            periodId={editingPeriodId}
-            branch={activeBranch}
-            embedded={true}
-            periods={periods}
-            readOnly={isClosed}
-            isClosed={isClosed}
-            onBranchChange={setActiveBranch}
-            onPeriodChange={setEditingPeriodId}
-            onSyncCensus={fetchData}
-            handleToggleLock={(targetId) => handleUniversalToggleLock(targetId || editingPeriodId)}
-          />
-        </div>
-      ) : activeView === 'sheet' ? (
-        <div style={{
-          backgroundColor: '#ffffff',
-          borderRadius: '20px',
-          border: '1px solid #E1E6F2',
-          boxShadow: '0 4px 18px rgba(20, 36, 92, 0.05)',
-          overflow: 'hidden'
-        }}>
-          {/* Page 1 Navy Header Band */}
-          <div style={{
-            backgroundColor: '#14245C',
-            padding: '16px 22px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '12px',
-            color: '#ffffff'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <div style={{
-                width: '40px',
-                height: '40px',
-                borderRadius: '12px',
-                backgroundColor: '#F5A524',
-                color: '#14245C',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}>
-                <Bus size={20} />
-              </div>
-              <div>
-                <h3 style={{ fontSize: '16px', fontWeight: '800', margin: 0, color: '#ffffff' }}>
-                  Transport master spreadsheet · {activeBranchObj.label}
-                </h3>
-                <p style={{ margin: '2px 0 0 0', fontSize: '12px', color: '#cbd5e1' }}>
-                  6 canonical sections · live fx auto-calculations · direct DB save
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleSaveActiveBranch}
-              disabled={isSaving || isClosed || activeBranch === 'all'}
-              style={{
-                minHeight: '38px',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '8px 18px',
-                borderRadius: '10px',
-                backgroundColor: '#F5A524',
-                border: 'none',
-                color: '#14245C',
-                fontSize: '12.5px',
-                fontWeight: '800',
-                cursor: (isSaving || isClosed || activeBranch === 'all') ? 'not-allowed' : 'pointer',
-                opacity: (isSaving || isClosed || activeBranch === 'all') ? 0.6 : 1
-              }}
-            >
-              {isSaving ? <RefreshCw size={14} className="spin-animate" /> : <Save size={14} />}
-              <span>{isSaving ? 'Saving...' : (activeBranch === 'all' ? 'Consolidated' : 'Save spreadsheet')}</span>
-            </button>
-          </div>
-
-        <div style={{
-          overflowX: 'auto',
-          width: '100%',
-          display: 'flex',
-          justifyContent: 'center',
-          padding: '18px 16px',
-          backgroundColor: '#F3F5FA'
-        }}>
-          <table style={{
-            width: '100%',
-            maxWidth: showFormulaDetails ? '920px' : '720px',
-            borderCollapse: 'collapse',
-            fontSize: '13px',
-            border: '1px solid #E1E6F2',
-            borderRadius: '16px',
-            overflow: 'hidden',
-            backgroundColor: '#ffffff',
-            boxShadow: '0 4px 18px rgba(20, 36, 92, 0.06)',
-            fontFamily: "'Plus Jakarta Sans', sans-serif"
-          }}>
-            {/* Header: S.No | Parameters | [Focus Month Period] */}
-            <thead>
-              <tr style={{
-                backgroundColor: '#10183A',
-                borderBottom: '2px solid #14245C',
-                color: '#ffffff',
-                fontWeight: '800',
-                fontSize: '13px',
-                height: '40px'
-              }}>
-                <th style={{
-                  width: '60px',
-                  padding: '10px 6px',
-                  textAlign: 'center',
-                  borderRight: '1px solid rgba(255,255,255,0.12)'
-                }}>
-                  S.No
-                </th>
-                <th style={{
-                  padding: '10px 14px',
-                  textAlign: 'left',
-                  minWidth: '340px',
-                  borderRight: '1px solid rgba(255,255,255,0.12)'
-                }}>
-                  Parameters
-                </th>
-                <th style={{
-                  width: '200px',
-                  padding: '10px 14px',
-                  textAlign: 'center',
-                  backgroundColor: '#2F4BB8',
-                  color: '#ffffff',
-                  borderRight: showFormulaDetails ? '1px solid rgba(255,255,255,0.12)' : 'none'
-                }}>
-                  ★ {activePeriodObj?.period_label || periods.find(p => String(p.id) === currPeriodIdStr)?.period_label || "Oct'26"}
-                </th>
-                {showFormulaDetails && (
-                  <th style={{
-                    width: '200px',
-                    padding: '10px 14px',
-                    textAlign: 'center',
-                    backgroundColor: '#14245C',
-                    color: '#F5A524'
-                  }}>
-                    Unit / Type / Formula
-                  </th>
-                )}
-              </tr>
-            </thead>
-
-            <tbody>
-              {canonicalParameters.map((param, idx) => {
-                const isFormula = !!param.formula;
-                const isTotalRow = param.param_key === 'total_expenses' || param.param_key === 'cumulative_income' || param.param_key === 'balance';
-                const cellVal = isFormula 
-                  ? (activeMetrics[param.param_key] !== undefined ? activeMetrics[param.param_key] : 0) 
-                  : getParamRawValue(activeBranch, currPeriodIdStr, param.param_key);
-                const rowStyle = getExcelRowStyle(param);
-                const formattedVal = formatCellValue(param, cellVal);
-                const isRefError = param.param_key === 'per_student_cost_expenses' && (cellVal === '#REF!' || !cellVal || cellVal === 0);
-
-                const sectionColors = { 1: '#2F4BB8', 2: '#E5A100', 3: '#18A058', 4: '#0FA3A3', 5: '#7A4DE0', 6: '#E8590C', 7: '#E8590C' };
-                const secColor = sectionColors[param.section_order] || '#2F4BB8';
-                const totalBgMap = {
-                  total_expenses: '#FFF1DD',
-                  cumulative_income: '#E4F6EC',
-                  balance: '#E0F2FE'
-                };
-                const effectiveRowBg = isTotalRow ? (totalBgMap[param.param_key] || '#FFF1DD') : '#ffffff';
-
-                return (
-                  <React.Fragment key={param.id || param.param_key}>
-                    {param.param_key === 'cumulative_demand_per_km' && (
-                      <tr style={{ backgroundColor: '#FFF1DD', height: '24px', borderBottom: '1px solid #E1E6F2' }}>
-                        <td style={{ borderRight: '1px solid #E1E6F2', backgroundColor: '#FFF1DD' }}>&nbsp;</td>
-                        <td style={{ borderRight: '1px solid #E1E6F2', backgroundColor: '#FFF1DD' }}>&nbsp;</td>
-                        <td style={{ borderRight: showFormulaDetails ? '1px solid #E1E6F2' : 'none', backgroundColor: '#FFF1DD' }}>&nbsp;</td>
-                        {showFormulaDetails && <td style={{ backgroundColor: '#FFF1DD' }}>&nbsp;</td>}
-                      </tr>
-                    )}
-
-                    <tr
-                      style={{
-                        backgroundColor: effectiveRowBg,
-                        borderBottom: isTotalRow ? `2px solid ${secColor}` : '1px solid #E1E6F2',
-                        fontWeight: isTotalRow ? '800' : '500',
-                        height: '38px'
-                      }}
-                    >
-                      {/* S.No with 5px colored section bar */}
-                      <td style={{
-                        padding: '6px 8px',
-                        textAlign: 'center',
-                        borderLeft: `5px solid ${secColor}`,
-                        borderRight: '1px solid #E1E6F2',
-                        color: '#14245C',
-                        fontWeight: isTotalRow ? '800' : '600'
-                      }}>
-                        {param.s_no !== undefined && param.s_no !== null && param.s_no !== '' ? param.s_no : (param.display_order || (idx + 1))}
-                      </td>
-
-                      {/* Parameter Name */}
-                      <td style={{
-                        padding: '6px 12px',
-                        borderRight: '1px solid #E1E6F2',
-                        color: '#14245C',
-                        fontWeight: isTotalRow ? '800' : (param.param_key === 'cumulative_income' || param.param_key === 'students_count_fee' ? '800' : '600')
-                      }}>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                          <span>{param.param_name}</span>
-                          {isFormula && (
-                            <span style={{
-                              fontSize: '10px',
-                              padding: '2px 7px',
-                              borderRadius: '9999px',
-                              backgroundColor: '#EDE9FE',
-                              color: '#6D28D9',
-                              fontWeight: '800',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '3px',
-                              marginLeft: '6px'
-                            }} title={`Formula: ${param.formula}`}>
-                              <Calculator size={9} /> fx
-                            </span>
-                          )}
-                        </div>
-                      </td>
-
-                      {/* Value / Input Cell */}
-                      <td style={{
-                        padding: '4px 10px',
-                        textAlign: 'right',
-                        borderRight: showFormulaDetails ? '1px solid #E1E6F2' : 'none',
-                        backgroundColor: isTotalRow ? effectiveRowBg : '#EAF0FF',
-                        position: 'relative'
-                      }}>
-                        {/* Excel-style green triangle error indicator for #REF! */}
-                        {isRefError && (
-                          <span style={{
-                            position: 'absolute',
-                            top: 0,
-                            left: 0,
-                            width: 0,
-                            height: 0,
-                            borderTop: '6px solid #16a34a',
-                            borderRight: '6px solid transparent'
-                          }} title="Formula Reference Error" />
-                        )}
-
-                        {isFormula || activeBranch === 'all' || isClosed ? (
-                          <div style={{
-                            fontWeight: rowStyle.isBold ? '800' : '600',
-                            fontSize: isTotalRow ? '13.5px' : '13px',
-                            color: '#000000',
-                            padding: '3px 4px'
-                          }}>
-                            {isRefError ? '#REF!' : formattedVal}
-                          </div>
-                        ) : (
-                          <input
-                            type={param.input_type === 'text' ? 'text' : 'number'}
-                            step={param.input_type === 'cost' ? '1' : '0.01'}
-                            value={cellVal !== undefined && cellVal !== null ? cellVal : '0'}
-                            onChange={(e) => handleCellEdit(param.param_key, e.target.value)}
-                            onFocus={(e) => {
-                              if (e.target.value === '0') {
-                                e.target.select();
-                              }
-                            }}
-                            style={{
-                              width: '100%',
-                              padding: '3px 4px',
-                              border: 'none',
-                              borderRadius: '2px',
-                              fontSize: '13px',
-                              fontWeight: rowStyle.isBold ? '800' : '600',
-                              textAlign: 'right',
-                              outline: 'none',
-                              backgroundColor: 'transparent',
-                              color: '#000000'
-                            }}
-                            placeholder="0"
-                          />
-                        )}
-                      </td>
-
-                      {/* Unit / Formula description (Optional Column) */}
-                      {showFormulaDetails && (
-                        <td style={{
-                          padding: '4px 10px',
-                          textAlign: 'left',
-                          color: '#475569',
-                          fontSize: '11px',
-                          fontWeight: '600',
-                          backgroundColor: rowStyle.bg
-                        }}>
-                          {param.formula ? (
-                            <span style={{ color: '#047857', fontWeight: '700' }}>
-                              = {param.formula}
-                            </span>
-                          ) : (
-                            <span>
-                              {param.unit ? `${param.unit} (${param.input_type})` : param.input_type}
-                            </span>
-                          )}
-                        </td>
-                      )}
-                    </tr>
-                  </React.Fragment>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
         </div>
       ) : null}
       {false && (

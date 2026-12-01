@@ -6,6 +6,7 @@ import {
   Lock, Unlock
 } from 'lucide-react';
 import { formatINR } from '../../utils/formatters';
+import { RemarkInlineInput } from '../../components/common/EntryRemarkControl';
 
 export const TRANSPORT_BRANCH_LIST = [
   { id: 'Common', label: 'Common Fleet', icon: '🚌', badgeColor: '#d97706', badgeBg: '#fef3c7' },
@@ -306,9 +307,12 @@ export default function TransportVehicleExpensesTable({
       });
       const data = await res.json();
       if (res.ok && data.status === 'success') {
+        const extraSynced = Array.isArray(data.propagated_periods) && data.propagated_periods.length > 0
+          ? ` Also added new bus(es) to open month(s): ${data.propagated_periods.join(', ')}.`
+          : '';
         setStatusMessage({
           type: 'success',
-          text: `✓ Saved ${data.bus_count} buses for ${selectedBranch} successfully! Synced with Transport Census.`
+          text: `✓ Saved ${data.bus_count} buses for ${selectedBranch} successfully! Synced with Transport Census.${extraSynced}`
         });
         fetchVehicleData(selectedPeriodId, selectedBranch);
         if (onSyncCensus) onSyncCensus();
@@ -337,7 +341,7 @@ export default function TransportVehicleExpensesTable({
       'Fuel expenses', 'FC 2026-2027', 'Vehicle Statutory', 
       'Vehicle Repair & Maintenance', 'CCTV Replacement', 'Vehicle Parking & Fastag Recharge', 
       'Transport Employees Cost', 'Others 26-27', 'Total Expenses', 
-      'Diesel cons (L)', 'KM run', 'Mileage (km/L)'
+      'Diesel cons (L)', 'KM run', 'Mileage (km/L)', 'Remarks'
     ];
 
     const rows = vehicles.map(v => [
@@ -356,7 +360,8 @@ export default function TransportVehicleExpensesTable({
       num(v.total_expenses),
       num(v.diesel_litres),
       num(v.km_run),
-      num(v.mileage)
+      num(v.mileage),
+      `"${String(v.remarks || '').replace(/"/g, '""')}"`
     ]);
 
     // Summary row
@@ -1163,6 +1168,9 @@ export default function TransportVehicleExpensesTable({
                   </th>
                 </>
               )}
+              <th style={{ backgroundColor: '#14245C', color: '#F5A524', border: '1px solid rgba(255,255,255,0.14)', padding: '8px 10px', minWidth: '170px', fontWeight: '800' }}>
+                Remarks (Optional)
+              </th>
               {!effectiveReadOnly && selectedBranch !== 'all' && (
                 <th style={{ backgroundColor: '#991b1b', color: '#ffffff', border: '1px solid rgba(255,255,255,0.14)', padding: '8px 6px', width: '50px' }}>
                   Action
@@ -1557,6 +1565,22 @@ export default function TransportVehicleExpensesTable({
                       </>
                     )}
 
+                    {/* Remarks */}
+                    <td style={{ border: '1px solid #e2e8f0', padding: '4px 6px', minWidth: '165px' }}>
+                      {canEdit ? (
+                        <RemarkInlineInput
+                          ariaLabel={`Remark for ${row.vehicle_no || 'vehicle'}`}
+                          value={row.remarks || ''}
+                          onChange={(val) => handleCellChange(idx, 'remarks', val)}
+                          placeholder="Optional remark..."
+                        />
+                      ) : (
+                        <span style={{ fontSize: '11.5px', color: row.remarks ? '#334155' : '#94a3b8' }}>
+                          {row.remarks || '—'}
+                        </span>
+                      )}
+                    </td>
+
                     {/* Action */}
                     {canEdit && (
                       <td style={{ border: '1px solid #fee2e2', padding: '4px 4px', textAlign: 'center' }}>
@@ -1677,6 +1701,8 @@ export default function TransportVehicleExpensesTable({
                   </td>
                 </>
               )}
+
+              <td style={{ border: '1px solid #eab308', padding: '6px 8px' }}></td>
 
               {!effectiveReadOnly && selectedBranch !== 'all' && (
                 <td style={{ border: '1px solid #eab308' }}></td>

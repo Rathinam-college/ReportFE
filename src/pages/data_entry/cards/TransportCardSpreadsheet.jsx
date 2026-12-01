@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { formatINR } from '../../../utils/formatters';
+import { RemarkToggleButton, RemarkNoteBar, MonthRemarksSection } from '../../../components/common/EntryRemarkControl';
 import { 
   Save, RefreshCw, CheckCircle2, AlertCircle, Plus, Copy, Lock, Unlock,
   LayoutGrid, Table, Bus, Users, Fuel, Wrench, ShieldCheck,
@@ -30,46 +31,80 @@ export default function TransportCardSpreadsheet({
   setViewMode
 }) {
   const [focusedKey, setFocusedKey] = useState(null);
+  const [openRemarkKeys, setOpenRemarkKeys] = useState({});
 
   const currPeriodIdStr = String(editingPeriodId);
   const activePeriod = periods.find(p => String(p.id) === currPeriodIdStr) || activePeriodObj || periods[0];
   const activePeriodLabel = activePeriod?.period_label || 'Focus Month';
 
-  // Helper for numeric inputs with live branch state updating
+  const toggleRemarkKey = (key) => {
+    setOpenRemarkKeys(prev => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  // Helper for numeric inputs with live branch state updating + inline remark toggle
   const renderParamInput = (paramKey, placeholder = '0', disabled = false) => {
     const rawVal = getParamRawValue(activeBranch, currPeriodIdStr, paramKey);
     const isFocused = focusedKey === paramKey;
     const isReadOnly = disabled || activeBranch === 'all' || isClosed;
+    const remarkKey = `remark_${paramKey}`;
+    const currentRemark = String(getParamRawValue(activeBranch, currPeriodIdStr, remarkKey) || '');
+    const hasRemark = currentRemark.trim().length > 0;
+    const isRemarkOpen = Boolean(openRemarkKeys[paramKey]) || hasRemark;
 
     return (
-      <div style={{ position: 'relative', width: '130px' }}>
-        <input
-          type="number"
-          step="any"
-          value={rawVal === 0 || rawVal === '0' || rawVal === undefined || rawVal === null ? '' : rawVal}
-          placeholder={placeholder}
-          disabled={isReadOnly}
-          onFocus={() => setFocusedKey(paramKey)}
-          onBlur={() => setFocusedKey(null)}
-          onChange={(e) => handleParamChange(paramKey, e.target.value)}
-          style={{
-            width: '100%',
-            textAlign: 'right',
-            fontSize: '13px',
-            fontWeight: '700',
-            fontVariantNumeric: 'tabular-nums',
-            fontFamily: 'system-ui, -apple-system, sans-serif',
-            padding: '6px 10px',
-            borderRadius: '10px',
-            border: isFocused ? '2px solid #0aa0e8' : '1px solid var(--border-card, #e3e8f3)',
-            backgroundColor: isReadOnly ? '#f8fafc' : 'var(--bg-card, #ffffff)',
-            color: isReadOnly ? '#64748b' : 'var(--text-main, #12182b)',
-            opacity: isClosed ? 0.55 : 1,
-            outline: 'none',
-            boxSizing: 'border-box',
-            transition: 'all 0.15s ease'
-          }}
-        />
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px', maxWidth: '210px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+          <div style={{ position: 'relative', width: '130px' }}>
+            <input
+              type="number"
+              step="any"
+              value={rawVal === 0 || rawVal === '0' || rawVal === undefined || rawVal === null ? '' : rawVal}
+              placeholder={placeholder}
+              disabled={isReadOnly}
+              onFocus={() => setFocusedKey(paramKey)}
+              onBlur={() => setFocusedKey(null)}
+              onChange={(e) => handleParamChange(paramKey, e.target.value)}
+              style={{
+                width: '100%',
+                textAlign: 'right',
+                fontSize: '13px',
+                fontWeight: '700',
+                fontVariantNumeric: 'tabular-nums',
+                fontFamily: 'system-ui, -apple-system, sans-serif',
+                padding: '6px 10px',
+                borderRadius: '10px',
+                border: isFocused ? '2px solid #0aa0e8' : '1px solid var(--border-card, #e3e8f3)',
+                backgroundColor: isReadOnly ? '#f8fafc' : 'var(--bg-card, #ffffff)',
+                color: isReadOnly ? '#64748b' : 'var(--text-main, #12182b)',
+                opacity: isClosed ? 0.55 : 1,
+                outline: 'none',
+                boxSizing: 'border-box',
+                transition: 'all 0.15s ease'
+              }}
+            />
+          </div>
+          {activeBranch !== 'all' && (
+            <RemarkToggleButton
+              hasRemark={hasRemark}
+              currentRemark={currentRemark}
+              periodLabel={activePeriodLabel}
+              itemLabel={paramKey}
+              onClick={() => toggleRemarkKey(paramKey)}
+            />
+          )}
+        </div>
+        {isRemarkOpen && activeBranch !== 'all' && (
+          <div style={{ width: '210px' }}>
+            <RemarkNoteBar
+              value={currentRemark}
+              onChange={(val) => handleParamChange(remarkKey, val)}
+              onClear={() => handleParamChange(remarkKey, '')}
+              onClose={() => setOpenRemarkKeys(prev => ({ ...prev, [paramKey]: false }))}
+              disabled={isClosed}
+              periodLabel={activePeriodLabel}
+            />
+          </div>
+        )}
       </div>
     );
   };
@@ -773,6 +808,17 @@ export default function TransportCardSpreadsheet({
           </div>
         </div>
       </div>
+
+      {/* 4B. MONTH-LEVEL REMARKS */}
+      {activeBranch !== 'all' && (
+        <MonthRemarksSection
+          title={`Transport Remarks — ${activeBranch} (${activePeriodLabel})`}
+          value={String(getParamRawValue(activeBranch, currPeriodIdStr, 'remarks') || '')}
+          onChange={(val) => handleParamChange('remarks', val)}
+          disabled={isClosed}
+          placeholder="Add overall fleet remarks, fuel variance notes, or maintenance updates..."
+        />
+      )}
 
       {/* 5. STICKY BOTTOM BAR */}
       <div

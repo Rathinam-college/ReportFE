@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { formatINR } from '../../utils/formatters';
+import { RemarkInlineInput, MonthRemarksSection } from '../../components/common/EntryRemarkControl';
 import { 
   Save, RefreshCw, Plus, Trash2, ExternalLink, Paperclip, Link as LinkIcon, 
   FileText, CheckCircle2, AlertTriangle, ShieldCheck, Video, Clock, 
@@ -535,8 +536,11 @@ export default function CctvSpreadsheetEntry({
                 <th style={{ textAlign: 'left', fontWeight: '800', borderRight: '1px solid #000000', padding: '6px 14px' }}>
                   Parameters
                 </th>
-                <th style={{ width: '220px', textAlign: 'center', fontWeight: '800', padding: '6px 14px', backgroundColor: '#f8fafc' }}>
+                <th style={{ width: '220px', textAlign: 'center', fontWeight: '800', padding: '6px 14px', backgroundColor: '#f8fafc', borderRight: '1px solid #000000' }}>
                   {currentPeriod?.period_label || 'Sep 1st to 30th'}
+                </th>
+                <th style={{ minWidth: '220px', textAlign: 'left', fontWeight: '800', padding: '6px 14px', backgroundColor: '#fffbeb', color: '#92400e' }}>
+                  Remarks (Optional)
                 </th>
               </tr>
             </thead>
@@ -562,7 +566,7 @@ export default function CctvSpreadsheetEntry({
                         <td style={{ textAlign: 'center', fontWeight: '800', borderRight: '1px solid #000000', color: '#000000', fontSize: '12px' }}>
                           {param.s_no || ''}
                         </td>
-                        <td colSpan={2} style={{ padding: '4px 14px', fontWeight: '800', color: '#000000', fontSize: '13px' }}>
+                        <td colSpan={3} style={{ padding: '4px 14px', fontWeight: '800', color: '#000000', fontSize: '13px' }}>
                           {param.section}
                         </td>
                       </tr>
@@ -596,6 +600,7 @@ export default function CctvSpreadsheetEntry({
                       <td style={{
                         padding: '3px 8px',
                         textAlign: 'right',
+                        borderRight: '1px solid #cbd5e1',
                         backgroundColor: isFormula ? secStyle.headerBg : secStyle.rowBg
                       }}>
                         {isFormula ? (
@@ -639,12 +644,32 @@ export default function CctvSpreadsheetEntry({
                           />
                         )}
                       </td>
+
+                      <td style={{ padding: '3px 8px', backgroundColor: '#fffdf9' }}>
+                        <RemarkInlineInput
+                          ariaLabel={`Remark for ${param.param_name}`}
+                          value={entryData[`remark_${key}`] || ''}
+                          onChange={(val) => handleChange(`remark_${key}`, val)}
+                          disabled={!!currentPeriod?.is_closed}
+                          placeholder="Optional remark..."
+                        />
+                      </td>
                     </tr>
                   </React.Fragment>
                 );
               })}
             </tbody>
           </table>
+        </div>
+
+        <div style={{ padding: '14px 18px', backgroundColor: '#f8fafc', borderTop: '1px solid #e2e8f0' }}>
+          <MonthRemarksSection
+            title={`CCTV Monthly Operational Remarks (${currentPeriod?.period_label || 'Active Month'})`}
+            value={entryData.remarks || ''}
+            onChange={(val) => handleChange('remarks', val)}
+            disabled={!!currentPeriod?.is_closed}
+            placeholder="Add overall remarks for CCTV, biometric, flapbarrier, PPM, or budget variance..."
+          />
         </div>
       </div>
 

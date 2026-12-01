@@ -8,6 +8,7 @@ import {
 import FoodCardSpreadsheet from './cards/FoodCardSpreadsheet';
 import FoodBudgetEntrySection from './food_budget/FoodBudgetEntrySection';
 import FoodPowerWaterEntrySection from './FoodPowerWaterEntrySection';
+import { RemarkInlineInput } from '../../components/common/EntryRemarkControl';
 
 export default function FoodSpreadsheetEntry({
   activePeriodObj,
@@ -333,7 +334,7 @@ export default function FoodSpreadsheetEntry({
           pEntries.push({
             cost_head_id: nr.temp_id,
             amount: amt,
-            remarks: ''
+            remarks: nr.remarks || ''
           });
         });
         entriesByPeriod[p.id] = pEntries;
@@ -680,6 +681,9 @@ export default function FoodSpreadsheetEntry({
                   );
                 })}
 
+                <th style={{ padding: '12px 14px', minWidth: '185px', textAlign: 'left', borderRight: '1px solid rgba(255,255,255,0.14)', backgroundColor: '#1e3a8a', color: '#F5A524' }}>
+                  Remarks ({activePeriodObj?.period_label || 'Active Month'})
+                </th>
                 <th style={{ padding: '12px 16px', width: '135px', textAlign: 'right', borderRight: '1px solid rgba(255,255,255,0.14)', backgroundColor: '#10183A', color: '#F5A524' }}>
                   Total spend
                 </th>
@@ -867,6 +871,23 @@ export default function FoodSpreadsheetEntry({
                             );
                           })}
 
+                          {/* Active Month Remark */}
+                          <td style={{ padding: '6px 8px', backgroundColor: '#fffdf9', borderRight: '1px solid #EDF0F8' }}>
+                            <RemarkInlineInput
+                              ariaLabel={`Remark for ${itemDisplayName}`}
+                              value={
+                                remarksDraft[item.cost_head_id]?.[editingPeriodId] ??
+                                remarksDraft[item.cost_head_id]?.[String(editingPeriodId)] ??
+                                item.remarks?.[editingPeriodId] ??
+                                item.remarks?.[String(editingPeriodId)] ??
+                                ''
+                              }
+                              onChange={(val) => handleRemarkChange && handleRemarkChange(item.cost_head_id, editingPeriodId, val)}
+                              disabled={isClosed}
+                              placeholder="Optional remark..."
+                            />
+                          </td>
+
                           {/* Total Spend */}
                           <td style={{
                             padding: '8px 14px',
@@ -979,6 +1000,16 @@ export default function FoodSpreadsheetEntry({
                             </td>
                           )}
 
+                          <td style={{ padding: '4px 8px', borderRight: '1px solid #000000', backgroundColor: '#fffdf9' }}>
+                            <RemarkInlineInput
+                              ariaLabel={`Remark for ${nr.name || 'new row'}`}
+                              value={nr.remarks || ''}
+                              onChange={(val) => setNewRowDrafts(prev => prev.map(r => r.temp_id === nr.temp_id ? { ...r, remarks: val } : r))}
+                              disabled={isClosed}
+                              placeholder="Optional remark..."
+                            />
+                          </td>
+
                           <td style={{ padding: '6px 14px', textAlign: 'right', fontWeight: '800', borderRight: '1px solid #000000' }} className="currency-font">
                             {formatINR(nrTotal)}
                           </td>
@@ -1037,6 +1068,9 @@ export default function FoodSpreadsheetEntry({
                         );
                       })}
 
+                      {/* Empty Remark Cell on Category Subtotal */}
+                      <td style={{ padding: '10px 8px', borderRight: '1px solid #D5DCEE' }}></td>
+
                       {/* Overall Category Total */}
                       <td style={{
                         padding: '10px 14px',
@@ -1090,6 +1124,7 @@ export default function FoodSpreadsheetEntry({
                   );
                 })}
 
+                <td style={{ padding: '12px 8px', borderRight: '1px solid rgba(255,255,255,0.14)' }}></td>
                 <td style={{
                   padding: '12px 14px',
                   textAlign: 'right',
