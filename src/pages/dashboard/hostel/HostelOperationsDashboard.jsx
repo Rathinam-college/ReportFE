@@ -15,6 +15,7 @@ import HostelDashboardCensusView from '../HostelDashboardCensusView';
 import HostelDashboardDataTable from '../HostelDashboardDataTable';
 import MonthlyAttachmentsModal from '../../../components/attachments/MonthlyAttachmentsModal';
 import MonthlyAttachmentsDashboardSection from '../../../components/attachments/MonthlyAttachmentsDashboardSection';
+import DashboardRemarksBanner, { extractPeriodRecordRemarks } from '../../../components/common/DashboardRemarksBanner';
 
 export default function HostelOperationsDashboard({
   computedMatrix = {},
@@ -392,6 +393,14 @@ export default function HostelOperationsDashboard({
             isAllMonths={isAllMonths}
             activePeriodObj={activePeriodObj}
           />
+
+          {/* 2A-2. HOSTEL REMARKS & NOTES (SHOWN WHEN REMARKS EXIST) */}
+          <div style={{ marginTop: '20px' }}>
+            <DashboardRemarksBanner
+              title="Hostel Operational Remarks & Notes"
+              remarks={extractPeriodRecordRemarks(hostelCensusMap, effectivePeriods, activePeriod)}
+            />
+          </div>
 
           {/* 2B. MONTHLY SUPPORTING ATTACHMENTS, PRESENTATIONS & BILLS FOR ACTIVE MONTH */}
           <div style={{ marginTop: '20px' }}>

@@ -14,6 +14,7 @@ import HeroSummary from '../charts/HeroSummary';
 import CategoryCard from '../charts/CategoryCard';
 import TransportVehicleDetailsModal from './TransportVehicleDetailsModal';
 import MonthlyAttachmentsDashboardSection from '../../../components/attachments/MonthlyAttachmentsDashboardSection';
+import DashboardRemarksBanner, { extractPeriodRecordRemarks } from '../../../components/common/DashboardRemarksBanner';
 
 export default function TransportOperationsDashboard({
   computedMatrix: propComputedMatrix,
@@ -1545,6 +1546,35 @@ export default function TransportOperationsDashboard({
       </div>
 
       </div>
+
+      {/* OPERATIONAL & VEHICLE REMARKS (SHOWN WHEN REMARKS EXIST) */}
+      {(() => {
+        const censusMap = activeBranch === 'all'
+          ? (effectiveMatrix?.transport_census || {})
+          : (effectiveMatrix?.transport_census_by_branch?.[activeBranch] || {});
+        const censusRemarks = extractPeriodRecordRemarks(
+          censusMap,
+          periods,
+          activePeriod,
+          activeBranch === 'all' ? '' : activeBranch
+        );
+        const vehicleRemarks = (vehiclesList || [])
+          .filter((v) => String(v.remarks || '').trim() !== '')
+          .map((v) => ({
+            label: `${v.vehicle_no || 'Vehicle'}${v.branch ? ` (${v.branch})` : ''}`,
+            text: v.remarks
+          }));
+        const allRemarks = [...censusRemarks, ...vehicleRemarks];
+        if (allRemarks.length === 0) return null;
+        return (
+          <div style={{ padding: '0 24px 20px' }}>
+            <DashboardRemarksBanner
+              title="Transport Operational & Vehicle Remarks"
+              remarks={allRemarks}
+            />
+          </div>
+        );
+      })()}
 
       {/* ----------------------------------------------------------------------- */}
       {/* VEHICLE DETAILS & FLEET AVERAGES MODAL (DB CONNECTED)                    */}

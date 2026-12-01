@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { ClipboardCheck, ArrowUpRight, RefreshCw, Search, CheckCircle2, AlertTriangle, Calendar, FileCheck } from 'lucide-react';
 import MonthlyAttachmentsDashboardSection from '../../../components/attachments/MonthlyAttachmentsDashboardSection';
+import DashboardRemarksBanner from '../../../components/common/DashboardRemarksBanner';
 
 const SCORE_COLS = [
   { key: 'admin_score', label: 'ADMIN' },
@@ -401,11 +402,12 @@ export default function AuditOperationsDashboard({
                           {showCategoryScores && SCORE_COLS.map((c) => <th key={c.key} style={{ padding: '10px 6px', textAlign: 'center' }}>{c.label}</th>)}
                           <th style={{ padding: '10px 10px', textAlign: 'right' }}>Total</th>
                           <th style={{ padding: '10px 12px', textAlign: 'left', minWidth: '170px' }}>Score %</th>
+                          <th style={{ padding: '10px 10px', textAlign: 'left' }}>Remarks</th>
                         </tr>
                       </thead>
                       <tbody>
                         {filterByDept(summaryData.non_academic_report).length === 0 ? (
-                          <tr><td colSpan={showCategoryScores ? 15 : 5} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No Non-Academic Audit Report entries recorded for this period.</td></tr>
+                          <tr><td colSpan={showCategoryScores ? 16 : 6} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No Non-Academic Audit Report entries recorded for this period.</td></tr>
                         ) : filterByDept(summaryData.non_academic_report).map((r, i) => {
                           const hasScore = isReportRowEntered(r);
                           const pctNum = Number(r.score_pct || 0);
@@ -430,6 +432,7 @@ export default function AuditOperationsDashboard({
                                   </span>
                                 </div>
                               </td>
+                              <td style={{ padding: '9px 10px', color: '#475569' }}>{r.remarks || '—'}</td>
                             </tr>
                           );
                         })}
@@ -586,11 +589,12 @@ export default function AuditOperationsDashboard({
                           <th style={{ padding: '10px 10px', textAlign: 'left' }}>Responsible</th>
                           <th style={{ padding: '10px 10px', textAlign: 'left' }}>Target date</th>
                           <th style={{ padding: '10px 10px', textAlign: 'left' }}>Status</th>
+                          <th style={{ padding: '10px 10px', textAlign: 'left' }}>Remarks</th>
                         </tr>
                       </thead>
                       <tbody>
                         {filterByDept(filledNcs).length === 0 ? (
-                          <tr><td colSpan={9} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No Non-Conformity records for this period.</td></tr>
+                          <tr><td colSpan={10} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No Non-Conformity records for this period.</td></tr>
                         ) : filterByDept(filledNcs).map((r, i) => {
                           const st = getStatusStyle(r.status);
                           return (
@@ -608,6 +612,7 @@ export default function AuditOperationsDashboard({
                                   {r.status || 'Open'}
                                 </span>
                               </td>
+                              <td style={{ padding: '9px 10px', color: '#475569' }}>{r.remarks || '—'}</td>
                             </tr>
                           );
                         })}
@@ -700,6 +705,25 @@ export default function AuditOperationsDashboard({
           )}
         </div>
       </div>
+
+      {/* Audit Remarks (shown only when remarks exist) */}
+      {(() => {
+        const auditRemarks = [
+          ...summaryData.non_academic_report
+            .filter((r) => String(r.remarks || '').trim() !== '')
+            .map((r) => ({ label: `NA Report — ${r.department}`, text: r.remarks })),
+          ...summaryData.non_academic_schedule
+            .filter((r) => String(r.remarks || '').trim() !== '')
+            .map((r) => ({ label: `Schedule — ${r.department}`, text: r.remarks })),
+          ...filledNcs
+            .filter((r) => String(r.remarks || '').trim() !== '')
+            .map((r) => ({ label: `${r.nc_no || 'NC'} — ${r.department}`, text: r.remarks })),
+          ...summaryData.internal_report
+            .filter((r) => String(r.remarks || '').trim() !== '')
+            .map((r) => ({ label: `Internal Audit — ${r.department}`, text: r.remarks }))
+        ];
+        return <DashboardRemarksBanner title="Audit Remarks & Notes" remarks={auditRemarks} />;
+      })()}
 
       {/* Supporting Attachments & Bills */}
       <MonthlyAttachmentsDashboardSection

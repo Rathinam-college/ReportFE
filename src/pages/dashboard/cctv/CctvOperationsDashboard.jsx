@@ -7,6 +7,7 @@ import {
   Wrench, CheckSquare, Search, Eye, Filter
 } from 'lucide-react';
 import { CANONICAL_CCTV_PARAMETERS } from '../../data_entry/CctvSpreadsheetEntry';
+import DashboardRemarksBanner, { extractPeriodRecordRemarks } from '../../../components/common/DashboardRemarksBanner';
 
 export default function CctvOperationsDashboard({
   computedMatrix,
@@ -1557,6 +1558,11 @@ export default function CctvOperationsDashboard({
           </div>
         )}
       </div>
+
+      <DashboardRemarksBanner
+        title="CCTV Operational Remarks & Notes"
+        remarks={extractPeriodRecordRemarks(entriesMap, periods, activePeriod)}
+      />
 
     </div>
   );
