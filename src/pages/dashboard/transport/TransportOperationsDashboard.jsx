@@ -1024,7 +1024,6 @@ export default function TransportOperationsDashboard({
               branch={activeBranch}
               embedded={true}
               readOnly={true}
-              hideFuelMileage={true}
             />
           </div>
 
@@ -1529,7 +1528,6 @@ export default function TransportOperationsDashboard({
             branch={activeBranch}
             embedded={true}
             readOnly={true}
-            hideFuelMileage={true}
           />
         </div>
       )}

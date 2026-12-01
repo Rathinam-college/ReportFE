@@ -87,7 +87,7 @@ export default function TransportVehicleExpensesTable({
   }, [periods, selectedBranch]);
 
   const activePeriodObj = useMemo(() => {
-    return visiblePeriods.find(p => p.id === selectedPeriodId) || visiblePeriods[visiblePeriods.length - 1] || periods[periods.length - 1] || null;
+    return visiblePeriods.find(p => String(p.id) === String(selectedPeriodId)) || visiblePeriods[visiblePeriods.length - 1] || periods[periods.length - 1] || null;
   }, [visiblePeriods, periods, selectedPeriodId]);
 
   const normVehKey = (vNo) => String(vNo || '').toUpperCase().replace(/\s+/g, '').replace(/AC$/, '');
@@ -430,7 +430,10 @@ export default function TransportVehicleExpensesTable({
     };
   }, [filteredVehicles]);
 
-  const pLabel = activePeriodObj?.period_label || "OCT'26";
+  const isAllPeriodSelected = String(selectedPeriodId) === 'all';
+  const pLabel = isAllPeriodSelected ? 'All Months' : (activePeriodObj?.period_label || "OCT'26");
+  const kmRunHeaderLabel = isAllPeriodSelected ? 'KM run' : `KM run ${pLabel.split("'")[0]}`;
+  const mileageHeaderLabel = isAllPeriodSelected ? 'All Months Mileage' : `${pLabel} Mileage`;
   const branchLabel = TRANSPORT_BRANCH_LIST.find(b => b.id === selectedBranch)?.label || selectedBranch;
 
   return (
@@ -911,16 +914,40 @@ export default function TransportVehicleExpensesTable({
               : [effectivePeriod || activePeriodObj || { id: selectedPeriodId, period_label: pLabel }];
 
             const metricRows = [
-              { key: 'fuel_expenses', label: 'Fuel expenses' },
-              { key: 'fc_cost', label: 'FC 2026-2027' },
-              { key: 'statutory_cost', label: 'Vehicle Statutory' },
-              { key: 'repair_maintenance', label: 'Vehicle Repair & Maintenance' },
-              { key: 'cctv_replacement', label: 'CCTV Replacement' },
-              { key: 'parking_fastag', label: 'Vehicle Parking & Fastag Recharge' },
-              { key: 'employee_cost', label: 'Transport Employees Cost' },
-              { key: 'other_cost', label: 'Others 26-27' },
-              { key: 'total_expenses', label: 'Total Expenses', isTotal: true }
+              { key: 'fuel_expenses', label: 'Fuel expenses', format: 'inr' },
+              { key: 'fc_cost', label: 'FC 2026-2027', format: 'inr' },
+              { key: 'statutory_cost', label: 'Vehicle Statutory', format: 'inr' },
+              { key: 'repair_maintenance', label: 'Vehicle Repair & Maintenance', format: 'inr' },
+              { key: 'cctv_replacement', label: 'CCTV Replacement', format: 'inr' },
+              { key: 'parking_fastag', label: 'Vehicle Parking & Fastag Recharge', format: 'inr' },
+              { key: 'employee_cost', label: 'Transport Employees Cost', format: 'inr' },
+              { key: 'other_cost', label: 'Others 26-27', format: 'inr' },
+              { key: 'total_expenses', label: 'Total Expenses', isTotal: true, format: 'inr' },
+              ...(!hideFuelMileage ? [
+                { key: 'diesel_litres', label: 'Diesel cons', format: 'litres' },
+                { key: 'km_run', label: kmRunHeaderLabel, format: 'km' },
+                { key: 'mileage', label: mileageHeaderLabel, format: 'mileage' }
+              ] : [])
             ];
+
+            const formatCardMetricValue = (rowObj, mr) => {
+              if (mr.format === 'litres') {
+                const val = num(rowObj[mr.key]);
+                return { text: val > 0 ? `${val.toLocaleString('en-IN')} L` : '—', positive: val > 0 };
+              }
+              if (mr.format === 'km') {
+                const val = num(rowObj[mr.key]);
+                return { text: val > 0 ? val.toLocaleString('en-IN') : '—', positive: val > 0 };
+              }
+              if (mr.format === 'mileage') {
+                const d = num(rowObj.diesel_litres);
+                const k = num(rowObj.km_run);
+                const mil = d > 0 ? (k / d) : num(rowObj.mileage);
+                return { text: mil > 0 ? `${mil.toFixed(2)} km/L` : '—', positive: mil > 0, isLowMileage: mil > 0 && mil < 4.0 };
+              }
+              const val = num(rowObj[mr.key]);
+              return { text: formatINR(val), positive: val > 0 };
+            };
 
             return (
               <div style={{
@@ -1021,7 +1048,7 @@ export default function TransportVehicleExpensesTable({
                               const monthRow = isAll
                                 ? (monthlyVehiclesMap[String(col.id)]?.[nKey] || {})
                                 : veh;
-                              const val = num(monthRow[mr.key]);
+                              const formatted = formatCardMetricValue(monthRow, mr);
                               return (
                                 <td
                                   key={col.id}
@@ -1029,31 +1056,34 @@ export default function TransportVehicleExpensesTable({
                                     padding: '8px 14px',
                                     textAlign: 'right',
                                     whiteSpace: 'nowrap',
-                                    fontWeight: mr.isTotal ? '800' : '700',
-                                    color: val > 0 ? '#14245C' : '#94a3b8',
+                                    fontWeight: mr.isTotal || mr.format === 'mileage' ? '800' : '700',
+                                    color: formatted.isLowMileage ? '#A32626' : (formatted.positive ? '#14245C' : '#94a3b8'),
                                     borderRight: '1px solid #E1E6F2'
                                   }}
-                                  className="currency-font"
+                                  className={mr.format === 'inr' ? 'currency-font' : ''}
                                 >
-                                  {formatINR(val)}
+                                  {formatted.text}
                                 </td>
                               );
                             })}
-                            {isAll && (
-                              <td
-                                style={{
-                                  padding: '8px 16px',
-                                  textAlign: 'right',
-                                  whiteSpace: 'nowrap',
-                                  fontWeight: '800',
-                                  backgroundColor: mr.isTotal ? '#D1FAE5' : '#ECFDF5',
-                                  color: '#0F6B3A'
-                                }}
-                                className="currency-font"
-                              >
-                                {formatINR(num(veh[mr.key]))}
-                              </td>
-                            )}
+                            {isAll && (() => {
+                              const totalFormatted = formatCardMetricValue(veh, mr);
+                              return (
+                                <td
+                                  style={{
+                                    padding: '8px 16px',
+                                    textAlign: 'right',
+                                    whiteSpace: 'nowrap',
+                                    fontWeight: '800',
+                                    backgroundColor: mr.isTotal ? '#D1FAE5' : '#ECFDF5',
+                                    color: totalFormatted.isLowMileage ? '#A32626' : '#0F6B3A'
+                                  }}
+                                  className={mr.format === 'inr' ? 'currency-font' : ''}
+                                >
+                                  {totalFormatted.text}
+                                </td>
+                              );
+                            })()}
                           </tr>
                         );
                       });
@@ -1126,10 +1156,10 @@ export default function TransportVehicleExpensesTable({
                     Diesel cons
                   </th>
                   <th style={{ backgroundColor: '#1e3a8a', color: '#F5A524', border: '1px solid rgba(255,255,255,0.14)', padding: '8px 10px', minWidth: '90px', fontWeight: '800' }}>
-                    KM run {pLabel.split("'")[0]}
+                    {kmRunHeaderLabel}
                   </th>
                   <th style={{ backgroundColor: '#1e3a8a', color: '#F5A524', border: '1px solid rgba(255,255,255,0.14)', padding: '8px 10px', minWidth: '90px', fontWeight: '800' }}>
-                    {pLabel} Mileage
+                    {mileageHeaderLabel}
                   </th>
                 </>
               )}
