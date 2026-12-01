@@ -15,6 +15,12 @@ import SettingsPage from './pages/settings/SettingsPage';
 
 // Utilities
 import { getDonutSlicePath, DASH_COLORS } from './utils/formatters';
+import {
+  WORKSPACE_PAGES,
+  DEPARTMENT_PAGES,
+  canUserAccessPage,
+  canUserAccessDept
+} from './utils/permissions';
 
 export default function App() {
   // --------------------------------------------------------------------------
@@ -171,6 +177,7 @@ export default function App() {
   // System Settings: Users & Permissions State
   const [usersList, setUsersList] = useState([]);
   const [pagePermissions, setPagePermissions] = useState([]);
+  const [userPagePermissions, setUserPagePermissions] = useState([]);
 
   // --------------------------------------------------------------------------
   // DYNAMIC DOCUMENT TITLE: Report / <Page Name>
@@ -348,19 +355,25 @@ export default function App() {
 
   const fetchPermissions = async () => {
     try {
-      const res = await fetch('/api/permissions/page-access');
-      if (res.ok) {
-        const perms = await res.json();
-        setPagePermissions(perms);
+      const [roleRes, userRes] = await Promise.all([
+        fetch('/api/permissions/page-access'),
+        fetch('/api/permissions/user-access')
+      ]);
+      const perms = roleRes.ok ? await roleRes.json() : [];
+      const uPerms = userRes.ok ? await userRes.json() : [];
+      setPagePermissions(perms);
+      setUserPagePermissions(uPerms);
 
-        if (currentUser && currentUser.role !== 'admin') {
-          const currentPerm = perms.find(p => p.role === currentUser.role && p.page_id === activeTab);
-          if (currentPerm && !currentPerm.can_access) {
-            const firstAllowed = perms.find(p => p.role === currentUser.role && p.can_access);
-            if (firstAllowed) {
-              setActiveTab(firstAllowed.page_id);
-            }
-          }
+      if (currentUser) {
+        if (!canUserAccessPage(currentUser, activeTab, perms, uPerms)) {
+          const firstTab = WORKSPACE_PAGES.find(p => canUserAccessPage(currentUser, p.id, perms, uPerms));
+          if (firstTab) setActiveTab(firstTab.id);
+        }
+        const firstDept = DEPARTMENT_PAGES.find(d => canUserAccessDept(currentUser, d.deptId, perms, uPerms));
+        if (firstDept) {
+          if (!canUserAccessDept(currentUser, dashboardSubTab || 'food', perms, uPerms)) setDashboardSubTab(firstDept.deptId);
+          if (!canUserAccessDept(currentUser, dataEntrySubTab || 'food', perms, uPerms)) setDataEntrySubTab(firstDept.deptId);
+          if (!canUserAccessDept(currentUser, masterDataSubTab || 'food', perms, uPerms)) setMasterDataSubTab(firstDept.deptId);
         }
       }
     } catch (err) {
@@ -1720,6 +1733,7 @@ export default function App() {
         activeTab={activeTab}
         setActiveTab={setActiveTab}
         permissions={pagePermissions}
+        userPermissions={userPagePermissions}
         dashboardSubTab={dashboardSubTab}
         setDashboardSubTab={setDashboardSubTab}
         dataEntrySubTab={dataEntrySubTab}
@@ -1748,6 +1762,8 @@ export default function App() {
             currentUser={currentUser}
             dbStatus={dbStatus}
             activeTab={activeTab}
+            permissions={pagePermissions}
+            userPermissions={userPagePermissions}
             dashboardSubTab={dashboardSubTab}
             setDashboardSubTab={setDashboardSubTab}
             dataEntrySubTab={dataEntrySubTab}
@@ -1908,6 +1924,7 @@ export default function App() {
             currentUser={currentUser}
             users={usersList}
             permissions={pagePermissions}
+            userPermissions={userPagePermissions}
             onRefreshUsers={fetchUsers}
             onRefreshPermissions={fetchPermissions}
             onRefreshData={() => {

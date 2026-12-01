@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
 import { Utensils, Home, Bus, Video, ClipboardCheck, ShoppingCart, Package, ClipboardList, Search, Bell, Database, User } from 'lucide-react';
+import { canUserAccessDept } from '../../utils/permissions';
 
 export default function SubNav({
   currentUser,
   dbStatus = 'connected',
   activeTab,
+  permissions = [],
+  userPermissions = [],
   dashboardSubTab,
   setDashboardSubTab,
   dataEntrySubTab,
@@ -14,7 +17,7 @@ export default function SubNav({
 }) {
   const [searchTerm, setSearchTerm] = useState('');
 
-  const modules = [
+  const allModules = [
     { id: 'food', label: 'Food', icon: Utensils },
     { id: 'hostel', label: 'Hostel', icon: Home },
     { id: 'transport', label: 'Transport', icon: Bus },
@@ -24,6 +27,8 @@ export default function SubNav({
     { id: 'asset_audit', label: 'Asset Audit', icon: ClipboardList },
     { id: 'cctv', label: 'CCTV', icon: Video }
   ];
+
+  const modules = allModules.filter(m => canUserAccessDept(currentUser, m.id, permissions, userPermissions));
 
   const currentSub = activeTab === 'dashboard' 
     ? (dashboardSubTab || 'food') 

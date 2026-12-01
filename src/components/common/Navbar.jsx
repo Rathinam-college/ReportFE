@@ -4,6 +4,7 @@ import {
   ShieldCheck, LogOut, Utensils, Building2, Bus, Video, ClipboardCheck, ShoppingCart, Package, ClipboardList, ChevronDown
 } from 'lucide-react';
 import { getAssetUrl } from '../../utils/api';
+import { canUserAccessPage, canUserAccessDept } from '../../utils/permissions';
 
 export default function Navbar({
   activeTab,
@@ -11,6 +12,7 @@ export default function Navbar({
   currentUser,
   handleLogout,
   permissions = [],
+  userPermissions = [],
   dbStatus = 'connected',
   dashboardSubTab = 'food',
   setDashboardSubTab,
@@ -22,7 +24,7 @@ export default function Navbar({
   const [hoveredId, setHoveredId] = useState(null);
   const [openDropdownTab, setOpenDropdownTab] = useState(null);
 
-  const departments = [
+  const allDepartments = [
     { id: 'food', label: 'Food', icon: Utensils },
     { id: 'hostel', label: 'Hostel', icon: Building2 },
     { id: 'transport', label: 'Transport', icon: Bus },
@@ -33,6 +35,8 @@ export default function Navbar({
     { id: 'cctv', label: 'CCTV', icon: Video }
   ];
 
+  const departments = allDepartments.filter(d => canUserAccessDept(currentUser, d.id, permissions, userPermissions));
+
   const allTabs = [
     { id: 'dashboard', label: 'Home', fullLabel: 'Dashboard', icon: Home },
     { id: 'data_entry', label: 'Entry', fullLabel: 'Data Entry', icon: FileSpreadsheet },
@@ -40,13 +44,8 @@ export default function Navbar({
     { id: 'settings', label: 'Admin', fullLabel: 'Settings', icon: ShieldCheck }
   ];
 
-  // Filter tabs by role permissions (100% preserved)
-  const visibleTabs = allTabs.filter(tab => {
-    if (!currentUser) return false;
-    if (currentUser.role === 'admin') return true;
-    const perm = permissions.find(p => p.role === currentUser.role && p.page_id === tab.id);
-    return perm ? perm.can_access : true;
-  });
+  // Filter tabs by per-user and role permissions
+  const visibleTabs = allTabs.filter(tab => canUserAccessPage(currentUser, tab.id, permissions, userPermissions));
 
   const activeDept = dashboardSubTab || 'food';
 

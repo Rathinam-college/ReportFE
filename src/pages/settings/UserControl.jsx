@@ -1,13 +1,24 @@
 import React, { useState, useMemo } from 'react';
-import { 
-  UserPlus, Edit, Trash2, Shield, UserCheck, UserX, X, 
-  KeyRound, Mail, Building, CheckCircle2, AlertTriangle, Search, Lock
+import {
+  UserPlus, Edit, Trash2, Shield, UserCheck, UserX, X,
+  KeyRound, Mail, Building, CheckCircle2, AlertTriangle, Search, Lock, Check
 } from 'lucide-react';
+import {
+  WORKSPACE_PAGES,
+  DEPARTMENT_PAGES,
+  ALL_CONTROL_PAGES,
+  isRootAdmin,
+  getRoleDefaultPageMap,
+  getUserEffectivePageMap
+} from '../../utils/permissions';
 
 export default function UserControl({
   users = [],
   currentUser,
-  onRefreshUsers
+  permissions = [],
+  userPermissions = [],
+  onRefreshUsers,
+  onRefreshPermissions
 }) {
   const [showAddModal, setShowAddModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
@@ -32,8 +43,28 @@ export default function UserControl({
     is_active: true
   });
 
+  const [addPagesMap, setAddPagesMap] = useState(() => getRoleDefaultPageMap('supervisor', permissions));
+  const [editPagesMap, setEditPagesMap] = useState({});
+
   const [message, setMessage] = useState(null);
   const [loading, setLoading] = useState(false);
+
+  const saveUserPages = async (userId, pagesMap) => {
+    const batch = ALL_CONTROL_PAGES.map(p => ({
+      user_id: Number(userId),
+      page_id: p.id,
+      can_access: !!pagesMap[p.id]
+    }));
+    const pRes = await fetch('/api/permissions/user-access', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ permissions: batch })
+    });
+    if (!pRes.ok) {
+      const err = await pRes.json().catch(() => ({}));
+      throw new Error(err.detail || 'User saved, but failed to save page permissions');
+    }
+  };
 
   // Filtered users by search query (Client-side, pure UI filter)
   const filteredUsers = useMemo(() => {
@@ -58,6 +89,7 @@ export default function UserControl({
       department: user.department || 'Campus Operations',
       is_active: !!user.is_active
     });
+    setEditPagesMap(getUserEffectivePageMap(user, permissions, userPermissions));
     setShowEditModal(true);
   };
 
@@ -75,7 +107,11 @@ export default function UserControl({
         const err = await res.json();
         throw new Error(err.detail || 'Failed to create user');
       }
-      setMessage({ type: 'success', text: `User account "${addForm.username}" created successfully.` });
+      const createdJson = await res.json();
+      if (createdJson?.user?.id) {
+        await saveUserPages(createdJson.user.id, addPagesMap);
+      }
+      setMessage({ type: 'success', text: `User account "${addForm.username}" and page permissions created successfully.` });
       setShowAddModal(false);
       setAddForm({
         username: '',
@@ -85,7 +121,9 @@ export default function UserControl({
         role: 'supervisor',
         department: 'Campus Operations'
       });
+      setAddPagesMap(getRoleDefaultPageMap('supervisor', permissions));
       onRefreshUsers();
+      if (onRefreshPermissions) onRefreshPermissions();
     } catch (err) {
       setMessage({ type: 'error', text: err.message });
     } finally {
@@ -119,9 +157,11 @@ export default function UserControl({
         const err = await res.json();
         throw new Error(err.detail || 'Failed to update user');
       }
-      setMessage({ type: 'success', text: `User "${editingUser.username}" updated successfully.` });
+      await saveUserPages(editingUser.id, isRootAdmin(editingUser) ? getRoleDefaultPageMap('admin', permissions) : editPagesMap);
+      setMessage({ type: 'success', text: `User "${editingUser.username}" and page access updated successfully.` });
       setShowEditModal(false);
       onRefreshUsers();
+      if (onRefreshPermissions) onRefreshPermissions();
     } catch (err) {
       setMessage({ type: 'error', text: err.message });
     } finally {
@@ -184,7 +224,90 @@ export default function UserControl({
       auditor: { label: 'Auditor', bg: '#fffbeb', color: '#d97706', border: '#fde68a', dot: '#d97706' }
     };
     const s = map[role] || { label: role, bg: '#f1f5f9', color: '#475569', border: '#e2e8f0', dot: '#64748b' };
+    const renderPageAccessChecklist = (pagesMap, setPagesMap, isLocked = false) => {
+    const toggleAll = (allow) => {
+      if (isLocked) return;
+      const next = {};
+      ALL_CONTROL_PAGES.forEach(p => { next[p.id] = allow; });
+      setPagesMap(next);
+    };
+
+    const renderGroup = (title, items) => (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+        <div style={{ fontSize: '10.5px', fontWeight: '800', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+          {title}
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(175px, 1fr))', gap: '6px' }}>
+          {items.map((p) => {
+            const checked = isLocked ? true : !!pagesMap[p.id];
+            return (
+              <label
+                key={p.id}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  padding: '7px 10px',
+                  borderRadius: '9px',
+                  border: `1.5px solid ${checked ? '#10b981' : '#e2e8f0'}`,
+                  backgroundColor: checked ? '#ecfdf5' : '#f8fafc',
+                  cursor: isLocked ? 'not-allowed' : 'pointer',
+                  fontSize: '12px',
+                  fontWeight: '700',
+                  color: '#0f172a',
+                  userSelect: 'none'
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  disabled={isLocked}
+                  onChange={() => setPagesMap(prev => ({ ...prev, [p.id]: !prev[p.id] }))}
+                  style={{ accentColor: '#059669', width: '14px', height: '14px', cursor: isLocked ? 'not-allowed' : 'pointer' }}
+                />
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</span>
+              </label>
+            );
+          })}
+        </div>
+      </div>
+    );
+
     return (
+      <div style={{
+        padding: '12px 14px',
+        borderRadius: '12px',
+        border: '1.5px solid #e2e8f0',
+        backgroundColor: '#ffffff',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '10px'
+      }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: '800', color: '#14245C' }}>
+            <KeyRound size={14} color="#6c56db" />
+            <span>Allowed Pages (All Workspace &amp; Department Pages)</span>
+          </div>
+          {!isLocked ? (
+            <div style={{ display: 'flex', gap: '6px' }}>
+              <button type="button" onClick={() => toggleAll(true)} style={{ padding: '3px 9px', borderRadius: '9999px', border: '1px solid #bbf7d0', backgroundColor: '#f0fdf4', color: '#166534', fontSize: '11px', fontWeight: '700', cursor: 'pointer' }}>
+                Select All
+              </button>
+              <button type="button" onClick={() => toggleAll(false)} style={{ padding: '3px 9px', borderRadius: '9999px', border: '1px solid #fecaca', backgroundColor: '#fef2f2', color: '#b91c1c', fontSize: '11px', fontWeight: '700', cursor: 'pointer' }}>
+                Clear All
+              </button>
+            </div>
+          ) : (
+            <span style={{ fontSize: '11px', fontWeight: '700', color: '#7c3aed' }}>Root Admin (All Pages Locked)</span>
+          )}
+        </div>
+        {renderGroup('Workspace Tabs', WORKSPACE_PAGES)}
+        {renderGroup('Department Modules', DEPARTMENT_PAGES)}
+      </div>
+    );
+  };
+
+  return (
       <span style={{
         display: 'inline-flex',
         alignItems: 'center',
@@ -200,6 +323,89 @@ export default function UserControl({
         <span style={{ width: '5px', height: '5px', borderRadius: '50%', backgroundColor: s.dot }} />
         {s.label}
       </span>
+    );
+  };
+
+  const renderPageAccessChecklist = (pagesMap, setPagesMap, isLocked = false) => {
+    const toggleAll = (allow) => {
+      if (isLocked) return;
+      const next = {};
+      ALL_CONTROL_PAGES.forEach(p => { next[p.id] = allow; });
+      setPagesMap(next);
+    };
+
+    const renderGroup = (title, items) => (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+        <div style={{ fontSize: '10.5px', fontWeight: '800', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+          {title}
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(175px, 1fr))', gap: '6px' }}>
+          {items.map((p) => {
+            const checked = isLocked ? true : !!pagesMap[p.id];
+            return (
+              <label
+                key={p.id}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  padding: '7px 10px',
+                  borderRadius: '9px',
+                  border: `1.5px solid ${checked ? '#10b981' : '#e2e8f0'}`,
+                  backgroundColor: checked ? '#ecfdf5' : '#f8fafc',
+                  cursor: isLocked ? 'not-allowed' : 'pointer',
+                  fontSize: '12px',
+                  fontWeight: '700',
+                  color: '#0f172a',
+                  userSelect: 'none'
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  disabled={isLocked}
+                  onChange={() => setPagesMap(prev => ({ ...prev, [p.id]: !prev[p.id] }))}
+                  style={{ accentColor: '#059669', width: '14px', height: '14px', cursor: isLocked ? 'not-allowed' : 'pointer' }}
+                />
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</span>
+              </label>
+            );
+          })}
+        </div>
+      </div>
+    );
+
+    return (
+      <div style={{
+        padding: '12px 14px',
+        borderRadius: '12px',
+        border: '1.5px solid #e2e8f0',
+        backgroundColor: '#ffffff',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '10px'
+      }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: '800', color: '#14245C' }}>
+            <KeyRound size={14} color="#6c56db" />
+            <span>Allowed Pages (All Workspace &amp; Department Pages)</span>
+          </div>
+          {!isLocked ? (
+            <div style={{ display: 'flex', gap: '6px' }}>
+              <button type="button" onClick={() => toggleAll(true)} style={{ padding: '3px 9px', borderRadius: '9999px', border: '1px solid #bbf7d0', backgroundColor: '#f0fdf4', color: '#166534', fontSize: '11px', fontWeight: '700', cursor: 'pointer' }}>
+                Select All
+              </button>
+              <button type="button" onClick={() => toggleAll(false)} style={{ padding: '3px 9px', borderRadius: '9999px', border: '1px solid #fecaca', backgroundColor: '#fef2f2', color: '#b91c1c', fontSize: '11px', fontWeight: '700', cursor: 'pointer' }}>
+                Clear All
+              </button>
+            </div>
+          ) : (
+            <span style={{ fontSize: '11px', fontWeight: '700', color: '#7c3aed' }}>Root Admin (All Pages Locked)</span>
+          )}
+        </div>
+        {renderGroup('Workspace Tabs', WORKSPACE_PAGES)}
+        {renderGroup('Department Modules', DEPARTMENT_PAGES)}
+      </div>
     );
   };
 
@@ -326,6 +532,7 @@ export default function UserControl({
                 <th style={{ padding: '14px 18px', width: '22%', textAlign: 'left' }}>Email Address</th>
                 <th style={{ padding: '14px 18px', width: '16%', textAlign: 'left' }}>Role</th>
                 <th style={{ padding: '14px 18px', width: '14%', textAlign: 'left' }}>Department</th>
+                <th style={{ padding: '14px 16px', width: '12%', textAlign: 'center' }}>Page Access</th>
                 <th style={{ padding: '14px 16px', width: '10%', textAlign: 'center' }}>Status</th>
                 <th style={{ padding: '14px 18px', width: '12%', textAlign: 'center' }}>Actions</th>
               </tr>
@@ -333,7 +540,7 @@ export default function UserControl({
             <tbody>
               {filteredUsers.length === 0 ? (
                 <tr>
-                  <td colSpan={7} style={{ padding: '36px', textAlign: 'center', color: '#94a3b8', fontSize: '13px' }}>
+                  <td colSpan={8} style={{ padding: '36px', textAlign: 'center', color: '#94a3b8', fontSize: '13px' }}>
                     No user accounts match your search query.
                   </td>
                 </tr>
@@ -408,6 +615,37 @@ export default function UserControl({
                         <Building size={13} color="#94a3b8" />
                         <span>{u.department || 'Operations'}</span>
                       </div>
+                    </td>
+
+                    <td style={{ padding: '14px 16px', textAlign: 'center' }}>
+                      {(() => {
+                        const eff = getUserEffectivePageMap(u, permissions, userPermissions);
+                        const allowedCnt = ALL_CONTROL_PAGES.filter(p => eff[p.id]).length;
+                        const totalCnt = ALL_CONTROL_PAGES.length;
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => handleOpenEdit(u)}
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '5px',
+                              padding: '4px 10px',
+                              borderRadius: '9999px',
+                              border: '1px solid #ddd6fe',
+                              backgroundColor: allowedCnt === totalCnt ? '#f5f3ff' : '#eff6ff',
+                              color: allowedCnt === totalCnt ? '#6d28d9' : '#1d4ed8',
+                              fontSize: '11.5px',
+                              fontWeight: '800',
+                              cursor: 'pointer'
+                            }}
+                            title="Click to configure allowed pages for this user"
+                          >
+                            <Check size={12} />
+                            <span>{isRootAdmin(u) ? 'All Pages' : `${allowedCnt}/${totalCnt} Pages`}</span>
+                          </button>
+                        );
+                      })()}
                     </td>
 
                     {/* Status Pill Badge (Quixotic / Finexy) */}
@@ -514,9 +752,10 @@ export default function UserControl({
             backgroundColor: '#ffffff',
             borderRadius: '28px',
             width: '100%',
-            maxWidth: '500px',
+            maxWidth: '640px',
+            maxHeight: '90vh',
+            overflowY: 'auto',
             boxShadow: '0 30px 80px rgba(108, 86, 219, 0.2)',
-            overflow: 'hidden',
             border: '1px solid rgba(108, 86, 219, 0.15)'
           }}>
             <div style={{
@@ -568,7 +807,11 @@ export default function UserControl({
                   </label>
                   <select
                     value={addForm.role}
-                    onChange={(e) => setAddForm({ ...addForm, role: e.target.value })}
+                    onChange={(e) => {
+                      const nextRole = e.target.value;
+                      setAddForm({ ...addForm, role: nextRole });
+                      setAddPagesMap(getRoleDefaultPageMap(nextRole, permissions));
+                    }}
                     style={{
                       width: '100%',
                       padding: '9px 12px',
@@ -671,6 +914,8 @@ export default function UserControl({
                 />
               </div>
 
+              {renderPageAccessChecklist(addPagesMap, setAddPagesMap, false)}
+
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '12px' }}>
                 <button
                   type="button"
@@ -731,9 +976,10 @@ export default function UserControl({
             backgroundColor: '#ffffff',
             borderRadius: '28px',
             width: '100%',
-            maxWidth: '500px',
+            maxWidth: '640px',
+            maxHeight: '90vh',
+            overflowY: 'auto',
             boxShadow: '0 30px 80px rgba(108, 86, 219, 0.2)',
-            overflow: 'hidden',
             border: '1px solid rgba(108, 86, 219, 0.15)'
           }}>
             <div style={{
@@ -892,6 +1138,8 @@ export default function UserControl({
                   }}
                 />
               </div>
+
+              {renderPageAccessChecklist(editPagesMap, setEditPagesMap, isRootAdmin(editingUser))}
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '12px' }}>
                 <button

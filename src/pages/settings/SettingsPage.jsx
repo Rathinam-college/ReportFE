@@ -14,6 +14,7 @@ export default function SettingsPage({
   currentUser,
   users = [],
   permissions = [],
+  userPermissions = [],
   onRefreshUsers,
   onRefreshPermissions,
   onRefreshData
@@ -1186,7 +1187,10 @@ export default function SettingsPage({
         <UserControl
           users={users}
           currentUser={currentUser}
+          permissions={permissions}
+          userPermissions={userPermissions}
           onRefreshUsers={onRefreshUsers}
+          onRefreshPermissions={onRefreshPermissions}
         />
       )}
 
@@ -1196,7 +1200,9 @@ export default function SettingsPage({
       {activeSection === 'pages' && (
         <PageControl
           currentUser={currentUser}
+          users={users}
           permissions={permissions}
+          userPermissions={userPermissions}
           onRefreshPermissions={onRefreshPermissions}
         />
       )}
