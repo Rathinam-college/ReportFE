@@ -60,18 +60,25 @@ export default function AuditOperationsDashboard({
     fetchAuditSummary();
   }, [activePeriod]);
 
+  const isFilledNc = (r) =>
+    String(r.nc_description || '').trim() !== '' ||
+    String(r.area || '').trim() !== '' ||
+    String(r.corrective_action || '').trim() !== '';
+
+  const filledNcs = useMemo(() => summaryData.nc_tracker.filter(isFilledNc), [summaryData.nc_tracker]);
+
   const kpis = useMemo(() => {
     const naRep = summaryData.non_academic_report;
-    const avgPct = naRep.length > 0
-      ? (naRep.reduce((s, r) => s + Number(r.score_pct || 0), 0) / naRep.length).toFixed(1)
+    const naScored = naRep.filter(r => Number(r.score_pct || 0) > 0 || Number(r.total_score || 0) > 0);
+    const avgPct = naScored.length > 0
+      ? (naScored.reduce((s, r) => s + Number(r.score_pct || 0), 0) / naScored.length).toFixed(1)
       : '0.0';
 
     const naSch = summaryData.non_academic_schedule;
     const schDone = naSch.filter(r => String(r.status || '').toLowerCase().includes('completed')).length;
 
-    const ncs = summaryData.nc_tracker;
-    const ncOpen = ncs.filter(r => String(r.status || '').toLowerCase() !== 'closed').length;
-    const ncClosed = ncs.filter(r => String(r.status || '').toLowerCase() === 'closed').length;
+    const ncOpen = filledNcs.filter(r => String(r.status || '').toLowerCase() !== 'closed').length;
+    const ncClosed = filledNcs.filter(r => String(r.status || '').toLowerCase() === 'closed').length;
 
     const intRep = summaryData.internal_report;
     const intCompleted = intRep.filter(r => String(r.status || '').toLowerCase().includes('completed'));
@@ -79,8 +86,8 @@ export default function AuditOperationsDashboard({
       ? (intCompleted.reduce((s, r) => s + Number(r.total_scores || 0), 0) / intCompleted.length).toFixed(1)
       : '0.0';
 
-    return { avgPct, naCount: naRep.length, schDone, schTotal: naSch.length, ncOpen, ncClosed, ncTotal: ncs.length, intAvg, intDone: intCompleted.length, intTotal: intRep.length };
-  }, [summaryData]);
+    return { avgPct, naCount: naRep.length, schDone, schTotal: naSch.length, ncOpen, ncClosed, ncTotal: filledNcs.length, intAvg, intDone: intCompleted.length, intTotal: intRep.length };
+  }, [summaryData, filledNcs]);
 
   const q = searchTerm.trim().toLowerCase();
   const filterByDept = (rows) => !q ? rows : rows.filter(r =>
@@ -92,7 +99,7 @@ export default function AuditOperationsDashboard({
   const topics = [
     { id: 'non_academic_report', label: 'Non-academic report', count: summaryData.non_academic_report.length },
     { id: 'non_academic_schedule', label: 'Audit schedule', count: summaryData.non_academic_schedule.length },
-    { id: 'nc_tracker', label: 'NC tracker 2026', count: summaryData.nc_tracker.length },
+    { id: 'nc_tracker', label: 'NC tracker 2026', count: filledNcs.length },
     { id: 'internal_report', label: 'Internal audit report', count: summaryData.internal_report.length }
   ];
 
@@ -546,9 +553,9 @@ export default function AuditOperationsDashboard({
                         </tr>
                       </thead>
                       <tbody>
-                        {filterByDept(summaryData.nc_tracker).length === 0 ? (
+                        {filterByDept(filledNcs).length === 0 ? (
                           <tr><td colSpan={9} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No Non-Conformity records for this period.</td></tr>
-                        ) : filterByDept(summaryData.nc_tracker).map((r, i) => {
+                        ) : filterByDept(filledNcs).map((r, i) => {
                           const st = getStatusStyle(r.status);
                           return (
                             <tr key={r.id || i} style={{ borderBottom: '1px solid #E1E6F2' }}>

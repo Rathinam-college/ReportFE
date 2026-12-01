@@ -57,6 +57,96 @@ export default function AuditSpreadsheetEntry({
   const [internalCycleNo, setInternalCycleNo] = useState('12');
   const [internalCriteria, setInternalCriteria] = useState('QMS - 9001:2015');
 
+  const mapMasterRowForTopic = (topic, m, idx) => {
+    if (topic === 'non_academic_report') {
+      return {
+        s_no: m.s_no || idx + 1,
+        department: m.department,
+        auditees: m.default_auditees || '',
+        admin_score: '',
+        maintenance_support: '',
+        equipment_maintenance: '',
+        cafeteria: '',
+        site_infra: '',
+        transport: '',
+        security: '',
+        restroom: '',
+        sick_bay: '',
+        library: '',
+        total_score: 0,
+        score_pct: 0,
+        remarks: ''
+      };
+    }
+    if (topic === 'non_academic_schedule') {
+      return {
+        s_no: m.s_no || idx + 1,
+        department: m.department,
+        auditees: m.default_auditees || '',
+        planned_date: '',
+        time_slot: '',
+        auditors: '',
+        status: '',
+        remarks: ''
+      };
+    }
+    if (topic === 'nc_tracker') {
+      return {
+        s_no: m.s_no || idx + 1,
+        nc_no: `NC-${idx + 1}`,
+        department: m.department,
+        area: '',
+        nc_description: '',
+        severity: 'Minor',
+        root_cause: '',
+        corrective_action: '',
+        responsible_person: '',
+        target_date: '',
+        closed_date: '',
+        status: '',
+        remarks: ''
+      };
+    }
+    return {
+      s_no: m.s_no || idx + 1,
+      department: m.department,
+      status: '',
+      total_scores: '',
+      remarks: ''
+    };
+  };
+
+  const fetchActiveMasters = async (topic) => {
+    const mRes = await fetch(`/api/audit/master-departments?topic=${topic}`);
+    const mData = await mRes.json();
+    return (mData?.data || []).filter((m) => m.is_active !== false);
+  };
+
+  const handleSyncTopicFromMaster = async (topic) => {
+    if (isClosed) return;
+    try {
+      const activeMasters = await fetchActiveMasters(topic);
+      if (activeMasters.length === 0) return;
+      const mergeRows = (prev) => {
+        const existing = new Set(prev.map((r) => (r.department || '').trim().toLowerCase()));
+        const additions = activeMasters
+          .filter((m) => !existing.has((m.department || '').trim().toLowerCase()))
+          .map((m, idx) => mapMasterRowForTopic(topic, m, prev.length + idx));
+        return [...prev, ...additions];
+      };
+      if (topic === 'non_academic_report') setNaReportRows(mergeRows);
+      else if (topic === 'non_academic_schedule') setNaScheduleRows(mergeRows);
+      else if (topic === 'nc_tracker') setNcTrackerRows(mergeRows);
+      else if (topic === 'internal_report') {
+        setInternalCycleNo(activeMasters[0].default_cycle_no || '12');
+        setInternalCriteria(activeMasters[0].default_criteria || 'QMS - 9001:2015');
+        setInternalRows(mergeRows);
+      }
+    } catch (err) {
+      setStatusMsg({ type: 'error', text: err.message || 'Failed to sync from Audit Master Data' });
+    }
+  };
+
   const loadTopicData = async () => {
     if (!editingPeriodId) return;
     setLoading(true);
@@ -65,9 +155,29 @@ export default function AuditSpreadsheetEntry({
       const res = await fetch(`/api/audit/summary?period_id=${editingPeriodId}`);
       const data = await res.json();
       if (data?.status === 'success') {
-        setNaReportRows(data.non_academic_report || []);
-        setNaScheduleRows(data.non_academic_schedule || []);
-        setNcTrackerRows(data.nc_tracker || []);
+        const repList = data.non_academic_report || [];
+        if (repList.length > 0) {
+          setNaReportRows(repList);
+        } else {
+          const mRep = await fetchActiveMasters('non_academic_report');
+          setNaReportRows(mRep.map((m, idx) => mapMasterRowForTopic('non_academic_report', m, idx)));
+        }
+
+        const schList = data.non_academic_schedule || [];
+        if (schList.length > 0) {
+          setNaScheduleRows(schList);
+        } else {
+          const mSch = await fetchActiveMasters('non_academic_schedule');
+          setNaScheduleRows(mSch.map((m, idx) => mapMasterRowForTopic('non_academic_schedule', m, idx)));
+        }
+
+        const ncList = data.nc_tracker || [];
+        if (ncList.length > 0) {
+          setNcTrackerRows(ncList);
+        } else {
+          const mNc = await fetchActiveMasters('nc_tracker');
+          setNcTrackerRows(mNc.map((m, idx) => mapMasterRowForTopic('nc_tracker', m, idx)));
+        }
         const intList = data.internal_report || [];
         if (intList.length > 0) {
           setInternalRows(intList);
@@ -75,19 +185,11 @@ export default function AuditSpreadsheetEntry({
           if (intList[0].criteria) setInternalCriteria(intList[0].criteria);
         } else {
           // Auto-populate departments from Audit Master Data if this month has no saved internal audit rows yet
-          const mRes = await fetch('/api/audit/master-departments?topic=internal_report');
-          const mData = await mRes.json();
-          const activeMasters = (mData?.data || []).filter(m => m.is_active !== false);
+          const activeMasters = await fetchActiveMasters('internal_report');
           if (activeMasters.length > 0) {
             setInternalCycleNo(activeMasters[0].default_cycle_no || '12');
             setInternalCriteria(activeMasters[0].default_criteria || 'QMS - 9001:2015');
-            setInternalRows(activeMasters.map((m, idx) => ({
-              s_no: m.s_no || idx + 1,
-              department: m.department,
-              status: '',
-              total_scores: '',
-              remarks: ''
-            })));
+            setInternalRows(activeMasters.map((m, idx) => mapMasterRowForTopic('internal_report', m, idx)));
           } else {
             setInternalRows([]);
           }
@@ -333,6 +435,30 @@ export default function AuditSpreadsheetEntry({
 
           <button
             type="button"
+            disabled={isClosed}
+            onClick={() => handleSyncTopicFromMaster(activeTopic)}
+            style={{
+              minHeight: '36px',
+              padding: '7px 14px',
+              borderRadius: '10px',
+              border: '1px solid rgba(255,255,255,0.3)',
+              backgroundColor: 'rgba(255,255,255,0.12)',
+              color: '#ffffff',
+              fontSize: '12.5px',
+              fontWeight: '700',
+              cursor: isClosed ? 'not-allowed' : 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              opacity: isClosed ? 0.5 : 1
+            }}
+          >
+            <RefreshCw size={13} />
+            <span>Sync Master Data</span>
+          </button>
+
+          <button
+            type="button"
             disabled={saving || isClosed}
             onClick={handleSaveActiveTopic}
             style={{
@@ -570,8 +696,10 @@ export default function AuditSpreadsheetEntry({
                       <td style={{ padding: '6px 6px' }}><input disabled={isClosed} value={row.target_date || ''} onChange={(e) => setNcTrackerRows(p => p.map((r, i) => i === idx ? { ...r, target_date: e.target.value } : r))} style={inputStyle()} /></td>
                       <td style={{ padding: '6px 6px' }}><input disabled={isClosed} value={row.closed_date || ''} onChange={(e) => setNcTrackerRows(p => p.map((r, i) => i === idx ? { ...r, closed_date: e.target.value } : r))} style={inputStyle()} /></td>
                       <td style={{ padding: '6px 6px' }}>
-                        <select disabled={isClosed} value={row.status || 'Open'} onChange={(e) => setNcTrackerRows(p => p.map((r, i) => i === idx ? { ...r, status: e.target.value } : r))} style={inputStyle()}>
+                        <select disabled={isClosed} value={row.status ?? ''} onChange={(e) => setNcTrackerRows(p => p.map((r, i) => i === idx ? { ...r, status: e.target.value } : r))} style={inputStyle()}>
+                          <option value="">-- Select --</option>
                           <option value="Open">Open</option>
+                          <option value="In Progress">In Progress</option>
                           <option value="In-progress">In-progress</option>
                           <option value="Closed">Closed</option>
                         </select>
@@ -605,28 +733,7 @@ export default function AuditSpreadsheetEntry({
                   {!isClosed && (
                     <button
                       type="button"
-                      onClick={async () => {
-                        const mRes = await fetch('/api/audit/master-departments?topic=internal_report');
-                        const mData = await mRes.json();
-                        const activeMasters = (mData?.data || []).filter(m => m.is_active !== false);
-                        if (activeMasters.length > 0) {
-                          setInternalCycleNo(activeMasters[0].default_cycle_no || '12');
-                          setInternalCriteria(activeMasters[0].default_criteria || 'QMS - 9001:2015');
-                          setInternalRows(prev => {
-                            const existing = new Set(prev.map(r => (r.department || '').trim().toLowerCase()));
-                            const additions = activeMasters
-                              .filter(m => !existing.has((m.department || '').trim().toLowerCase()))
-                              .map((m, idx) => ({
-                                s_no: prev.length + idx + 1,
-                                department: m.department,
-                                status: '',
-                                total_scores: '',
-                                remarks: ''
-                              }));
-                            return [...prev, ...additions];
-                          });
-                        }
-                      }}
+                      onClick={() => handleSyncTopicFromMaster('internal_report')}
                       style={{
                         padding: '6px 12px',
                         borderRadius: '8px',

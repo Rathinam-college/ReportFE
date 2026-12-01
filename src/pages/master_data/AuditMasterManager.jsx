@@ -5,6 +5,7 @@ const TOPICS = [
   { id: 'internal_report', label: 'Internal Audit - Dept Wise' },
   { id: 'non_academic_report', label: 'Non-Academic Audit Report' },
   { id: 'non_academic_schedule', label: 'Non-Academic Audit Schedule' },
+  { id: 'nc_tracker', label: 'NA - Non-Conformity Tracker 2026' },
   { id: 'all', label: 'All Topics' }
 ];
 
