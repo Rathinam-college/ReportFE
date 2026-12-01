@@ -65,28 +65,60 @@ export default function AuditOperationsDashboard({
     String(r.area || '').trim() !== '' ||
     String(r.corrective_action || '').trim() !== '';
 
+  const isReportRowEntered = (r) =>
+    Number(r.total_score || 0) > 0 ||
+    Number(r.score_pct || 0) > 0 ||
+    SCORE_COLS.some((c) => {
+      const raw = String(r[c.key] ?? '').trim();
+      return raw !== '' && raw.toUpperCase() !== 'N/A' && !Number.isNaN(Number(raw));
+    });
+
+  const isScheduleRowEntered = (r) =>
+    String(r.planned_date || '').trim() !== '' ||
+    String(r.auditors || '').trim() !== '' ||
+    String(r.status || '').trim() !== '';
+
+  const isInternalRowEntered = (r) =>
+    Number(r.total_scores || 0) > 0 ||
+    String(r.status || '').trim() !== '';
+
   const filledNcs = useMemo(() => summaryData.nc_tracker.filter(isFilledNc), [summaryData.nc_tracker]);
 
   const kpis = useMemo(() => {
     const naRep = summaryData.non_academic_report;
-    const naScored = naRep.filter(r => Number(r.score_pct || 0) > 0 || Number(r.total_score || 0) > 0);
+    const naScored = naRep.filter(isReportRowEntered);
     const avgPct = naScored.length > 0
       ? (naScored.reduce((s, r) => s + Number(r.score_pct || 0), 0) / naScored.length).toFixed(1)
-      : '0.0';
+      : null;
 
     const naSch = summaryData.non_academic_schedule;
+    const schEntered = naSch.filter(isScheduleRowEntered).length;
     const schDone = naSch.filter(r => String(r.status || '').toLowerCase().includes('completed')).length;
 
     const ncOpen = filledNcs.filter(r => String(r.status || '').toLowerCase() !== 'closed').length;
     const ncClosed = filledNcs.filter(r => String(r.status || '').toLowerCase() === 'closed').length;
 
     const intRep = summaryData.internal_report;
+    const intEntered = intRep.filter(isInternalRowEntered).length;
     const intCompleted = intRep.filter(r => String(r.status || '').toLowerCase().includes('completed'));
     const intAvg = intCompleted.length > 0
       ? (intCompleted.reduce((s, r) => s + Number(r.total_scores || 0), 0) / intCompleted.length).toFixed(1)
-      : '0.0';
+      : null;
 
-    return { avgPct, naCount: naRep.length, schDone, schTotal: naSch.length, ncOpen, ncClosed, ncTotal: filledNcs.length, intAvg, intDone: intCompleted.length, intTotal: intRep.length };
+    return {
+      avgPct,
+      naCount: naScored.length,
+      schDone,
+      schEntered,
+      schTotal: naSch.length,
+      ncOpen,
+      ncClosed,
+      ncTotal: filledNcs.length,
+      intAvg,
+      intDone: intCompleted.length,
+      intEntered,
+      intTotal: intRep.length
+    };
   }, [summaryData, filledNcs]);
 
   const q = searchTerm.trim().toLowerCase();
@@ -97,10 +129,10 @@ export default function AuditOperationsDashboard({
   );
 
   const topics = [
-    { id: 'non_academic_report', label: 'Non-academic report', count: summaryData.non_academic_report.length },
-    { id: 'non_academic_schedule', label: 'Audit schedule', count: summaryData.non_academic_schedule.length },
-    { id: 'nc_tracker', label: 'NC tracker 2026', count: filledNcs.length },
-    { id: 'internal_report', label: 'Internal audit report', count: summaryData.internal_report.length }
+    { id: 'non_academic_report', label: 'Non-academic report', count: kpis.naCount > 0 ? kpis.naCount : '—' },
+    { id: 'non_academic_schedule', label: 'Audit schedule', count: kpis.schEntered > 0 ? kpis.schEntered : '—' },
+    { id: 'nc_tracker', label: 'NC tracker 2026', count: kpis.ncTotal > 0 ? kpis.ncTotal : '—' },
+    { id: 'internal_report', label: 'Internal audit report', count: kpis.intEntered > 0 ? kpis.intEntered : '—' }
   ];
 
   const getStatusStyle = (status) => {
@@ -375,23 +407,26 @@ export default function AuditOperationsDashboard({
                         {filterByDept(summaryData.non_academic_report).length === 0 ? (
                           <tr><td colSpan={showCategoryScores ? 15 : 5} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No Non-Academic Audit Report entries recorded for this period.</td></tr>
                         ) : filterByDept(summaryData.non_academic_report).map((r, i) => {
+                          const hasScore = isReportRowEntered(r);
                           const pctNum = Number(r.score_pct || 0);
-                          const barColor = pctNum >= 90 ? '#0F6B3A' : (pctNum >= 70 ? '#8A4A00' : '#A32626');
-                          const pillBg = pctNum >= 90 ? '#E4F6EC' : (pctNum >= 70 ? '#FFF1DD' : '#FBE3E3');
+                          const barColor = !hasScore ? '#64748b' : (pctNum >= 90 ? '#0F6B3A' : (pctNum >= 70 ? '#8A4A00' : '#A32626'));
+                          const pillBg = !hasScore ? '#F3F5FA' : (pctNum >= 90 ? '#E4F6EC' : (pctNum >= 70 ? '#FFF1DD' : '#FBE3E3'));
                           return (
                             <tr key={r.id || i} style={{ borderBottom: '1px solid #E1E6F2' }}>
                               <td style={{ padding: '9px 8px', textAlign: 'center', fontWeight: '700' }}>{r.s_no || i + 1}</td>
                               <td style={{ padding: '9px 10px', fontWeight: '700', color: '#14245C' }}>{r.department}</td>
                               <td style={{ padding: '9px 10px', color: '#475569' }}>{r.auditees || '—'}</td>
                               {showCategoryScores && SCORE_COLS.map((c) => <td key={c.key} style={{ padding: '9px 6px', textAlign: 'center', fontWeight: '600' }}>{r[c.key] || '—'}</td>)}
-                              <td style={{ padding: '9px 10px', textAlign: 'right', fontWeight: '800', color: '#14245C' }}>{r.total_score}</td>
+                              <td style={{ padding: '9px 10px', textAlign: 'right', fontWeight: '800', color: hasScore ? '#14245C' : '#94a3b8' }}>
+                                {hasScore ? r.total_score : '—'}
+                              </td>
                               <td style={{ padding: '9px 12px' }}>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                                   <div style={{ flex: 1, height: '7px', borderRadius: '9999px', backgroundColor: '#F3F5FA', overflow: 'hidden' }}>
-                                    <div style={{ width: `${Math.min(100, Math.max(0, pctNum))}%`, height: '100%', backgroundColor: barColor, borderRadius: '9999px' }} />
+                                    <div style={{ width: hasScore ? `${Math.min(100, Math.max(0, pctNum))}%` : '0%', height: '100%', backgroundColor: barColor, borderRadius: '9999px' }} />
                                   </div>
                                   <span style={{ padding: '2px 8px', borderRadius: '9999px', fontSize: '11.5px', fontWeight: '800', backgroundColor: pillBg, color: barColor, whiteSpace: 'nowrap' }}>
-                                    {r.score_pct}%
+                                    {hasScore ? `${r.score_pct}%` : '—'}
                                   </span>
                                 </div>
                               </td>
@@ -412,10 +447,10 @@ export default function AuditOperationsDashboard({
                     </h2>
                     <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                       <span style={{ padding: '4px 12px', borderRadius: '9999px', fontSize: '12px', fontWeight: '800', backgroundColor: '#E4F6EC', color: '#0F6B3A' }}>
-                        {kpis.schDone} completed
+                        {kpis.schEntered > 0 ? `${kpis.schDone} completed` : '— completed'}
                       </span>
                       <span style={{ padding: '4px 12px', borderRadius: '9999px', fontSize: '12px', fontWeight: '800', backgroundColor: '#FFF1DD', color: '#8A4A00' }}>
-                        {Math.max(0, kpis.schTotal - kpis.schDone)} in progress
+                        {kpis.schEntered > 0 ? `${Math.max(0, kpis.schEntered - kpis.schDone)} in progress` : '— in progress'}
                       </span>
                     </div>
                   </div>
@@ -437,7 +472,8 @@ export default function AuditOperationsDashboard({
                         {filterByDept(summaryData.non_academic_schedule).length === 0 ? (
                           <tr><td colSpan={8} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No Audit Schedule entries recorded for this period.</td></tr>
                         ) : filterByDept(summaryData.non_academic_schedule).map((r, i) => {
-                          const st = getStatusStyle(r.status);
+                          const hasSch = isScheduleRowEntered(r);
+                          const st = hasSch ? getStatusStyle(r.status) : { bg: '#F3F5FA', color: '#64748b' };
                           return (
                             <tr key={r.id || i} style={{ borderBottom: '1px solid #E1E6F2' }}>
                               <td style={{ padding: '9px 8px', textAlign: 'center', fontWeight: '700' }}>{r.s_no || i + 1}</td>
@@ -448,7 +484,7 @@ export default function AuditOperationsDashboard({
                               <td style={{ padding: '9px 10px' }}>{r.auditors || '—'}</td>
                               <td style={{ padding: '9px 10px' }}>
                                 <span style={{ padding: '3px 10px', borderRadius: '999px', fontSize: '11.5px', fontWeight: '700', backgroundColor: st.bg, color: st.color }}>
-                                  {r.status || 'Pending'}
+                                  {hasSch ? (r.status || 'Pending') : '—'}
                                 </span>
                               </td>
                               <td style={{ padding: '9px 10px', color: '#475569' }}>{r.remarks || '—'}</td>
@@ -493,17 +529,17 @@ export default function AuditOperationsDashboard({
                                 <circle cx="56" cy="56" r={r} fill="none" stroke="#18A058" strokeWidth="14" strokeDasharray={`${closedDash} ${circ}`} strokeDashoffset={-openDash} transform="rotate(-90 56 56)" />
                               </>
                             )}
-                            <text x="56" y="53" textAnchor="middle" fill="#14245C" fontSize="18" fontWeight="800">{kpis.ncTotal}</text>
+                            <text x="56" y="53" textAnchor="middle" fill="#14245C" fontSize="18" fontWeight="800">{kpis.ncTotal > 0 ? kpis.ncTotal : '—'}</text>
                             <text x="56" y="69" textAnchor="middle" fill="#64748b" fontSize="10" fontWeight="700">Total NCs</text>
                           </svg>
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12.5px', fontWeight: '700', color: '#14245C' }}>
                               <span style={{ width: '10px', height: '10px', borderRadius: '9999px', backgroundColor: '#D6455D', display: 'inline-block' }} />
-                              <span>In progress: {kpis.ncOpen}</span>
+                              <span>In progress: {kpis.ncTotal > 0 ? kpis.ncOpen : '—'}</span>
                             </div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12.5px', fontWeight: '700', color: '#14245C' }}>
                               <span style={{ width: '10px', height: '10px', borderRadius: '9999px', backgroundColor: '#18A058', display: 'inline-block' }} />
-                              <span>Closed: {kpis.ncClosed}</span>
+                              <span>Closed: {kpis.ncTotal > 0 ? kpis.ncClosed : '—'}</span>
                             </div>
                           </div>
                         </div>
@@ -587,7 +623,8 @@ export default function AuditOperationsDashboard({
                   {filterByDept(summaryData.internal_report).length > 0 && (
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px' }}>
                       {filterByDept(summaryData.internal_report).map((r, i) => {
-                        const st = getStatusStyle(r.status);
+                        const hasInt = isInternalRowEntered(r);
+                        const st = hasInt ? getStatusStyle(r.status) : { bg: '#F3F5FA', color: '#64748b' };
                         const isDone = String(r.status || '').toLowerCase().includes('completed');
                         return (
                           <div
@@ -596,7 +633,7 @@ export default function AuditOperationsDashboard({
                               backgroundColor: '#F7F9FD',
                               borderRadius: '14px',
                               border: '1px solid #E1E6F2',
-                              borderTop: `4px solid ${isDone ? '#18A058' : '#E5A100'}`,
+                              borderTop: `4px solid ${!hasInt ? '#cbd5e1' : (isDone ? '#18A058' : '#E5A100')}`,
                               padding: '14px 16px',
                               display: 'flex',
                               flexDirection: 'column',
@@ -606,11 +643,13 @@ export default function AuditOperationsDashboard({
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                               <span style={{ fontSize: '11px', fontWeight: '800', color: '#64748b' }}>SL {r.s_no || i + 1}</span>
                               <span style={{ padding: '2px 8px', borderRadius: '9999px', fontSize: '11px', fontWeight: '700', backgroundColor: st.bg, color: st.color }}>
-                                {r.status || 'Pending'}
+                                {hasInt ? (r.status || 'Pending') : '—'}
                               </span>
                             </div>
                             <div style={{ fontSize: '13.5px', fontWeight: '800', color: '#14245C' }}>{r.department}</div>
-                            <div style={{ fontSize: '26px', fontWeight: '800', color: '#14245C' }}>{r.total_scores}</div>
+                            <div style={{ fontSize: '26px', fontWeight: '800', color: hasInt ? '#14245C' : '#94a3b8' }}>
+                              {Number(r.total_scores || 0) > 0 ? r.total_scores : '—'}
+                            </div>
                           </div>
                         );
                       })}
@@ -633,7 +672,8 @@ export default function AuditOperationsDashboard({
                         {filterByDept(summaryData.internal_report).length === 0 ? (
                           <tr><td colSpan={6} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No Internal Audit entries recorded for this period.</td></tr>
                         ) : filterByDept(summaryData.internal_report).map((r, i) => {
-                          const st = getStatusStyle(r.status);
+                          const hasInt = isInternalRowEntered(r);
+                          const st = hasInt ? getStatusStyle(r.status) : { bg: '#F3F5FA', color: '#64748b' };
                           return (
                             <tr key={r.id || i} style={{ borderBottom: '1px solid #E1E6F2' }}>
                               <td style={{ padding: '9px 8px', textAlign: 'center', fontWeight: '700' }}>{r.s_no || i + 1}</td>
@@ -641,10 +681,12 @@ export default function AuditOperationsDashboard({
                               <td style={{ padding: '9px 12px', color: '#475569' }}>Cycle {r.cycle_no || '—'} · {r.criteria || 'QMS - 9001:2015'}</td>
                               <td style={{ padding: '9px 12px' }}>
                                 <span style={{ padding: '3px 10px', borderRadius: '999px', fontSize: '11.5px', fontWeight: '700', backgroundColor: st.bg, color: st.color }}>
-                                  {r.status || 'Pending'}
+                                  {hasInt ? (r.status || 'Pending') : '—'}
                                 </span>
                               </td>
-                              <td style={{ padding: '9px 12px', textAlign: 'right', fontWeight: '800', color: '#14245C' }}>{r.total_scores}</td>
+                              <td style={{ padding: '9px 12px', textAlign: 'right', fontWeight: '800', color: hasInt ? '#14245C' : '#94a3b8' }}>
+                                {Number(r.total_scores || 0) > 0 ? r.total_scores : '—'}
+                              </td>
                               <td style={{ padding: '9px 12px', color: '#475569' }}>{r.remarks || '—'}</td>
                             </tr>
                           );

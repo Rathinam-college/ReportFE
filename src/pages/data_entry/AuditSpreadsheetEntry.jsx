@@ -593,8 +593,12 @@ export default function AuditSpreadsheetEntry({
                             />
                           </td>
                         ))}
-                        <td style={{ padding: '6px 8px', textAlign: 'right', fontWeight: '800', color: '#14245C', backgroundColor: '#FFFDF5' }}>{calc.total_score}</td>
-                        <td style={{ padding: '6px 8px', textAlign: 'right', fontWeight: '800', color: '#0F6B3A', backgroundColor: '#FFFDF5' }}>{calc.score_pct}%</td>
+                        <td style={{ padding: '6px 8px', textAlign: 'right', fontWeight: '800', color: calc.total_score > 0 ? '#14245C' : '#94a3b8', backgroundColor: '#FFFDF5' }}>
+                          {calc.total_score > 0 ? calc.total_score : '—'}
+                        </td>
+                        <td style={{ padding: '6px 8px', textAlign: 'right', fontWeight: '800', color: calc.score_pct > 0 ? '#0F6B3A' : '#94a3b8', backgroundColor: '#FFFDF5' }}>
+                          {calc.score_pct > 0 ? `${calc.score_pct}%` : '—'}
+                        </td>
                         <td style={{ padding: '6px 6px' }}><input disabled={isClosed} value={row.remarks || ''} onChange={(e) => setNaReportRows(p => p.map((r, i) => i === idx ? { ...r, remarks: e.target.value } : r))} placeholder="Optional remark..." style={inputStyle()} /></td>
                         <td style={{ padding: '6px 8px', textAlign: 'center' }}>
                           {!isClosed && (
@@ -775,7 +779,7 @@ export default function AuditSpreadsheetEntry({
                             <option value="In-progress">In-progress</option>
                           </select>
                         </td>
-                        <td style={{ padding: '6px 10px' }}><input type="number" step="any" disabled={isClosed} value={row.total_scores ?? ''} onChange={(e) => setInternalRows(p => p.map((r, i) => i === idx ? { ...r, total_scores: e.target.value } : r))} style={inputStyle({ textAlign: 'right' })} /></td>
+                        <td style={{ padding: '6px 10px' }}><input type="number" step="any" disabled={isClosed} value={Number(row.total_scores || 0) === 0 && !String(row.status || '').trim() ? '' : (row.total_scores ?? '')} placeholder="—" onChange={(e) => setInternalRows(p => p.map((r, i) => i === idx ? { ...r, total_scores: e.target.value } : r))} style={inputStyle({ textAlign: 'right' })} /></td>
                         <td style={{ padding: '6px 10px' }}><input disabled={isClosed} value={row.remarks || ''} onChange={(e) => setInternalRows(p => p.map((r, i) => i === idx ? { ...r, remarks: e.target.value } : r))} style={inputStyle()} /></td>
                         <td style={{ padding: '6px 8px', textAlign: 'center' }}>
                           {!isClosed && (
