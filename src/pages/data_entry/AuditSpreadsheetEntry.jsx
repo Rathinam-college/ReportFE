@@ -97,7 +97,7 @@ export default function AuditSpreadsheetEntry({
         department: m.department,
         area: '',
         nc_description: '',
-        severity: 'Minor',
+        severity: 'Low',
         root_cause: '',
         corrective_action: '',
         responsible_person: '',
@@ -296,7 +296,7 @@ export default function AuditSpreadsheetEntry({
           department: '',
           area: '',
           nc_description: '',
-          severity: 'Minor',
+          severity: 'Low',
           root_cause: '',
           corrective_action: '',
           responsible_person: '',
@@ -657,70 +657,255 @@ export default function AuditSpreadsheetEntry({
             )}
 
             {/* TOPIC 3: NA - Non-Conformity Consolidated Tracker 2026 */}
-            {activeTopic === 'nc_tracker' && (
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', minWidth: '1350px' }}>
-                <thead>
-                  <tr style={{ backgroundColor: '#14245C', color: '#ffffff' }}>
-                    <th style={{ padding: '10px 8px', width: '50px' }}>Sl.no</th>
-                    <th style={{ padding: '10px 8px', minWidth: '90px', textAlign: 'left' }}>NC No</th>
-                    <th style={{ padding: '10px 8px', minWidth: '150px', textAlign: 'left' }}>Department</th>
-                    <th style={{ padding: '10px 8px', minWidth: '140px', textAlign: 'left' }}>Area</th>
-                    <th style={{ padding: '10px 8px', minWidth: '200px', textAlign: 'left' }}>NC Description</th>
-                    <th style={{ padding: '10px 8px', minWidth: '110px', textAlign: 'left' }}>Severity</th>
-                    <th style={{ padding: '10px 8px', minWidth: '160px', textAlign: 'left' }}>Root Cause</th>
-                    <th style={{ padding: '10px 8px', minWidth: '160px', textAlign: 'left' }}>Corrective Action</th>
-                    <th style={{ padding: '10px 8px', minWidth: '130px', textAlign: 'left' }}>Responsible</th>
-                    <th style={{ padding: '10px 8px', minWidth: '110px', textAlign: 'left' }}>Target Date</th>
-                    <th style={{ padding: '10px 8px', minWidth: '110px', textAlign: 'left' }}>Closed Date</th>
-                    <th style={{ padding: '10px 8px', minWidth: '110px', textAlign: 'left' }}>Status</th>
-                    <th style={{ padding: '10px 10px', minWidth: '160px', textAlign: 'left' }}>Remarks (Optional)</th>
-                    <th style={{ padding: '10px 8px', width: '50px' }}>Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {ncTrackerRows.length === 0 ? (
-                    <tr><td colSpan={14} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No NC records yet. Click "+ Add Row".</td></tr>
-                  ) : ncTrackerRows.map((row, idx) => (
-                    <tr key={idx} style={{ borderBottom: '1px solid #E1E6F2' }}>
-                      <td style={{ padding: '6px 8px', textAlign: 'center', fontWeight: '700' }}>{idx + 1}</td>
-                      <td style={{ padding: '6px 6px' }}><input disabled={isClosed} value={row.nc_no || ''} onChange={(e) => setNcTrackerRows(p => p.map((r, i) => i === idx ? { ...r, nc_no: e.target.value } : r))} style={inputStyle()} /></td>
-                      <td style={{ padding: '6px 6px' }}><input disabled={isClosed} value={row.department || ''} onChange={(e) => setNcTrackerRows(p => p.map((r, i) => i === idx ? { ...r, department: e.target.value } : r))} style={inputStyle()} /></td>
-                      <td style={{ padding: '6px 6px' }}><input disabled={isClosed} value={row.area || ''} onChange={(e) => setNcTrackerRows(p => p.map((r, i) => i === idx ? { ...r, area: e.target.value } : r))} style={inputStyle()} /></td>
-                      <td style={{ padding: '6px 6px' }}><input disabled={isClosed} value={row.nc_description || ''} onChange={(e) => setNcTrackerRows(p => p.map((r, i) => i === idx ? { ...r, nc_description: e.target.value } : r))} style={inputStyle()} /></td>
-                      <td style={{ padding: '6px 6px' }}>
-                        <select disabled={isClosed} value={row.severity || 'Minor'} onChange={(e) => setNcTrackerRows(p => p.map((r, i) => i === idx ? { ...r, severity: e.target.value } : r))} style={inputStyle()}>
-                          <option value="Minor">Minor</option>
-                          <option value="Major">Major</option>
-                          <option value="Observation">Observation</option>
-                        </select>
-                      </td>
-                      <td style={{ padding: '6px 6px' }}><input disabled={isClosed} value={row.root_cause || ''} onChange={(e) => setNcTrackerRows(p => p.map((r, i) => i === idx ? { ...r, root_cause: e.target.value } : r))} style={inputStyle()} /></td>
-                      <td style={{ padding: '6px 6px' }}><input disabled={isClosed} value={row.corrective_action || ''} onChange={(e) => setNcTrackerRows(p => p.map((r, i) => i === idx ? { ...r, corrective_action: e.target.value } : r))} style={inputStyle()} /></td>
-                      <td style={{ padding: '6px 6px' }}><input disabled={isClosed} value={row.responsible_person || ''} onChange={(e) => setNcTrackerRows(p => p.map((r, i) => i === idx ? { ...r, responsible_person: e.target.value } : r))} style={inputStyle()} /></td>
-                      <td style={{ padding: '6px 6px' }}><input disabled={isClosed} value={row.target_date || ''} onChange={(e) => setNcTrackerRows(p => p.map((r, i) => i === idx ? { ...r, target_date: e.target.value } : r))} style={inputStyle()} /></td>
-                      <td style={{ padding: '6px 6px' }}><input disabled={isClosed} value={row.closed_date || ''} onChange={(e) => setNcTrackerRows(p => p.map((r, i) => i === idx ? { ...r, closed_date: e.target.value } : r))} style={inputStyle()} /></td>
-                      <td style={{ padding: '6px 6px' }}>
-                        <select disabled={isClosed} value={row.status ?? ''} onChange={(e) => setNcTrackerRows(p => p.map((r, i) => i === idx ? { ...r, status: e.target.value } : r))} style={inputStyle()}>
-                          <option value="">-- Select --</option>
-                          <option value="Open">Open</option>
-                          <option value="In Progress">In Progress</option>
-                          <option value="In-progress">In-progress</option>
-                          <option value="Closed">Closed</option>
-                        </select>
-                      </td>
-                      <td style={{ padding: '6px 6px' }}><input disabled={isClosed} value={row.remarks || ''} onChange={(e) => setNcTrackerRows(p => p.map((r, i) => i === idx ? { ...r, remarks: e.target.value } : r))} placeholder="Optional remark..." style={inputStyle()} /></td>
-                      <td style={{ padding: '6px 8px', textAlign: 'center' }}>
-                        {!isClosed && (
-                          <button type="button" onClick={() => setNcTrackerRows(p => p.filter((_, i) => i !== idx))} style={{ color: '#A32626', background: 'none', border: 'none', cursor: 'pointer' }}>
-                            <Trash2 size={14} />
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
+            {activeTopic === 'nc_tracker' && (() => {
+              // Group rows by department while preserving original array indices for editing/deleting
+              const deptGroups = [];
+              const deptIndexMap = new Map();
+              ncTrackerRows.forEach((row, origIdx) => {
+                const key = String(row.department || `Row-${origIdx + 1}`).trim() || `Row-${origIdx + 1}`;
+                if (!deptIndexMap.has(key)) {
+                  const grp = { department: key, items: [] };
+                  deptIndexMap.set(key, grp);
+                  deptGroups.push(grp);
+                }
+                deptIndexMap.get(key).items.push({ row, origIdx });
+              });
+
+              const updateDeptField = (deptKey, field, value) => {
+                if (isClosed) return;
+                setNcTrackerRows((prev) =>
+                  prev.map((r) =>
+                    (String(r.department || '').trim() === deptKey ? { ...r, [field]: value } : r)
+                  )
+                );
+              };
+
+              const addNcUnderDept = (grp) => {
+                if (isClosed) return;
+                const lastItem = grp.items[grp.items.length - 1];
+                const template = lastItem?.row || {};
+                const newRow = {
+                  s_no: template.s_no || deptGroups.indexOf(grp) + 1,
+                  nc_no: `NC-${ncTrackerRows.length + 1}`,
+                  department: grp.department,
+                  area: template.area || '',
+                  nc_description: '',
+                  severity: 'Low',
+                  root_cause: '',
+                  corrective_action: '',
+                  responsible_person: '',
+                  target_date: '',
+                  closed_date: '',
+                  status: 'In Progress',
+                  remarks: ''
+                };
+                const insertAt = (lastItem?.origIdx ?? ncTrackerRows.length - 1) + 1;
+                setNcTrackerRows((prev) => [
+                  ...prev.slice(0, insertAt),
+                  newRow,
+                  ...prev.slice(insertAt)
+                ]);
+              };
+
+              return (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  <div style={{
+                    backgroundColor: '#CFE2F3',
+                    border: '1px solid #94A3B8',
+                    borderRadius: '10px',
+                    padding: '10px 16px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: '8px'
+                  }}>
+                    <div style={{ fontSize: '15px', fontWeight: '800', color: '#0F172A' }}>
+                      NA - Non-Conformity consolidated Tracker 2026
+                    </div>
+                    <div style={{ fontSize: '12.5px', fontWeight: '800', color: '#14245C', backgroundColor: '#FCE7F3', padding: '4px 12px', borderRadius: '6px', border: '1px solid #FBCFE8' }}>
+                      Month: {activePeriodObj?.period_label || 'Select Month'}
+                    </div>
+                  </div>
+
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', minWidth: '1200px', border: '1px solid #CBD5E1' }}>
+                    <thead>
+                      <tr style={{ backgroundColor: '#14245C', color: '#ffffff' }}>
+                        <th style={{ padding: '10px 6px', width: '50px', textAlign: 'center', borderRight: '1px solid rgba(255,255,255,0.15)' }}>Sl.no</th>
+                        <th style={{ padding: '10px 10px', minWidth: '145px', textAlign: 'center', borderRight: '1px solid rgba(255,255,255,0.15)' }}>Department / Function</th>
+                        <th style={{ padding: '10px 8px', width: '115px', textAlign: 'center', borderRight: '1px solid rgba(255,255,255,0.15)' }}>NC date</th>
+                        <th style={{ padding: '10px 8px', width: '90px', textAlign: 'center', borderRight: '1px solid rgba(255,255,255,0.15)' }}>No of NC / Observation</th>
+                        <th style={{ padding: '10px 8px', width: '44px', textAlign: 'center', borderRight: '1px solid rgba(255,255,255,0.15)' }}>#</th>
+                        <th style={{ padding: '10px 10px', minWidth: '280px', textAlign: 'left', borderRight: '1px solid rgba(255,255,255,0.15)' }}>NC Details</th>
+                        <th style={{ padding: '10px 8px', width: '110px', textAlign: 'center', borderRight: '1px solid rgba(255,255,255,0.15)' }}>Severity</th>
+                        <th style={{ padding: '10px 8px', minWidth: '130px', textAlign: 'center', borderRight: '1px solid rgba(255,255,255,0.15)' }}>Responsibility</th>
+                        <th style={{ padding: '10px 10px', minWidth: '240px', textAlign: 'left', borderRight: '1px solid rgba(255,255,255,0.15)' }}>Action Taken</th>
+                        <th style={{ padding: '10px 8px', width: '110px', textAlign: 'center', borderRight: '1px solid rgba(255,255,255,0.15)' }}>Target date</th>
+                        <th style={{ padding: '10px 8px', width: '115px', textAlign: 'center', borderRight: '1px solid rgba(255,255,255,0.15)' }}>Status</th>
+                        <th style={{ padding: '10px 6px', width: '48px', textAlign: 'center' }}>Del</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {deptGroups.length === 0 ? (
+                        <tr><td colSpan={12} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No NC records yet. Click &quot;+ Add Row&quot;.</td></tr>
+                      ) : deptGroups.map((grp, gIdx) => {
+                        const rowSpan = grp.items.length;
+                        const firstRow = grp.items[0].row;
+                        const filledCount = grp.items.filter((it) => String(it.row.nc_description || '').trim() !== '').length;
+                        return grp.items.map(({ row, origIdx }, subIdx) => (
+                          <tr key={`${grp.department}-${origIdx}`} style={{ borderBottom: '1px solid #CBD5E1', backgroundColor: gIdx % 2 === 0 ? '#ffffff' : '#F8FAFC' }}>
+                            {subIdx === 0 && (
+                              <>
+                                <td rowSpan={rowSpan} style={{ padding: '8px 6px', textAlign: 'center', fontWeight: '800', color: '#14245C', borderRight: '1px solid #CBD5E1', verticalAlign: 'middle', backgroundColor: '#ffffff' }}>
+                                  {gIdx + 1}
+                                </td>
+                                <td rowSpan={rowSpan} style={{ padding: '8px 10px', textAlign: 'center', borderRight: '1px solid #CBD5E1', verticalAlign: 'middle', backgroundColor: '#ffffff' }}>
+                                  <input
+                                    disabled={isClosed}
+                                    value={row.department || ''}
+                                    onChange={(e) => updateDeptField(grp.department, 'department', e.target.value)}
+                                    style={{ ...inputStyle(), textAlign: 'center', fontWeight: '800', color: '#14245C', marginBottom: isClosed ? 0 : '6px' }}
+                                  />
+                                  {!isClosed && (
+                                    <button
+                                      type="button"
+                                      onClick={() => addNcUnderDept(grp)}
+                                      style={{
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '4px',
+                                        padding: '4px 9px',
+                                        borderRadius: '6px',
+                                        border: '1px solid #2F4BB8',
+                                        backgroundColor: '#EAF0FF',
+                                        color: '#14245C',
+                                        fontSize: '11px',
+                                        fontWeight: '800',
+                                        cursor: 'pointer'
+                                      }}
+                                      title={`Add another NC / Observation under ${grp.department}`}
+                                    >
+                                      <Plus size={12} />
+                                      <span>Add NC</span>
+                                    </button>
+                                  )}
+                                </td>
+                                <td rowSpan={rowSpan} style={{ padding: '8px 8px', textAlign: 'center', borderRight: '1px solid #CBD5E1', verticalAlign: 'middle', backgroundColor: '#ffffff' }}>
+                                  <input
+                                    disabled={isClosed}
+                                    value={firstRow.area || ''}
+                                    placeholder="dd.mm.yyyy"
+                                    onChange={(e) => updateDeptField(grp.department, 'area', e.target.value)}
+                                    style={{ ...inputStyle(), textAlign: 'center', fontWeight: '700' }}
+                                  />
+                                </td>
+                                <td rowSpan={rowSpan} style={{ padding: '8px 8px', textAlign: 'center', borderRight: '1px solid #CBD5E1', verticalAlign: 'middle', backgroundColor: '#ffffff' }}>
+                                  <span style={{
+                                    display: 'inline-block',
+                                    minWidth: '30px',
+                                    padding: '4px 10px',
+                                    borderRadius: '8px',
+                                    backgroundColor: filledCount > 0 ? '#EAF0FF' : '#F1F5F9',
+                                    color: filledCount > 0 ? '#14245C' : '#64748b',
+                                    fontSize: '14px',
+                                    fontWeight: '800'
+                                  }}>
+                                    {filledCount > 0 ? filledCount : rowSpan}
+                                  </span>
+                                </td>
+                              </>
+                            )}
+                            <td style={{ padding: '6px 6px', textAlign: 'center', fontWeight: '700', color: '#475569', borderRight: '1px solid #E2E8F0' }}>
+                              {subIdx + 1}
+                            </td>
+                            <td style={{ padding: '6px 8px', borderRight: '1px solid #E2E8F0' }}>
+                              <textarea
+                                rows={2}
+                                disabled={isClosed}
+                                value={row.nc_description || ''}
+                                placeholder="Enter NC / Observation details..."
+                                onChange={(e) => setNcTrackerRows(p => p.map((r, i) => i === origIdx ? { ...r, nc_description: e.target.value } : r))}
+                                style={{ ...inputStyle(), resize: 'vertical', minHeight: '46px', lineHeight: 1.35 }}
+                              />
+                            </td>
+                            <td style={{ padding: '6px 6px', borderRight: '1px solid #E2E8F0' }}>
+                              <select
+                                disabled={isClosed}
+                                value={row.severity === 'Major' ? 'High' : (row.severity === 'Minor' ? 'Low' : (row.severity || 'Low'))}
+                                onChange={(e) => setNcTrackerRows(p => p.map((r, i) => i === origIdx ? { ...r, severity: e.target.value } : r))}
+                                style={inputStyle()}
+                              >
+                                <option value="High">High</option>
+                                <option value="Low">Low</option>
+                                <option value="Observation">Observation</option>
+                              </select>
+                            </td>
+                            <td style={{ padding: '6px 6px', borderRight: '1px solid #E2E8F0' }}>
+                              <input
+                                disabled={isClosed}
+                                value={row.responsible_person || ''}
+                                placeholder="Name"
+                                onChange={(e) => setNcTrackerRows(p => p.map((r, i) => i === origIdx ? { ...r, responsible_person: e.target.value } : r))}
+                                style={{ ...inputStyle(), textAlign: 'center', fontWeight: '600' }}
+                              />
+                            </td>
+                            <td style={{ padding: '6px 8px', borderRight: '1px solid #E2E8F0' }}>
+                              <textarea
+                                rows={2}
+                                disabled={isClosed}
+                                value={row.corrective_action || ''}
+                                placeholder="Action taken..."
+                                onChange={(e) => setNcTrackerRows(p => p.map((r, i) => i === origIdx ? { ...r, corrective_action: e.target.value } : r))}
+                                style={{ ...inputStyle(), resize: 'vertical', minHeight: '46px', lineHeight: 1.35 }}
+                              />
+                            </td>
+                            <td style={{ padding: '6px 6px', borderRight: '1px solid #E2E8F0' }}>
+                              <input
+                                disabled={isClosed}
+                                value={row.target_date || ''}
+                                placeholder="dd.mm.yyyy"
+                                onChange={(e) => setNcTrackerRows(p => p.map((r, i) => i === origIdx ? { ...r, target_date: e.target.value } : r))}
+                                style={{ ...inputStyle(), textAlign: 'center' }}
+                              />
+                            </td>
+                            <td style={{ padding: '6px 6px', borderRight: '1px solid #E2E8F0' }}>
+                              <select
+                                disabled={isClosed}
+                                value={row.status ?? ''}
+                                onChange={(e) => setNcTrackerRows(p => p.map((r, i) => i === origIdx ? { ...r, status: e.target.value } : r))}
+                                style={{
+                                  ...inputStyle(),
+                                  fontWeight: '700',
+                                  backgroundColor: row.status === 'Closed' ? '#E4F6EC' : (row.status === 'In Progress' || row.status === 'In-progress' ? '#FFF1DD' : '#ffffff'),
+                                  color: row.status === 'Closed' ? '#0F6B3A' : (row.status === 'In Progress' || row.status === 'In-progress' ? '#8A4A00' : '#0f172a')
+                                }}
+                              >
+                                <option value="">-- Select --</option>
+                                <option value="In Progress">In Progress</option>
+                                <option value="Closed">Closed</option>
+                                <option value="Open">Open</option>
+                              </select>
+                            </td>
+                            <td style={{ padding: '6px 6px', textAlign: 'center' }}>
+                              {!isClosed && (
+                                <button
+                                  type="button"
+                                  onClick={() => setNcTrackerRows(p => p.filter((_, i) => i !== origIdx))}
+                                  style={{ color: '#A32626', background: 'none', border: 'none', cursor: 'pointer' }}
+                                  title="Delete NC row"
+                                >
+                                  <Trash2 size={14} />
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        ));
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              );
+            })()}
 
             {/* TOPIC 4: Internal Audit Consolidated Report - Department Wise */}
             {activeTopic === 'internal_report' && (

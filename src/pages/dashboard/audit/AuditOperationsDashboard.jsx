@@ -738,7 +738,9 @@ export default function AuditOperationsDashboard({
                               <td style={{ padding: '9px 10px', fontWeight: '700' }}>{r.department}</td>
                               <td style={{ padding: '9px 10px' }}>{r.area || '—'}</td>
                               <td style={{ padding: '9px 10px', color: '#334155' }}>{r.nc_description || '—'}</td>
-                              <td style={{ padding: '9px 10px' }}>{r.severity || 'Minor'}</td>
+                              <td style={{ padding: '9px 10px' }}>
+                                {r.severity === 'Major' ? 'High' : (r.severity === 'Minor' ? 'Low' : (r.severity || 'Low'))}
+                              </td>
                               <td style={{ padding: '9px 10px', color: '#334155' }}>{r.corrective_action || '—'}</td>
                               <td style={{ padding: '9px 10px' }}>{r.responsible_person || '—'}</td>
                               <td style={{ padding: '9px 10px' }}>{r.target_date || '—'}</td>
