@@ -836,6 +836,7 @@ export default function AuditSpreadsheetEntry({
                                 style={inputStyle()}
                               >
                                 <option value="High">High</option>
+                                <option value="Medium">Medium</option>
                                 <option value="Low">Low</option>
                                 <option value="Observation">Observation</option>
                               </select>
