@@ -276,11 +276,12 @@ export default function ActivityLogsPanel({ users = [] }) {
         boxShadow: '0 1px 3px rgba(0,0,0,0.03)'
       }}>
         <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px', minWidth: '820px' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px', minWidth: '900px' }}>
             <thead>
               <tr style={{ backgroundColor: '#14245C', color: '#ffffff' }}>
                 <th style={{ padding: '12px 14px', textAlign: 'left', width: '185px' }}>Time</th>
-                <th style={{ padding: '12px 14px', textAlign: 'left', width: '190px' }}>User</th>
+                <th style={{ padding: '12px 14px', textAlign: 'left', width: '140px' }}>Username</th>
+                <th style={{ padding: '12px 14px', textAlign: 'left', width: '180px' }}>User</th>
                 <th style={{ padding: '12px 14px', textAlign: 'center', width: '120px' }}>Action</th>
                 <th style={{ padding: '12px 14px', textAlign: 'left', width: '210px' }}>Page / Module</th>
                 <th style={{ padding: '12px 14px', textAlign: 'left' }}>Details</th>
@@ -289,13 +290,13 @@ export default function ActivityLogsPanel({ users = [] }) {
             <tbody>
               {loading && logs.length === 0 ? (
                 <tr>
-                  <td colSpan={5} style={{ padding: '32px', textAlign: 'center', color: '#64748b' }}>
+                  <td colSpan={6} style={{ padding: '32px', textAlign: 'center', color: '#64748b' }}>
                     Loading activity logs...
                   </td>
                 </tr>
               ) : logs.length === 0 ? (
                 <tr>
-                  <td colSpan={5} style={{ padding: '32px', textAlign: 'center', color: '#64748b' }}>
+                  <td colSpan={6} style={{ padding: '32px', textAlign: 'center', color: '#64748b' }}>
                     No activity logs recorded yet matching these filters.
                   </td>
                 </tr>
@@ -306,10 +307,29 @@ export default function ActivityLogsPanel({ users = [] }) {
                     <td style={{ padding: '10px 14px', color: '#475569', fontSize: '11.5px', fontWeight: '600', whiteSpace: 'nowrap' }}>
                       {formatDateTime(row.created_at)}
                     </td>
+                    <td style={{ padding: '10px 14px', whiteSpace: 'nowrap' }}>
+                      {row.username ? (
+                        <span style={{
+                          display: 'inline-block',
+                          padding: '3px 9px',
+                          borderRadius: '6px',
+                          backgroundColor: '#eff6ff',
+                          border: '1px solid #bfdbfe',
+                          color: '#1d4ed8',
+                          fontSize: '11.5px',
+                          fontWeight: '800',
+                          fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                        }}>
+                          @{row.username}
+                        </span>
+                      ) : (
+                        <span style={{ color: '#94a3b8', fontSize: '11.5px', fontWeight: '600' }}>—</span>
+                      )}
+                    </td>
                     <td style={{ padding: '10px 14px' }}>
                       <div style={{ fontWeight: '800', color: '#0f172a' }}>{row.full_name || row.username || 'System'}</div>
                       <div style={{ fontSize: '11px', color: '#64748b' }}>
-                        {row.username ? `@${row.username}` : 'auto'}{row.role ? ` · ${row.role}` : ''}
+                        {row.role ? row.role : 'auto'}
                       </div>
                     </td>
                     <td style={{ padding: '10px 14px', textAlign: 'center' }}>
