@@ -312,6 +312,7 @@ export default function DataEntryPage({
           handleToggleLock={handleToggleLock}
           attachmentCount={attachmentCount}
           onOpenAttachments={() => setShowAttachmentsModal(true)}
+          setShowAddMonthModal={setShowAddMonthModal}
           entryMessage={entryMessage}
         />
       </div>

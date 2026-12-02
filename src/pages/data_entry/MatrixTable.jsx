@@ -43,6 +43,7 @@ export default function MatrixTable({
   handleToggleLock,
   attachmentCount = 0,
   onOpenAttachments = null,
+  setShowAddMonthModal = null,
   entryMessage = null
 }) {
   if (!computedMatrix || !computedMatrix.categories) return null;
@@ -221,6 +222,7 @@ export default function MatrixTable({
           editingPeriodId={editingPeriodId}
           setEditingPeriodId={setEditingPeriodId}
           fetchData={fetchData}
+          setShowAddMonthModal={setShowAddMonthModal}
         />
       )}
 

@@ -191,7 +191,7 @@ export default function MasterDataPage({
             ) : moduleName === 'Audit' ? (
               <AuditMasterManager />
             ) : moduleName === 'Purchase' ? (
-              <PurchaseMasterManager />
+              <PurchaseMasterManager setShowAddMonthModal={setShowAddMonthModal} />
             ) : moduleName === 'Store' ? (
               <StoreMasterManager />
             ) : moduleName === 'Asset Audit' ? (

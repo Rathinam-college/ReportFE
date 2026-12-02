@@ -393,51 +393,186 @@ export default function AuditOperationsDashboard({
                   </div>
 
                   <div style={{ overflowX: 'auto' }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px', minWidth: showCategoryScores ? '1150px' : '720px' }}>
-                      <thead>
-                        <tr style={{ backgroundColor: '#14245C', color: '#ffffff' }}>
-                          <th style={{ padding: '10px 8px' }}>Sl.no</th>
-                          <th style={{ padding: '10px 10px', textAlign: 'left' }}>Department / function</th>
-                          <th style={{ padding: '10px 10px', textAlign: 'left' }}>Auditee(s)</th>
-                          {showCategoryScores && SCORE_COLS.map((c) => <th key={c.key} style={{ padding: '10px 6px', textAlign: 'center' }}>{c.label}</th>)}
-                          <th style={{ padding: '10px 10px', textAlign: 'right' }}>Total</th>
-                          <th style={{ padding: '10px 12px', textAlign: 'left', minWidth: '170px' }}>Score %</th>
-                          <th style={{ padding: '10px 10px', textAlign: 'left' }}>Remarks</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {filterByDept(summaryData.non_academic_report).length === 0 ? (
-                          <tr><td colSpan={showCategoryScores ? 16 : 6} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No Non-Academic Audit Report entries recorded for this period.</td></tr>
-                        ) : filterByDept(summaryData.non_academic_report).map((r, i) => {
-                          const hasScore = isReportRowEntered(r);
-                          const pctNum = Number(r.score_pct || 0);
-                          const barColor = !hasScore ? '#64748b' : (pctNum >= 90 ? '#0F6B3A' : (pctNum >= 70 ? '#8A4A00' : '#A32626'));
-                          const pillBg = !hasScore ? '#F3F5FA' : (pctNum >= 90 ? '#E4F6EC' : (pctNum >= 70 ? '#FFF1DD' : '#FBE3E3'));
-                          return (
-                            <tr key={r.id || i} style={{ borderBottom: '1px solid #E1E6F2' }}>
-                              <td style={{ padding: '9px 8px', textAlign: 'center', fontWeight: '700' }}>{r.s_no || i + 1}</td>
-                              <td style={{ padding: '9px 10px', fontWeight: '700', color: '#14245C' }}>{r.department}</td>
-                              <td style={{ padding: '9px 10px', color: '#475569' }}>{r.auditees || '—'}</td>
-                              {showCategoryScores && SCORE_COLS.map((c) => <td key={c.key} style={{ padding: '9px 6px', textAlign: 'center', fontWeight: '600' }}>{r[c.key] || '—'}</td>)}
-                              <td style={{ padding: '9px 10px', textAlign: 'right', fontWeight: '800', color: hasScore ? '#14245C' : '#94a3b8' }}>
-                                {hasScore ? r.total_score : '—'}
-                              </td>
-                              <td style={{ padding: '9px 12px' }}>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                  <div style={{ flex: 1, height: '7px', borderRadius: '9999px', backgroundColor: '#F3F5FA', overflow: 'hidden' }}>
-                                    <div style={{ width: hasScore ? `${Math.min(100, Math.max(0, pctNum))}%` : '0%', height: '100%', backgroundColor: barColor, borderRadius: '9999px' }} />
-                                  </div>
-                                  <span style={{ padding: '2px 8px', borderRadius: '9999px', fontSize: '11.5px', fontWeight: '800', backgroundColor: pillBg, color: barColor, whiteSpace: 'nowrap' }}>
-                                    {hasScore ? `${r.score_pct}%` : '—'}
-                                  </span>
-                                </div>
-                              </td>
-                              <td style={{ padding: '9px 10px', color: '#475569' }}>{r.remarks || '—'}</td>
+                    {isAllMonths && periods.length > 0 ? (() => {
+                      const allNaRows = filterByDept(summaryData.non_academic_report);
+                      const deptMap = new Map();
+                      allNaRows.forEach((r) => {
+                        const key = String(r.department || '').trim();
+                        if (!key) return;
+                        if (!deptMap.has(key)) {
+                          deptMap.set(key, {
+                            s_no: r.s_no,
+                            department: key,
+                            auditees: r.auditees || '',
+                            byPeriod: {}
+                          });
+                        }
+                        const entry = deptMap.get(key);
+                        if (!entry.auditees && r.auditees) entry.auditees = r.auditees;
+                        entry.byPeriod[String(r.period_id)] = r;
+                      });
+                      const deptList = Array.from(deptMap.values()).sort((a, b) => Number(a.s_no || 0) - Number(b.s_no || 0));
+
+                      return (
+                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px', minWidth: '880px' }}>
+                          <thead>
+                            <tr style={{ backgroundColor: '#14245C', color: '#ffffff' }}>
+                              <th style={{ padding: '11px 8px', width: '55px', textAlign: 'center' }}>Sl.no</th>
+                              <th style={{ padding: '11px 12px', textAlign: 'left', minWidth: '210px' }}>Department / function</th>
+                              <th style={{ padding: '11px 12px', textAlign: 'left', minWidth: '170px' }}>Auditee(s)</th>
+                              {periods.map((p, pIdx) => {
+                                const isLatest = pIdx === periods.length - 1;
+                                return (
+                                  <th
+                                    key={p.id}
+                                    onClick={() => setActivePeriod(String(p.id))}
+                                    style={{
+                                      padding: '11px 12px',
+                                      textAlign: 'center',
+                                      minWidth: '95px',
+                                      backgroundColor: isLatest ? '#1E3A8A' : '#14245C',
+                                      color: isLatest ? '#F5A524' : '#ffffff',
+                                      borderLeft: '1px solid rgba(255,255,255,0.1)',
+                                      cursor: 'pointer'
+                                    }}
+                                    title={`Click to view ${p.period_label}`}
+                                  >
+                                    {p.period_label}
+                                  </th>
+                                );
+                              })}
+                              <th style={{ padding: '11px 12px', textAlign: 'right', minWidth: '110px', backgroundColor: '#10183A', color: '#F5A524' }}>
+                                Total
+                              </th>
                             </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
+                          </thead>
+                          <tbody>
+                            {deptList.length === 0 ? (
+                              <tr>
+                                <td colSpan={periods.length + 4} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>
+                                  No Non-Academic Audit Report entries recorded.
+                                </td>
+                              </tr>
+                            ) : deptList.map((dept, i) => {
+                              let rowTotal = 0;
+                              let rowHasAny = false;
+                              return (
+                                <tr key={dept.department || i} style={{ borderBottom: '1px solid #E1E6F2', backgroundColor: i % 2 === 0 ? '#ffffff' : '#F8FAFC' }}>
+                                  <td style={{ padding: '9px 8px', textAlign: 'center', fontWeight: '700' }}>{dept.s_no || i + 1}</td>
+                                  <td style={{ padding: '9px 12px', fontWeight: '700', color: '#14245C' }}>{dept.department}</td>
+                                  <td style={{ padding: '9px 12px', color: '#475569' }}>{dept.auditees || '—'}</td>
+                                  {periods.map((p, pIdx) => {
+                                    const rec = dept.byPeriod[String(p.id)];
+                                    const entered = rec && isReportRowEntered(rec);
+                                    const score = entered ? Number(rec.total_score || 0) : 0;
+                                    if (entered) {
+                                      rowTotal += score;
+                                      rowHasAny = true;
+                                    }
+                                    const isLatest = pIdx === periods.length - 1;
+                                    return (
+                                      <td
+                                        key={`${dept.department}-${p.id}`}
+                                        style={{
+                                          padding: '9px 12px',
+                                          textAlign: 'center',
+                                          fontWeight: entered ? '800' : '600',
+                                          color: entered ? '#14245C' : '#94a3b8',
+                                          backgroundColor: isLatest ? 'rgba(234, 240, 255, 0.45)' : 'transparent',
+                                          borderLeft: '1px solid #E1E6F2'
+                                        }}
+                                      >
+                                        {entered ? `${score} (${rec.score_pct}%)` : '—'}
+                                      </td>
+                                    );
+                                  })}
+                                  <td style={{ padding: '9px 12px', textAlign: 'right', fontWeight: '800', color: rowHasAny ? '#14245C' : '#94a3b8', backgroundColor: '#F3F5FA', borderLeft: '1px solid #E1E6F2' }}>
+                                    {rowHasAny ? rowTotal.toLocaleString('en-IN') : '—'}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                          <tfoot>
+                            <tr style={{ backgroundColor: '#14245C', color: '#ffffff', fontWeight: '800' }}>
+                              <td colSpan={3} style={{ padding: '11px 12px', textAlign: 'left' }}>Total</td>
+                              {(() => {
+                                let grandTotal = 0;
+                                const cells = periods.map((p) => {
+                                  let mSum = 0;
+                                  let mHasAny = false;
+                                  deptList.forEach((dept) => {
+                                    const rec = dept.byPeriod[String(p.id)];
+                                    if (rec && isReportRowEntered(rec)) {
+                                      mSum += Number(rec.total_score || 0);
+                                      mHasAny = true;
+                                    }
+                                  });
+                                  grandTotal += mSum;
+                                  return (
+                                    <td key={`na-tot-${p.id}`} style={{ padding: '11px 12px', textAlign: 'center', color: '#F5A524', borderLeft: '1px solid rgba(255,255,255,0.12)' }}>
+                                      {mHasAny ? mSum.toLocaleString('en-IN') : '—'}
+                                    </td>
+                                  );
+                                });
+                                cells.push(
+                                  <td key="na-grand-tot" style={{ padding: '11px 12px', textAlign: 'right', color: '#F5A524', backgroundColor: '#10183A', borderLeft: '1px solid rgba(255,255,255,0.15)' }}>
+                                    {grandTotal > 0 ? grandTotal.toLocaleString('en-IN') : '—'}
+                                  </td>
+                                );
+                                return cells;
+                              })()}
+                            </tr>
+                          </tfoot>
+                        </table>
+                      );
+                    })() : (
+                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px', minWidth: showCategoryScores ? '1150px' : '720px' }}>
+                        <thead>
+                          <tr style={{ backgroundColor: '#14245C', color: '#ffffff' }}>
+                            <th style={{ padding: '10px 8px' }}>Sl.no</th>
+                            <th style={{ padding: '10px 10px', textAlign: 'left' }}>Department / function</th>
+                            <th style={{ padding: '10px 10px', textAlign: 'left' }}>Auditee(s)</th>
+                            {showCategoryScores && SCORE_COLS.map((c) => <th key={c.key} style={{ padding: '10px 6px', textAlign: 'center' }}>{c.label}</th>)}
+                            <th style={{ padding: '10px 10px', textAlign: 'right' }}>Total</th>
+                            <th style={{ padding: '10px 12px', textAlign: 'left', minWidth: '170px' }}>Score %</th>
+                            <th style={{ padding: '10px 10px', textAlign: 'left' }}>Remarks</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {filterByDept(summaryData.non_academic_report).length === 0 ? (
+                            <tr><td colSpan={showCategoryScores ? 16 : 6} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No Non-Academic Audit Report entries recorded for this period.</td></tr>
+                          ) : filterByDept(summaryData.non_academic_report).map((r, i) => {
+                            const hasScore = isReportRowEntered(r);
+                            const pctNum = Number(r.score_pct || 0);
+                            const barColor = !hasScore ? '#64748b' : (pctNum >= 90 ? '#0F6B3A' : (pctNum >= 70 ? '#8A4A00' : '#A32626'));
+                            const pillBg = !hasScore ? '#F3F5FA' : (pctNum >= 90 ? '#E4F6EC' : (pctNum >= 70 ? '#FFF1DD' : '#FBE3E3'));
+                            return (
+                              <tr key={r.id || i} style={{ borderBottom: '1px solid #E1E6F2' }}>
+                                <td style={{ padding: '9px 8px', textAlign: 'center', fontWeight: '700' }}>{r.s_no || i + 1}</td>
+                                <td style={{ padding: '9px 10px', fontWeight: '700', color: '#14245C' }}>{r.department}</td>
+                                <td style={{ padding: '9px 10px', color: '#475569' }}>{r.auditees || '—'}</td>
+                                {showCategoryScores && SCORE_COLS.map((c) => <td key={c.key} style={{ padding: '9px 6px', textAlign: 'center', fontWeight: '600' }}>{r[c.key] || '—'}</td>)}
+                                <td style={{ padding: '9px 10px', textAlign: 'right', fontWeight: '800', color: hasScore ? '#14245C' : '#94a3b8' }}>
+                                  {hasScore ? r.total_score : '—'}
+                                </td>
+                                <td style={{ padding: '9px 12px' }}>
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                    <div style={{ flex: 1, height: '7px', borderRadius: '9999px', backgroundColor: '#F3F5FA', overflow: 'hidden' }}>
+                                      <div style={{ width: hasScore ? `${Math.min(100, Math.max(0, pctNum))}%` : '0%', height: '100%', backgroundColor: barColor, borderRadius: '9999px' }} />
+                                    </div>
+                                    <span style={{ padding: '2px 8px', borderRadius: '9999px', fontSize: '11.5px', fontWeight: '800', backgroundColor: pillBg, color: barColor, whiteSpace: 'nowrap' }}>
+                                      {hasScore ? `${r.score_pct}%` : '—'}
+                                    </span>
+                                  </div>
+                                </td>
+                                <td style={{ padding: '9px 10px', color: '#475569' }}>{r.remarks || '—'}</td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    )}
                   </div>
                 </div>
               )}
