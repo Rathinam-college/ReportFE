@@ -9,6 +9,7 @@ import {
 import UserControl from './UserControl';
 import PageControl from './PageControl';
 import DatabaseManager from './DatabaseManager';
+import ActivityLogsPanel from './ActivityLogsPanel';
 
 export default function SettingsPage({
   currentUser,
@@ -525,7 +526,31 @@ export default function SettingsPage({
             }}
           >
             <Database size={15} color={activeSection === 'database' ? '#ffffff' : '#64748b'} />
-            <span>Database & SQL Dumps</span>
+            <span>Database &amp; SQL Dumps</span>
+          </button>
+
+          {/* TAB 5: ACTIVITY LOGS */}
+          <button
+            type="button"
+            onClick={() => setActiveSection('logs')}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              padding: '10px 22px',
+              borderRadius: '9999px',
+              fontSize: '13px',
+              fontWeight: activeSection === 'logs' ? '800' : '600',
+              backgroundColor: activeSection === 'logs' ? '#6c56db' : 'transparent',
+              color: activeSection === 'logs' ? '#ffffff' : '#64748b',
+              border: 'none',
+              cursor: 'pointer',
+              boxShadow: activeSection === 'logs' ? '0 4px 14px rgba(108, 86, 219, 0.3)' : 'none',
+              transition: 'all 0.15s ease'
+            }}
+          >
+            <Activity size={15} color={activeSection === 'logs' ? '#ffffff' : '#64748b'} />
+            <span>Activity Logs</span>
           </button>
         </div>
 
@@ -1214,6 +1239,13 @@ export default function SettingsPage({
         <DatabaseManager
           onRefreshData={onRefreshData}
         />
+      )}
+
+      {/* =========================================================================
+          SECTION 5: ACTIVITY LOGS (VIEW, ENTRY & UPDATE ACROSS ALL PAGES)
+          ========================================================================= */}
+      {activeSection === 'logs' && (
+        <ActivityLogsPanel users={users} />
       )}
 
     </div>

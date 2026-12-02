@@ -24,6 +24,20 @@ if (typeof window !== 'undefined' && window.fetch) {
         // preserve input as-is
       }
     }
+    try {
+      const savedUser = localStorage.getItem('rathinam_user');
+      if (savedUser) {
+        const u = JSON.parse(savedUser);
+        const headers = new Headers(init?.headers || (input instanceof Request ? input.headers : undefined) || {});
+        if (u?.id !== undefined && !headers.has('X-User-Id')) headers.set('X-User-Id', String(u.id));
+        if (u?.username && !headers.has('X-Username')) headers.set('X-Username', String(u.username));
+        if ((u?.full_name || u?.username) && !headers.has('X-User-Name')) headers.set('X-User-Name', String(u.full_name || u.username));
+        if (u?.role && !headers.has('X-User-Role')) headers.set('X-User-Role', String(u.role));
+        init = { ...(init || {}), headers };
+      }
+    } catch {
+      // ignore header injection errors
+    }
     return originalFetch.call(this, input, init);
   };
 }

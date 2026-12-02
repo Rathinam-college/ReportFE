@@ -247,6 +247,37 @@ export default function App() {
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
   }, [activeTab, dashboardSubTab, dataEntrySubTab, masterDataSubTab]);
 
+  // Record page VIEW activity logs whenever logged-in user switches pages or modules
+  const lastLoggedViewRef = useRef('');
+  useEffect(() => {
+    if (!currentUser) return;
+    const mod = activeTab === 'dashboard'
+      ? (dashboardSubTab || 'food')
+      : activeTab === 'data_entry'
+        ? (dataEntrySubTab || 'food')
+        : activeTab === 'master_data'
+          ? (masterDataSubTab || 'food')
+          : 'admin';
+    const viewKey = `${currentUser.id}:${activeTab}:${mod}`;
+    if (lastLoggedViewRef.current === viewKey) return;
+    lastLoggedViewRef.current = viewKey;
+    const tabLabel = activeTab === 'dashboard' ? 'Home (Dashboard)' : activeTab === 'data_entry' ? 'Entry (Data Entry)' : activeTab === 'master_data' ? 'Master Data' : 'Admin Settings';
+    const pageLabel = activeTab === 'settings' ? tabLabel : `${tabLabel} — ${mod.replace('_', ' ').toUpperCase()}`;
+    fetch('/api/logs/view', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        user_id: currentUser.id,
+        username: currentUser.username,
+        full_name: currentUser.full_name || currentUser.username,
+        role: currentUser.role,
+        page: pageLabel,
+        module: mod,
+        details: `Viewed ${pageLabel}`
+      })
+    }).catch(() => {});
+  }, [currentUser, activeTab, dashboardSubTab, dataEntrySubTab, masterDataSubTab]);
+
   useEffect(() => {
     if (dashboardSubTab) {
       try {
