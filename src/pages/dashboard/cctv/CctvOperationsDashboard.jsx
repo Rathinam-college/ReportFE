@@ -605,7 +605,15 @@ export default function CctvOperationsDashboard({
       </div>
 
       {/* PAGE TABS (Camera status | Monthly entries) */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '14px' }}>
+      <div style={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+        gap: '6px',
+        padding: '6px',
+        borderRadius: '16px',
+        backgroundColor: '#EEF2F8',
+        border: '1px solid #DCE3F0'
+      }}>
         {[
           {
             id: 'camera',
@@ -630,36 +638,54 @@ export default function CctvOperationsDashboard({
               style={{
                 display: 'flex',
                 alignItems: 'center',
+                justifyContent: 'space-between',
                 gap: '14px',
-                padding: '14px 18px',
-                borderRadius: '16px',
-                border: isSel ? '1px solid #14245C' : '1px solid #E1E6F2',
-                backgroundColor: isSel ? '#14245C' : '#FFFFFF',
-                color: isSel ? '#FFFFFF' : '#10183A',
+                padding: '12px 16px',
+                borderRadius: '12px',
+                border: isSel ? '1px solid #D6DFF0' : '1px solid transparent',
+                backgroundColor: isSel ? '#FFFFFF' : 'transparent',
+                color: isSel ? '#14245C' : '#475569',
                 textAlign: 'left',
                 cursor: 'pointer',
-                boxShadow: '0 2px 10px rgba(20, 36, 92, 0.04)'
+                boxShadow: isSel ? '0 4px 14px rgba(20, 36, 92, 0.08)' : 'none',
+                transition: 'all 0.18s ease'
               }}
             >
-              <div style={{
-                width: '42px',
-                height: '42px',
-                borderRadius: '11px',
-                backgroundColor: isSel ? '#F5A524' : '#EAF0FF',
-                color: '#14245C',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0
-              }}>
-                <IconComp size={20} />
-              </div>
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: '15px', fontWeight: '800' }}>{tab.title}</div>
-                <div style={{ fontSize: '12px', color: isSel ? '#CBD5E1' : '#5A6590', fontWeight: '600', marginTop: '2px' }}>
-                  {tab.subtitle}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+                <div style={{
+                  width: '40px',
+                  height: '40px',
+                  borderRadius: '10px',
+                  background: isSel ? 'linear-gradient(135deg, #14245C 0%, #243B8A 100%)' : 'rgba(255, 255, 255, 0.7)',
+                  color: isSel ? '#FFFFFF' : '#64748B',
+                  border: isSel ? 'none' : '1px solid #E2E8F0',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                  boxShadow: isSel ? '0 3px 8px rgba(20, 36, 92, 0.22)' : 'none'
+                }}>
+                  <IconComp size={19} />
+                </div>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: '14.5px', fontWeight: '800', color: isSel ? '#14245C' : '#475569' }}>
+                    {tab.title}
+                  </div>
+                  <div style={{ fontSize: '12px', color: isSel ? '#5A6590' : '#64748B', fontWeight: '600', marginTop: '2px' }}>
+                    {tab.subtitle}
+                  </div>
                 </div>
               </div>
+              {isSel && (
+                <span style={{
+                  width: '8px',
+                  height: '8px',
+                  borderRadius: '50%',
+                  backgroundColor: '#F5A524',
+                  boxShadow: '0 0 0 4px rgba(245, 165, 36, 0.2)',
+                  flexShrink: 0
+                }} />
+              )}
             </button>
           );
         })}

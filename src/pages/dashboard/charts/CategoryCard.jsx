@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Eye, X } from 'lucide-react';
 import { formatPeriodLabel } from '../../../utils/formatters';
 
 /**
@@ -34,6 +35,19 @@ export default function CategoryCard({
   const categoryName = category.categoryName || category.name || 'Category';
   const items = category.items || [];
   const [hoveredBarPeriod, setHoveredBarPeriod] = useState(null);
+  const [showTrendModal, setShowTrendModal] = useState(false);
+
+  // Compute last 3 months ending at selectedPeriod (or latest 3 months if 'all')
+  const lastThreePeriods = (() => {
+    if (!Array.isArray(periods) || periods.length === 0) return [];
+    if (selectedPeriod === 'all') {
+      return periods.slice(-3);
+    }
+    const selIdx = periods.findIndex((p) => String(p.id) === String(selectedPeriod));
+    if (selIdx === -1) return periods.slice(-3);
+    const startIdx = Math.max(0, selIdx - 2);
+    return periods.slice(startIdx, selIdx + 1);
+  })();
 
   const isAllMonths = selectedPeriod === 'all';
 
@@ -157,6 +171,7 @@ export default function CategoryCard({
   };
 
   return (
+    <>
     <div
       style={{
         backgroundColor: 'var(--bg-card, #ffffff)',
@@ -216,16 +231,43 @@ export default function CategoryCard({
             </span>
           </div>
 
-          {!hidePercentage && (
-            <span style={{
-              fontSize: '12px',
-              fontWeight: '600',
-              color: 'var(--text-muted, #6b7090)',
-              flexShrink: 0
-            }}>
-              {selectedPercent > 0 ? `${selectedPercent.toFixed(1)}% of total` : '0.0% of total'}
-            </span>
-          )}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+            {!hidePercentage && (
+              <span style={{
+                fontSize: '12px',
+                fontWeight: '600',
+                color: 'var(--text-muted, #6b7090)',
+                flexShrink: 0
+              }}>
+                {selectedPercent > 0 ? `${selectedPercent.toFixed(1)}% of total` : '0.0% of total'}
+              </span>
+            )}
+            {lastThreePeriods.length > 0 && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setShowTrendModal(true);
+                }}
+                title="View last 3 months trend comparison"
+                aria-label={`View last 3 months trend for ${categoryName}`}
+                style={{
+                  width: '28px',
+                  height: '28px',
+                  borderRadius: '8px',
+                  border: '1px solid #E1E6F2',
+                  backgroundColor: '#F3F5FA',
+                  color: '#14245C',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer'
+                }}
+              >
+                <Eye size={14} />
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Big Amount: Category Total for Selection */}
@@ -785,5 +827,308 @@ export default function CategoryCard({
         </div>
       )}
     </div>
+
+    {/* Last 3 Months Trend Modal */}
+    {showTrendModal && (
+      <div
+        onClick={() => setShowTrendModal(false)}
+        style={{
+          position: 'fixed',
+          inset: 0,
+          backgroundColor: 'rgba(16, 24, 58, 0.55)',
+          backdropFilter: 'blur(3px)',
+          zIndex: 1200,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '20px'
+        }}
+      >
+        <div
+          onClick={(e) => e.stopPropagation()}
+          style={{
+            backgroundColor: '#ffffff',
+            borderRadius: '20px',
+            border: '1px solid #E1E6F2',
+            width: '100%',
+            maxWidth: '680px',
+            maxHeight: '88vh',
+            overflow: 'hidden',
+            display: 'flex',
+            flexDirection: 'column',
+            boxShadow: '0 24px 60px rgba(20, 36, 92, 0.25)',
+            fontFamily: "'Plus Jakarta Sans', sans-serif"
+          }}
+        >
+          {(() => {
+            const vals = lastThreePeriods.map((p) => Number(monthlyAmounts?.[p.id] ?? monthlyAmounts?.[String(p.id)] ?? 0));
+            const formatVal = (v) => (isPersonCategory ? formatPerson(v) : formatCompact(v));
+
+            const maxV = Math.max(...vals, 1);
+            const minV = Math.min(...vals, 0);
+            const spanV = Math.max(maxV - minV, maxV * 0.2, 1);
+
+            const svgW = 600;
+            const svgH = 200;
+            const padX = 76;
+            const padTop = 48;
+            const padBot = 46;
+            const plotW = svgW - padX * 2;
+            const plotH = svgH - padTop - padBot;
+            const count = lastThreePeriods.length;
+            const baselineY = padTop + plotH;
+
+            const pts = lastThreePeriods.map((p, idx) => {
+              const x = count === 1 ? padX + plotW / 2 : padX + (idx * plotW) / (count - 1);
+              const y = padTop + plotH - ((vals[idx] - minV) / spanV) * plotH;
+              return { x, y, val: vals[idx], label: formatPeriodLabel(p) };
+            });
+
+            let smoothLinePath = '';
+            let smoothAreaPath = '';
+            if (pts.length === 1) {
+              smoothLinePath = `M ${pts[0].x},${pts[0].y}`;
+            } else if (pts.length > 1) {
+              smoothLinePath = `M ${pts[0].x},${pts[0].y}`;
+              for (let i = 1; i < pts.length; i += 1) {
+                const p0 = pts[i - 1];
+                const p1 = pts[i];
+                const dx = (p1.x - p0.x) * 0.45;
+                smoothLinePath += ` C ${p0.x + dx},${p0.y} ${p1.x - dx},${p1.y} ${p1.x},${p1.y}`;
+              }
+              smoothAreaPath = `${smoothLinePath} L ${pts[pts.length - 1].x},${baselineY} L ${pts[0].x},${baselineY} Z`;
+            }
+
+            const uid = String(category.id || categoryName).replace(/[^a-zA-Z0-9]/g, '');
+            const gradId = `trend-grad-${uid}`;
+            const glowId = `trend-glow-${uid}`;
+
+            return (
+              <>
+                {/* Top Accent Strip */}
+                <div style={{
+                  height: '5px',
+                  width: '100%',
+                  background: `linear-gradient(90deg, ${color}, #14245C)`
+                }} />
+
+                {/* Clean Light Header */}
+                <div style={{
+                  padding: '18px 24px 14px',
+                  backgroundColor: '#ffffff',
+                  borderBottom: '1px solid #EEF2F8',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '12px'
+                }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+                    <div style={{
+                      width: '34px',
+                      height: '34px',
+                      borderRadius: '10px',
+                      backgroundColor: `${color}18`,
+                      border: `1.5px solid ${color}40`,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0
+                    }}>
+                      <span style={{ width: '11px', height: '11px', borderRadius: '50%', backgroundColor: color }} />
+                    </div>
+                    <div style={{ minWidth: 0 }}>
+                      <h3 style={{ margin: 0, fontSize: '16px', fontWeight: '800', color: '#14245C', letterSpacing: '-0.01em' }}>
+                        {categoryName} — Last {lastThreePeriods.length} Months Trend
+                      </h3>
+                      <p style={{ margin: '2px 0 0 0', fontSize: '12px', fontWeight: '600', color: '#64748B' }}>
+                        Comparing {lastThreePeriods.map((p) => formatPeriodLabel(p)).join(' → ')}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowTrendModal(false)}
+                    aria-label="Close trend modal"
+                    style={{
+                      width: '32px',
+                      height: '32px',
+                      borderRadius: '50%',
+                      border: '1px solid #E2E8F0',
+                      backgroundColor: '#F8FAFC',
+                      color: '#475569',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      cursor: 'pointer',
+                      flexShrink: 0
+                    }}
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+
+                {/* Redesigned Chart Body */}
+                <div style={{ padding: '18px 22px 22px', backgroundColor: '#FAFBFD' }}>
+                  <div style={{
+                    borderRadius: '16px',
+                    border: '1px solid #E5EAF4',
+                    background: 'linear-gradient(180deg, #FFFFFF 0%, #F6F8FC 100%)',
+                    boxShadow: '0 4px 18px rgba(20, 36, 92, 0.04)',
+                    padding: '16px 14px 14px'
+                  }}>
+                    <svg
+                      viewBox={`0 0 ${svgW} ${svgH}`}
+                      role="img"
+                      aria-label={`${categoryName} last ${count} months trend chart`}
+                      style={{ width: '100%', height: '200px', display: 'block', overflow: 'visible' }}
+                    >
+                      <defs>
+                        <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor={color} stopOpacity="0.30" />
+                          <stop offset="70%" stopColor={color} stopOpacity="0.08" />
+                          <stop offset="100%" stopColor={color} stopOpacity="0.00" />
+                        </linearGradient>
+                        <filter id={glowId} x="-30%" y="-30%" width="160%" height="160%">
+                          <feDropShadow dx="0" dy="3" stdDeviation="3" floodColor={color} floodOpacity="0.28" />
+                        </filter>
+                      </defs>
+
+                      {/* Subtle horizontal gridlines */}
+                      {[0, 0.5, 1].map((ratio, gi) => {
+                        const gy = padTop + plotH * ratio;
+                        return (
+                          <line
+                            key={gi}
+                            x1={padX - 30}
+                            y1={gy}
+                            x2={svgW - padX + 30}
+                            y2={gy}
+                            stroke={gi === 2 ? '#CBD5E1' : '#E8EDF5'}
+                            strokeDasharray={gi === 2 ? undefined : '4 5'}
+                            strokeWidth="1"
+                          />
+                        );
+                      })}
+
+                      {/* Vertical drop guides from each point to baseline */}
+                      {pts.map((pt, idx) => (
+                        <line
+                          key={`drop-${idx}`}
+                          x1={pt.x}
+                          y1={pt.y}
+                          x2={pt.x}
+                          y2={baselineY}
+                          stroke={idx === pts.length - 1 ? color : '#CBD5E1'}
+                          strokeOpacity={idx === pts.length - 1 ? '0.45' : '0.65'}
+                          strokeDasharray="3 3"
+                          strokeWidth="1.5"
+                        />
+                      ))}
+
+                      {/* Smooth Area Fill */}
+                      {smoothAreaPath && (
+                        <path
+                          d={smoothAreaPath}
+                          fill={`url(#${gradId})`}
+                        />
+                      )}
+
+                      {/* Smooth Cubic Bezier Trend Line */}
+                      {pts.length > 1 && (
+                        <path
+                          d={smoothLinePath}
+                          fill="none"
+                          stroke={color}
+                          strokeWidth="3.5"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          filter={`url(#${glowId})`}
+                        />
+                      )}
+
+                      {/* Data points + Pill Callouts + Month Capsules */}
+                      {pts.map((pt, idx) => {
+                        const isLatest = idx === pts.length - 1;
+                        const labelText = formatVal(pt.val);
+                        const fullText = isPersonCategory ? formatPerson(pt.val) : formatFull(pt.val);
+                        return (
+                          <g key={idx}>
+                            <title>{`${pt.label}: ${fullText}`}</title>
+                            {isLatest && (
+                              <circle
+                                cx={pt.x}
+                                cy={pt.y}
+                                r={14}
+                                fill={color}
+                                opacity="0.14"
+                              />
+                            )}
+                            <circle
+                              cx={pt.x}
+                              cy={pt.y}
+                              r={isLatest ? 7 : 5.5}
+                              fill={isLatest ? color : '#ffffff'}
+                              stroke={color}
+                              strokeWidth="3"
+                            />
+
+                            {/* Value Pill above node */}
+                            <rect
+                              x={pt.x - 42}
+                              y={pt.y - 38}
+                              width="84"
+                              height="24"
+                              rx="12"
+                              fill={isLatest ? '#14245C' : '#FFFFFF'}
+                              stroke={isLatest ? '#14245C' : '#DCE3F0'}
+                              strokeWidth="1.2"
+                            />
+                            <text
+                              x={pt.x}
+                              y={pt.y - 22}
+                              textAnchor="middle"
+                              fill={isLatest ? '#FFFFFF' : '#1E293B'}
+                              fontSize="12"
+                              fontWeight="800"
+                              fontFamily="'Plus Jakarta Sans', sans-serif"
+                            >
+                              {labelText}
+                            </text>
+
+                            {/* Month Capsule below baseline */}
+                            <rect
+                              x={pt.x - 36}
+                              y={baselineY + 12}
+                              width="72"
+                              height="24"
+                              rx="12"
+                              fill={isLatest ? `${color}1A` : '#F1F5F9'}
+                              stroke={isLatest ? `${color}55` : 'transparent'}
+                              strokeWidth="1"
+                            />
+                            <text
+                              x={pt.x}
+                              y={baselineY + 28}
+                              textAnchor="middle"
+                              fill={isLatest ? '#14245C' : '#64748B'}
+                              fontSize="12"
+                              fontWeight={isLatest ? '800' : '700'}
+                              fontFamily="'Plus Jakarta Sans', sans-serif"
+                            >
+                              {pt.label}
+                            </text>
+                          </g>
+                        );
+                      })}
+                    </svg>
+                  </div>
+                </div>
+              </>
+            );
+          })()}
+        </div>
+      </div>
+    )}
+    </>
   );
 }
