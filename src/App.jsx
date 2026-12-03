@@ -1810,7 +1810,7 @@ export default function App() {
           className="bento-main-workspace"
           style={{
             flex: 1,
-            padding: activeTab === 'dashboard' ? '0' : (activeTab === 'data_entry' ? '14px 20px' : '16px 24px'),
+            padding: activeTab === 'dashboard' ? '16px 24px' : (activeTab === 'data_entry' ? '14px 20px' : '16px 24px'),
             maxWidth: '100%',
             width: '100%',
             boxSizing: 'border-box',

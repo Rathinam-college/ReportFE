@@ -124,7 +124,7 @@ export default function DataEntryPage({
     <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
       
       {/* Sticky Unified Toolbar: Month Filter + Attachments + Clone + Lock in One Place */}
-      {selectedModule !== 'hostel' && (
+      {selectedModule !== 'hostel' && selectedModule !== 'cctv' && (
       <div style={{
         position: 'sticky',
         top: 0,

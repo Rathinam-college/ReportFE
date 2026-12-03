@@ -1,11 +1,12 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { formatINR } from '../../utils/formatters';
 import { RemarkInlineInput, MonthRemarksSection } from '../../components/common/EntryRemarkControl';
 import { 
   Save, RefreshCw, Plus, Trash2, ExternalLink, Paperclip, Link as LinkIcon, 
   FileText, CheckCircle2, AlertTriangle, ShieldCheck, Video, Clock, 
-  Calendar, Layers, Download, Lock, Unlock, Eye, Sparkles
+  Calendar, Layers, Download, Lock, Unlock, Eye, Sparkles, Camera, Copy
 } from 'lucide-react';
+import CctvCameraStatusPanel from './CctvCameraStatusPanel';
 
 export const CANONICAL_CCTV_PARAMETERS = [
   // 1. Projects (Section 1 - Green)
@@ -55,7 +56,9 @@ export default function CctvSpreadsheetEntry({
   editingPeriodId,
   setEditingPeriodId,
   activePeriodObj,
-  fetchData
+  fetchData,
+  handleCloneFromPrev,
+  handleToggleLock
 }) {
   const periods = useMemo(() => {
     return (computedMatrix?.periods && computedMatrix.periods.length > 0)
@@ -63,6 +66,8 @@ export default function CctvSpreadsheetEntry({
       : [];
   }, [computedMatrix]);
 
+  const [activePage, setActivePage] = useState(1);
+  const cameraSaveRef = useRef(null);
   const [masterParams, setMasterParams] = useState([]);
   const [entryData, setEntryData] = useState({});
   const [dirtyFields, setDirtyFields] = useState({});
@@ -239,9 +244,13 @@ export default function CctvSpreadsheetEntry({
     return { headerBg: '#f1f5f9', rowBg: '#ffffff', text: '#0f172a' };
   };
 
-  // Save Monthly Entry
+  // Save Monthly Entry (Page 1 or Page 2)
   const handleSave = async () => {
     if (!editingPeriodId) return;
+    if (activePage === 2 && cameraSaveRef.current) {
+      await cameraSaveRef.current();
+      return;
+    }
     try {
       setSaving(true);
       setStatusMessage(null);
@@ -351,123 +360,211 @@ export default function CctvSpreadsheetEntry({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', width: '100%', maxWidth: '100%' }}>
 
-      {/* 1. TOP UTILITY BAR (Month Switcher Pills, Save Button, Add Link Button) */}
+      {/* 1. SINGLE UNIFIED STICKY BAR: MONTH + ACTIONS + PAGE SWITCHER */}
       <div style={{
+        position: 'sticky',
+        top: 0,
+        zIndex: 70,
         backgroundColor: '#ffffff',
-        borderRadius: '16px',
-        border: '1.5px solid #e2e8f0',
-        padding: '12px 20px',
-        boxShadow: '0 2px 8px rgba(0,0,0,0.03)',
+        borderRadius: '14px',
+        border: '1px solid #E1E6F2',
+        padding: '12px 16px',
+        boxShadow: '0 4px 18px rgba(20, 36, 92, 0.06)',
         display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: '12px'
+        flexDirection: 'column',
+        gap: '10px'
       }}>
-        {/* Month Selector Pills */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: '800', color: '#475569', textTransform: 'uppercase', marginRight: '4px' }}>
-            <Calendar size={15} color="#059669" />
-            <span>Select Month:</span>
+        {/* Row 1: Month Chips + Actions (Attach Link, Upload, Clone, Lock, Save) */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: '11px', fontWeight: '800', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.06em', marginRight: '4px' }}>
+              Month
+            </span>
+            {periods.map((p) => {
+              const isSel = String(p.id) === String(editingPeriodId);
+              const pLocked = !!p.is_closed;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => setEditingPeriodId && setEditingPeriodId(p.id)}
+                  style={{
+                    minHeight: '34px',
+                    padding: '5px 12px',
+                    borderRadius: '9999px',
+                    fontSize: '12px',
+                    fontWeight: isSel ? '800' : '600',
+                    border: isSel ? '1px solid #14245C' : '1px solid #E1E6F2',
+                    backgroundColor: isSel ? '#14245C' : '#ffffff',
+                    color: isSel ? '#ffffff' : '#334155',
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    whiteSpace: 'nowrap'
+                  }}
+                >
+                  <span>{p.period_label}</span>
+                  {pLocked && <Lock size={11} color={isSel ? '#F5A524' : '#A32626'} />}
+                </button>
+              );
+            })}
           </div>
-          {periods.map(p => {
-            const isSel = p.id === editingPeriodId;
-            return (
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              onClick={() => setShowAddLinkModal(true)}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                minHeight: '36px',
+                padding: '6px 12px',
+                borderRadius: '9px',
+                backgroundColor: '#eff6ff',
+                border: '1px solid #bfdbfe',
+                color: '#1d4ed8',
+                fontSize: '12px',
+                fontWeight: '700',
+                cursor: 'pointer'
+              }}
+            >
+              <LinkIcon size={13} />
+              <span>+ Attach Link</span>
+            </button>
+
+            <label style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              minHeight: '36px',
+              padding: '6px 12px',
+              borderRadius: '9px',
+              backgroundColor: '#f8fafc',
+              border: '1px solid #cbd5e1',
+              color: '#334155',
+              fontSize: '12px',
+              fontWeight: '700',
+              cursor: uploadingFile ? 'wait' : 'pointer'
+            }}>
+              <Paperclip size={13} color="#64748b" />
+              <span>{uploadingFile ? 'Uploading...' : 'Upload File'}</span>
+              <input
+                type="file"
+                multiple
+                onChange={handleFileUpload}
+                style={{ display: 'none' }}
+                disabled={uploadingFile}
+              />
+            </label>
+
+            {handleCloneFromPrev && (
               <button
-                key={p.id}
                 type="button"
-                onClick={() => setEditingPeriodId && setEditingPeriodId(p.id)}
+                onClick={handleCloneFromPrev}
                 style={{
-                  padding: '6px 14px',
-                  borderRadius: '9999px',
+                  minHeight: '36px',
+                  padding: '6px 12px',
+                  borderRadius: '9px',
+                  backgroundColor: '#ffffff',
+                  border: '1px solid #D5DCEE',
+                  color: '#14245C',
                   fontSize: '12px',
-                  fontWeight: isSel ? '800' : '650',
-                  border: isSel ? '1.5px solid #059669' : '1px solid #cbd5e1',
-                  backgroundColor: isSel ? '#059669' : '#ffffff',
-                  color: isSel ? '#ffffff' : '#334155',
+                  fontWeight: '700',
                   cursor: 'pointer',
-                  transition: 'all 0.15s ease',
-                  boxShadow: isSel ? '0 2px 6px rgba(5, 150, 105, 0.25)' : 'none'
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px'
                 }}
               >
-                {p.period_label}
+                <Copy size={13} color="#64748b" />
+                <span>Clone from prev</span>
+              </button>
+            )}
+
+            {handleToggleLock && (
+              <button
+                type="button"
+                onClick={() => handleToggleLock(editingPeriodId)}
+                style={{
+                  minHeight: '36px',
+                  padding: '6px 12px',
+                  borderRadius: '9px',
+                  backgroundColor: currentPeriod?.is_closed ? '#FBE3E3' : '#ffffff',
+                  border: `1px solid ${currentPeriod?.is_closed ? '#FECACA' : '#D5DCEE'}`,
+                  color: currentPeriod?.is_closed ? '#A32626' : '#14245C',
+                  fontSize: '12px',
+                  fontWeight: '700',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px'
+                }}
+              >
+                {currentPeriod?.is_closed ? <Unlock size={13} color="#A32626" /> : <Lock size={13} color="#64748b" />}
+                <span>{currentPeriod?.is_closed ? 'Unlock month' : 'Lock month'}</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={handleSave}
+              disabled={saving}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                minHeight: '36px',
+                padding: '6px 16px',
+                borderRadius: '9px',
+                backgroundColor: isDirty ? '#059669' : '#047857',
+                color: '#ffffff',
+                border: 'none',
+                fontSize: '12.5px',
+                fontWeight: '800',
+                cursor: saving ? 'wait' : 'pointer',
+                boxShadow: '0 2px 6px rgba(5, 150, 105, 0.28)'
+              }}
+            >
+              {saving ? <RefreshCw size={14} className="animate-spin" /> : <Save size={14} />}
+              <span>{activePage === 2 ? 'Save Camera Status' : (saving ? 'Saving...' : isDirty ? 'Save Monthly Changes*' : 'Save Entry')}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Row 2: Page Switcher (Page 1 | Page 2) */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', borderTop: '1px solid #EDF0F8', paddingTop: '10px' }}>
+          {[
+            { page: 1, label: 'Page 1: Monthly Operations & Expenses', icon: Video },
+            { page: 2, label: 'Page 2: Camera Count & Offline Tracker', icon: Camera }
+          ].map((tab) => {
+            const IconComp = tab.icon;
+            const isSel = activePage === tab.page;
+            return (
+              <button
+                key={tab.page}
+                type="button"
+                onClick={() => setActivePage(tab.page)}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '7px',
+                  padding: '7px 15px',
+                  borderRadius: '10px',
+                  border: isSel ? '1.5px solid #14245C' : '1px solid #cbd5e1',
+                  backgroundColor: isSel ? '#14245C' : '#f8fafc',
+                  color: isSel ? '#ffffff' : '#334155',
+                  fontSize: '12.5px',
+                  fontWeight: '800',
+                  cursor: 'pointer'
+                }}
+              >
+                <IconComp size={15} color={isSel ? '#F5A524' : '#64748b'} />
+                <span>{tab.label}</span>
               </button>
             );
           })}
-        </div>
-
-        {/* Action Buttons: Add Reference Link + Upload File + Save */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            onClick={() => setShowAddLinkModal(true)}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '7px 14px',
-              borderRadius: '8px',
-              backgroundColor: '#eff6ff',
-              border: '1px solid #bfdbfe',
-              color: '#1d4ed8',
-              fontSize: '12.5px',
-              fontWeight: '750',
-              cursor: 'pointer',
-              transition: 'all 0.15s ease'
-            }}
-          >
-            <LinkIcon size={14} />
-            <span>+ Attach Reference Link</span>
-          </button>
-
-          <label style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-            padding: '7px 14px',
-            borderRadius: '8px',
-            backgroundColor: '#f8fafc',
-            border: '1px solid #cbd5e1',
-            color: '#334155',
-            fontSize: '12.5px',
-            fontWeight: '700',
-            cursor: uploadingFile ? 'wait' : 'pointer',
-            transition: 'all 0.15s ease'
-          }}>
-            <Paperclip size={14} color="#64748b" />
-            <span>{uploadingFile ? 'Uploading...' : 'Upload File'}</span>
-            <input
-              type="file"
-              multiple
-              onChange={handleFileUpload}
-              style={{ display: 'none' }}
-              disabled={uploadingFile}
-            />
-          </label>
-
-          <button
-            type="button"
-            onClick={handleSave}
-            disabled={saving}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '7px 18px',
-              borderRadius: '8px',
-              backgroundColor: isDirty ? '#059669' : '#047857',
-              color: '#ffffff',
-              border: 'none',
-              fontSize: '12.5px',
-              fontWeight: '800',
-              cursor: saving ? 'wait' : 'pointer',
-              boxShadow: '0 2px 6px rgba(5, 150, 105, 0.3)',
-              transition: 'all 0.15s ease'
-            }}
-          >
-            {saving ? <RefreshCw size={14} className="animate-spin" /> : <Save size={14} />}
-            <span>{saving ? 'Saving...' : isDirty ? 'Save Monthly Changes*' : 'Save Entry'}</span>
-          </button>
         </div>
       </div>
 
@@ -489,6 +586,16 @@ export default function CctvSpreadsheetEntry({
         </div>
       )}
 
+      {activePage === 2 ? (
+        <CctvCameraStatusPanel
+          editingPeriodId={editingPeriodId}
+          activePeriodObj={currentPeriod}
+          isClosed={!!currentPeriod?.is_closed}
+          saveRef={cameraSaveRef}
+          onSaved={() => fetchData?.('cctv')}
+        />
+      ) : (
+      <>
       {/* 2. THE SPREADSHEET TABLE (EXACT EXCEL MOCKUP MATCH) */}
       <div style={{
         backgroundColor: '#ffffff',
@@ -988,6 +1095,8 @@ export default function CctvSpreadsheetEntry({
             </form>
           </div>
         </div>
+      )}
+      </>
       )}
 
     </div>

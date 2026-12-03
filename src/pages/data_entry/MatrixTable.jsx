@@ -200,6 +200,8 @@ export default function MatrixTable({
           editingPeriodId={editingPeriodId}
           setEditingPeriodId={setEditingPeriodId}
           fetchData={fetchData}
+          handleCloneFromPrev={handleCloneFromPrev}
+          handleToggleLock={handleToggleLock}
         />
       )}
 

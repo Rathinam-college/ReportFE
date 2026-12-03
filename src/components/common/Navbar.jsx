@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import {
   Home, FileSpreadsheet, SlidersHorizontal,
-  ShieldCheck, LogOut, Utensils, Building2, Bus, Video, ClipboardCheck, ShoppingCart, Package, ClipboardList, ChevronDown
+  ShieldCheck, LogOut, Utensils, Building2, Bus, Video, ClipboardCheck, ShoppingCart, Package, ClipboardList, ChevronDown,
+  PanelLeftClose, PanelLeftOpen
 } from 'lucide-react';
 import { getAssetUrl } from '../../utils/api';
 import { canUserAccessPage, canUserAccessDept } from '../../utils/permissions';
@@ -23,6 +24,7 @@ export default function Navbar({
 }) {
   const [hoveredId, setHoveredId] = useState(null);
   const [openDropdownTab, setOpenDropdownTab] = useState(null);
+  const [isCollapsed, setIsCollapsed] = useState(false);
 
   const allDepartments = [
     { id: 'food', label: 'Food', icon: Utensils },
@@ -53,8 +55,8 @@ export default function Navbar({
     <aside
       className="bento-navbar-aside"
       style={{
-        width: '260px',
-        minWidth: '260px',
+        width: isCollapsed ? '74px' : '260px',
+        minWidth: isCollapsed ? '74px' : '260px',
         height: '100%',
         flexShrink: 0,
         backgroundColor: 'var(--primary, #14245C)',
@@ -62,82 +64,114 @@ export default function Navbar({
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
-        padding: '20px 16px 16px 16px',
+        padding: isCollapsed ? '18px 10px 14px 10px' : '20px 16px 16px 16px',
         boxSizing: 'border-box',
         position: 'relative',
         userSelect: 'none',
         boxShadow: '4px 0 24px rgba(20, 36, 92, 0.14)',
         zIndex: 20,
-        overflowY: 'auto'
+        overflowY: 'auto',
+        transition: 'width 0.2s ease, min-width 0.2s ease, padding 0.2s ease'
       }}
     >
-      {/* TOP: COLLEGE LOGO + BRAND */}
-      <div className="nav-top-section" style={{ display: 'flex', flexDirection: 'column', gap: '22px', width: '100%' }}>
-        <button
-          type="button"
-          onClick={() => {
-            setActiveTab('dashboard');
-            window.location.hash = 'dashboard';
-          }}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '12px',
-            padding: '10px 10px',
-            borderRadius: '14px',
-            backgroundColor: 'rgba(255, 255, 255, 0.08)',
-            border: '1px solid rgba(255, 255, 255, 0.12)',
-            textAlign: 'left',
-            cursor: 'pointer',
-            width: '100%'
-          }}
-        >
-          <img
-            src={getAssetUrl('rathinam_logo.png')}
-            alt="Rathinam Group of Institutions"
+      {/* TOP: COLLEGE LOGO + BRAND + COLLAPSE TOGGLE */}
+      <div className="nav-top-section" style={{ display: 'flex', flexDirection: 'column', gap: '20px', width: '100%' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexDirection: isCollapsed ? 'column' : 'row' }}>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('dashboard');
+              window.location.hash = 'dashboard';
+            }}
+            title="Rathinam Group of Institutions · Operations Portal"
             style={{
-              width: '40px',
-              height: '40px',
-              objectFit: 'contain',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: isCollapsed ? 'center' : 'flex-start',
+              gap: '10px',
+              padding: isCollapsed ? '6px' : '9px 10px',
+              borderRadius: '14px',
+              backgroundColor: 'rgba(255, 255, 255, 0.08)',
+              border: '1px solid rgba(255, 255, 255, 0.12)',
+              textAlign: 'left',
+              cursor: 'pointer',
+              flex: 1,
+              minWidth: 0
+            }}
+          >
+            <img
+              src={getAssetUrl('rathinam_logo.png')}
+              alt="Rathinam Group of Institutions"
+              style={{
+                width: '36px',
+                height: '36px',
+                objectFit: 'contain',
+                borderRadius: '10px',
+                backgroundColor: '#ffffff',
+                padding: '3px',
+                flexShrink: 0
+              }}
+            />
+            {!isCollapsed && (
+              <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+                <span style={{
+                  fontSize: '12.5px',
+                  fontWeight: '800',
+                  color: '#ffffff',
+                  lineHeight: 1.2,
+                  letterSpacing: '-0.01em'
+                }}>
+                  Rathinam Group of Institutions
+                </span>
+                <span style={{
+                  fontSize: '10.5px',
+                  fontWeight: '600',
+                  color: 'var(--accent, #F5A524)',
+                  marginTop: '2px'
+                }}>
+                  Operations Portal
+                </span>
+              </div>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsCollapsed((c) => !c)}
+            title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            style={{
+              width: '34px',
+              height: '34px',
               borderRadius: '10px',
-              backgroundColor: '#ffffff',
-              padding: '4px',
+              backgroundColor: 'rgba(255, 255, 255, 0.1)',
+              border: '1px solid rgba(255, 255, 255, 0.16)',
+              color: '#F5A524',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
               flexShrink: 0
             }}
-          />
-          <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-            <span style={{
-              fontSize: '13px',
-              fontWeight: '800',
-              color: '#ffffff',
-              lineHeight: 1.25,
-              letterSpacing: '-0.01em'
-            }}>
-              Rathinam Group of Institutions
-            </span>
-            <span style={{
-              fontSize: '10.5px',
-              fontWeight: '600',
-              color: 'var(--accent, #F5A524)',
-              marginTop: '2px'
-            }}>
-              Operations Portal
-            </span>
-          </div>
-        </button>
+          >
+            {isCollapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
+          </button>
+        </div>
 
         {/* SECTION: WORKSPACE */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', width: '100%' }}>
-          <div style={{
-            fontSize: '10.5px',
-            fontWeight: '800',
-            color: 'rgba(255, 255, 255, 0.52)',
-            letterSpacing: '0.09em',
-            textTransform: 'uppercase',
-            padding: '0 10px 4px 10px'
-          }}>
-            WORKSPACE
-          </div>
+          {!isCollapsed && (
+            <div style={{
+              fontSize: '10.5px',
+              fontWeight: '800',
+              color: 'rgba(255, 255, 255, 0.52)',
+              letterSpacing: '0.09em',
+              textTransform: 'uppercase',
+              padding: '0 10px 4px 10px'
+            }}>
+              WORKSPACE
+            </div>
+          )}
           <nav style={{ display: 'flex', flexDirection: 'column', gap: '4px', width: '100%' }}>
             {visibleTabs.map((tab) => {
               const Icon = tab.icon;
@@ -164,8 +198,12 @@ export default function Navbar({
                     className="nav-item-btn"
                     type="button"
                     onClick={() => {
+                      const wasCollapsed = isCollapsed;
+                      if (wasCollapsed) {
+                        setIsCollapsed(false);
+                      }
                       if (hasDeptDropdown) {
-                        if (activeTab !== tab.id) {
+                        if (activeTab !== tab.id || wasCollapsed) {
                           setActiveTab(tab.id);
                           window.location.hash = tab.id;
                           setOpenDropdownTab(tab.id);
@@ -183,11 +221,12 @@ export default function Navbar({
                     style={{
                       width: '100%',
                       minHeight: '42px',
-                      padding: '8px 12px',
+                      padding: isCollapsed ? '8px' : '8px 12px',
                       borderRadius: '12px',
                       display: 'flex',
                       alignItems: 'center',
-                      gap: '12px',
+                      justifyContent: isCollapsed ? 'center' : 'flex-start',
+                      gap: isCollapsed ? '0' : '12px',
                       backgroundColor: isActive
                         ? 'rgba(255, 255, 255, 0.14)'
                         : (isHovered ? 'rgba(255, 255, 255, 0.07)' : 'transparent'),
@@ -212,15 +251,17 @@ export default function Navbar({
                     }}>
                       <Icon size={16} strokeWidth={2.2} />
                     </span>
-                    <span style={{
-                      fontSize: '13.5px',
-                      fontWeight: isActive ? '800' : '600',
-                      color: isActive ? '#ffffff' : 'rgba(255, 255, 255, 0.82)',
-                      flex: 1
-                    }}>
-                      {tab.label}
-                    </span>
-                    {hasDeptDropdown && (
+                    {!isCollapsed && (
+                      <span style={{
+                        fontSize: '13.5px',
+                        fontWeight: isActive ? '800' : '600',
+                        color: isActive ? '#ffffff' : 'rgba(255, 255, 255, 0.82)',
+                        flex: 1
+                      }}>
+                        {tab.label}
+                      </span>
+                    )}
+                    {!isCollapsed && hasDeptDropdown && (
                       <ChevronDown
                         size={15}
                         strokeWidth={2.2}
@@ -234,7 +275,7 @@ export default function Navbar({
                     )}
                   </button>
 
-                  {showDropdown && (
+                  {!isCollapsed && showDropdown && (
                     <div
                       style={{
                         display: 'flex',
@@ -345,30 +386,33 @@ export default function Navbar({
           }}>
             {(currentUser?.full_name || currentUser?.username || 'CO').slice(0, 2).toUpperCase()}
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1 }}>
-            <span style={{
-              fontSize: '12px',
-              fontWeight: '700',
-              color: '#ffffff',
-              whiteSpace: 'nowrap',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis'
-            }}>
-              Campus Operations
-            </span>
-            <span style={{
-              fontSize: '10.5px',
-              fontWeight: '600',
-              color: 'rgba(255, 255, 255, 0.68)'
-            }}>
-              {currentUser?.role === 'admin' ? 'Administrator' : 'Manager'}
-            </span>
-          </div>
+          {!isCollapsed && (
+            <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1 }}>
+              <span style={{
+                fontSize: '12px',
+                fontWeight: '700',
+                color: '#ffffff',
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis'
+              }}>
+                Campus Operations
+              </span>
+              <span style={{
+                fontSize: '10.5px',
+                fontWeight: '600',
+                color: 'rgba(255, 255, 255, 0.68)'
+              }}>
+                {currentUser?.role === 'admin' ? 'Administrator' : 'Manager'}
+              </span>
+            </div>
+          )}
         </div>
 
         <button
           type="button"
           onClick={handleLogout}
+          title="Sign Out"
           style={{
             width: '100%',
             minHeight: '40px',
@@ -387,7 +431,7 @@ export default function Navbar({
           }}
         >
           <LogOut size={15} />
-          <span>Sign Out</span>
+          {!isCollapsed && <span>Sign Out</span>}
         </button>
       </div>
     </aside>

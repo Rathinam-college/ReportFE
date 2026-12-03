@@ -1,13 +1,99 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { formatINR } from '../../../utils/formatters';
-import { 
-  Video, Calendar, Download, RefreshCw, ArrowUpRight, 
-  ExternalLink, Paperclip, Link as LinkIcon, FileText, CheckCircle2, 
-  AlertTriangle, ShieldCheck, Clock, Layers, Sparkles, TrendingUp, 
-  Wrench, CheckSquare, Search, Eye, Filter
+import {
+  Video, Download, RefreshCw,
+  Search, Camera, Layers
 } from 'lucide-react';
 import { CANONICAL_CCTV_PARAMETERS } from '../../data_entry/CctvSpreadsheetEntry';
 import DashboardRemarksBanner, { extractPeriodRecordRemarks } from '../../../components/common/DashboardRemarksBanner';
+import MonthlyAttachmentsDashboardSection from '../../../components/attachments/MonthlyAttachmentsDashboardSection';
+
+const DOMAIN_COLORS = {
+  Projects: { hex: '#2F4BB8', bg: '#EAF0FF' },
+  Complaints: { hex: '#C2304F', bg: '#FDECEF' },
+  'Service request': { hex: '#0FA3A3', bg: '#E6F7F7' },
+  PPM: { hex: '#18A058', bg: '#E4F6EC' },
+  'Quality Issues': { hex: '#7A4DE0', bg: '#EFE9FB' },
+  Expenses: { hex: '#E5A100', bg: '#FFF7E0' },
+  'Budget Tracking': { hex: '#E8590C', bg: '#FFF0E6' }
+};
+
+function SvgDonut({ segments, size = 132, radius = 48, strokeWidth = 14, centerTop, centerBottom, ariaLabel }) {
+  const circumference = 2 * Math.PI * radius;
+  const total = segments.reduce((acc, s) => acc + Math.max(0, Number(s.value) || 0), 0);
+  let cumulative = 0;
+
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox={`0 0 ${size} ${size}`}
+      role="img"
+      aria-label={ariaLabel}
+      style={{ flexShrink: 0 }}
+    >
+      <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="#EDF0F8" strokeWidth={strokeWidth} />
+      {total > 0 && segments.map((seg, idx) => {
+        const val = Math.max(0, Number(seg.value) || 0);
+        if (val <= 0) return null;
+        const dashLen = (val / total) * circumference;
+        const dashOffset = -(cumulative / total) * circumference;
+        cumulative += val;
+        return (
+          <circle
+            key={seg.label || idx}
+            cx={size / 2}
+            cy={size / 2}
+            r={radius}
+            fill="none"
+            stroke={seg.color}
+            strokeWidth={strokeWidth}
+            strokeDasharray={`${dashLen} ${circumference}`}
+            strokeDashoffset={dashOffset}
+            transform={`rotate(-90 ${size / 2} ${size / 2})`}
+          />
+        );
+      })}
+      {centerTop && (
+        <text
+          x={size / 2}
+          y={centerBottom ? size / 2 - 2 : size / 2 + 5}
+          textAnchor="middle"
+          fill="#10183A"
+          fontSize="16"
+          fontWeight="800"
+          fontFamily="'Plus Jakarta Sans', sans-serif"
+        >
+          {centerTop}
+        </text>
+      )}
+      {centerBottom && (
+        <text
+          x={size / 2}
+          y={size / 2 + 15}
+          textAnchor="middle"
+          fill="#5A6590"
+          fontSize="10.5"
+          fontWeight="700"
+          fontFamily="'Plus Jakarta Sans', sans-serif"
+        >
+          {centerBottom}
+        </text>
+      )}
+    </svg>
+  );
+}
+
+const getHeatmapColor = (isHoliday, offline, total) => {
+  if (isHoliday) return '#E1E6F2';
+  const tot = Number(total || 0);
+  const off = Number(offline || 0);
+  if (off <= 0 || tot <= 0) return '#CDEFD9';
+  const pct = (off / tot) * 100;
+  if (pct < 2) return '#FFE3BD';
+  if (pct <= 5) return '#F9B66B';
+  return '#E8574A';
+};
 
 export default function CctvOperationsDashboard({
   computedMatrix,
@@ -19,18 +105,50 @@ export default function CctvOperationsDashboard({
   attachmentsSummary = {},
   onRefreshAttachments
 }) {
-  const [entriesMap, setEntriesMap] = useState({}); // { [period_id]: entryObj }
+  const [entriesMap, setEntriesMap] = useState({});
   const [loadingEntries, setLoadingEntries] = useState(false);
   const [masterParams, setMasterParams] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedSection, setSelectedSection] = useState('ALL');
   const [viewMode, setViewMode] = useState('charts');
+  const [activeMainTab, setActiveMainTab] = useState('camera'); // 'camera' | 'entries'
 
-  // Month-specific attachments for reference links table
   const [periodAttachments, setPeriodAttachments] = useState([]);
   const [loadingAttachments, setLoadingAttachments] = useState(false);
 
-  // 1. Fetch live CCTV master parameters
+  const [cameraStatusData, setCameraStatusData] = useState({
+    locations: [],
+    incidents: [],
+    all_incidents: [],
+    incident_counts_by_period: {},
+    daily_matrix: [],
+    period: null
+  });
+  const [showDailyCameraTable, setShowDailyCameraTable] = useState(false);
+
+  const fetchCameraStatus = () => {
+    const qs = activePeriod && activePeriod !== 'all' ? `?period_id=${Number(activePeriod)}` : '';
+    fetch(`/api/cctv/camera-status${qs}`)
+      .then((res) => res.json())
+      .then((d) => {
+        if (d?.status === 'ok') {
+          setCameraStatusData({
+            locations: d.locations || [],
+            incidents: d.incidents || [],
+            all_incidents: d.all_incidents || [],
+            incident_counts_by_period: d.incident_counts_by_period || {},
+            daily_matrix: d.daily_matrix || [],
+            period: d.period || null
+          });
+        }
+      })
+      .catch((err) => console.warn('[CctvDash] Camera status fetch notice:', err));
+  };
+
+  useEffect(() => {
+    fetchCameraStatus();
+  }, [activePeriod]);
+
   useEffect(() => {
     fetch('/api/cctv/parameters')
       .then(res => res.json())
@@ -46,7 +164,6 @@ export default function CctvOperationsDashboard({
     return masterParams.length > 0 ? masterParams : CANONICAL_CCTV_PARAMETERS;
   }, [masterParams]);
 
-  // 2. Fetch all CCTV monthly entries
   const fetchAllEntries = async () => {
     try {
       setLoadingEntries(true);
@@ -54,13 +171,13 @@ export default function CctvOperationsDashboard({
       const data = await res.json();
       if (data && data.status === 'success' && Array.isArray(data.data)) {
         const map = {};
-        data.data.forEach(entry => {
-          map[entry.period_id] = entry;
+        data.data.forEach(item => {
+          map[item.period_id] = item;
         });
         setEntriesMap(map);
       }
     } catch (err) {
-      console.error('[CctvDash] Entries fetch error:', err);
+      console.error('[CctvDash] Fetch entries error:', err);
     } finally {
       setLoadingEntries(false);
     }
@@ -70,7 +187,6 @@ export default function CctvOperationsDashboard({
     fetchAllEntries();
   }, []);
 
-  // 3. Fetch reference links & attachments for active month
   const fetchPeriodAttachments = async () => {
     try {
       setLoadingAttachments(true);
@@ -95,10 +211,8 @@ export default function CctvOperationsDashboard({
     fetchPeriodAttachments();
   }, [activePeriod]);
 
-  // Get active month's entry object
   const activeEntry = useMemo(() => {
     if (!activePeriod || activePeriod === 'all') {
-      // Return latest available entry
       const pIds = Object.keys(entriesMap).map(Number);
       if (pIds.length > 0) {
         const maxId = Math.max(...pIds);
@@ -109,91 +223,21 @@ export default function CctvOperationsDashboard({
     return entriesMap[Number(activePeriod)] || {};
   }, [activePeriod, entriesMap]);
 
-  // Active period display object
   const activePeriodObj = useMemo(() => {
     if (!activePeriod || activePeriod === 'all') return null;
     return periods.find(p => String(p.id) === String(activePeriod)) || null;
   }, [activePeriod, periods]);
 
-  // Colors per section matching user's Excel mockup
-  const getSectionStyles = (section) => {
-    switch (section) {
-      case 'Projects':
-        return {
-          bg: '#d9ead3',
-          border: '#b6d7a8',
-          text: '#274e13',
-          darkBadge: '#1e4620'
-        };
-      case 'Complaints':
-        return {
-          bg: '#fff2cc',
-          border: '#ffe599',
-          text: '#7f6000',
-          darkBadge: '#8f6b00'
-        };
-      case 'Service request':
-        return {
-          bg: '#c9daf8',
-          border: '#a4c2f4',
-          text: '#1155cc',
-          darkBadge: '#1a56b0'
-        };
-      case 'PPM':
-        return {
-          bg: '#e2efda',
-          border: '#c6e0b4',
-          text: '#375623',
-          darkBadge: '#2d6a2f'
-        };
-      case 'Quality Issues':
-        return {
-          bg: '#d9d2e9',
-          border: '#b4a7d6',
-          text: '#351c75',
-          darkBadge: '#4a248f'
-        };
-      case 'Expenses':
-        return {
-          bg: '#fce5cd',
-          border: '#f9cb9c',
-          text: '#783f04',
-          darkBadge: '#994a00'
-        };
-      case 'Budget Tracking':
-        return {
-          bg: '#a9d08e',
-          border: '#8ebd70',
-          text: '#1b400e',
-          darkBadge: '#1e4620'
-        };
-      default:
-        return {
-          bg: '#f8fafc',
-          border: '#e2e8f0',
-          text: '#334155',
-          darkBadge: '#475569'
-        };
-    }
-  };
-
-  // Format cell value
   const formatCellValue = (val, param) => {
     if (val === undefined || val === null || val === '') return '—';
     const num = Number(val);
-    if (isNaN(num)) return String(val);
-
-    if (param.input_type === 'cost') {
-      return formatINR(num);
-    }
-    if (param.input_type === 'decimal') {
-      return num.toLocaleString('en-IN', { minimumFractionDigits: 1, maximumFractionDigits: 2 });
-    }
+    if (Number.isNaN(num)) return String(val);
+    if (param.input_type === 'cost') return formatINR(num);
+    if (param.input_type === 'decimal') return num.toLocaleString('en-IN', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
     return num.toLocaleString('en-IN');
   };
 
-  // Calculate cumulative/total across months for a parameter
-  const getParamCumulative = (paramKey, param) => {
+  const getParamCumulative = (paramKey) => {
     let sum = 0;
     let count = 0;
     periods.forEach(p => {
@@ -203,22 +247,18 @@ export default function CctvOperationsDashboard({
         count++;
       }
     });
-
-    // For TAT or ratios, return average; for sums return sum
     if (paramKey.startsWith('tat_')) {
-      return count > 0 ? (sum / count).toFixed(2) : '0.00';
+      return count > 0 ? (sum / count).toFixed(1) : '0.0';
     }
-    // For balance or approved budget, show latest month
     if (paramKey === 'approved_budget' || paramKey === 'balance') {
       return activeEntry[paramKey] !== undefined ? activeEntry[paramKey] : sum;
     }
     return sum;
   };
 
-  // Filtered parameters
   const filteredParameters = useMemo(() => {
     return parameters.filter(param => {
-      const matchesSearch = 
+      const matchesSearch =
         (param.param_name && param.param_name.toLowerCase().includes(searchTerm.toLowerCase())) ||
         (param.section && param.section.toLowerCase().includes(searchTerm.toLowerCase()));
       const matchesSection = selectedSection === 'ALL' || param.section === selectedSection;
@@ -226,77 +266,90 @@ export default function CctvOperationsDashboard({
     });
   }, [parameters, searchTerm, selectedSection]);
 
-  // Top Level KPIs for the Active Month
-  const totalProjects = Number(activeEntry.projects_total || 0);
+  // Existing derived KPI values (unchanged)
   const completedProjects = Number(activeEntry.projects_completed || 0);
   const inProgressProjects = Number(activeEntry.projects_in_progress || 0);
+  const totalProjects = completedProjects + inProgressProjects || Number(activeEntry.projects_total || 0);
 
-  const totalComplaints = Number(activeEntry.complaints_total || 0);
-  const tatComplaints = Number(activeEntry.tat_complaints_hrs || 0);
+  const complaintsCctv = Number(activeEntry.complaints_cctv || 0);
+  const complaintsBio = Number(activeEntry.complaints_biometric || 0);
+  const complaintsFlap = Number(activeEntry.complaints_flapbarrier || 0);
+  const totalComplaints = Number(activeEntry.complaints_total || (complaintsCctv + complaintsBio + complaintsFlap));
+  const complaintsTimeHrs = Number(activeEntry.time_taken_complaints_hrs || 0);
+  const tatComplaints = totalComplaints > 0
+    ? Number((complaintsTimeHrs / totalComplaints).toFixed(1))
+    : Number(Number(activeEntry.tat_complaints_hrs || 0).toFixed(1));
   const repeatedComplaints = Number(activeEntry.repeated_complaints || 0);
 
-  const totalServices = Number(activeEntry.service_total || 0);
-  const tatServices = Number(activeEntry.tat_service_hrs || 0);
+  const serviceCctv = Number(activeEntry.service_cctv || 0);
+  const serviceBio = Number(activeEntry.service_biometric || 0);
+  const serviceFlap = Number(activeEntry.service_flapbarrier || 0);
+  const totalServices = Number(activeEntry.service_total || (serviceCctv + serviceBio + serviceFlap));
+  const serviceTimeHrs = Number(activeEntry.time_taken_service_hrs || 0);
+  const tatServices = totalServices > 0
+    ? Number((serviceTimeHrs / totalServices).toFixed(1))
+    : Number(Number(activeEntry.tat_service_hrs || 0).toFixed(1));
   const repeatedServices = Number(activeEntry.repeated_work || 0);
 
   const ppmCount = Number(activeEntry.ppm_count || 0);
 
-  const qualityOpen = Number(activeEntry.quality_issues_open || 0);
+  const qualityReceived = Number(activeEntry.quality_issues_received || 0);
   const qualityClosed = Number(activeEntry.quality_issues_closed || 0);
+  const qualityOpen = qualityReceived - qualityClosed;
 
-  const totalExpenses = Number(activeEntry.total_expenses || 0);
   const materialExpenses = Number(activeEntry.material_expenses || 0);
   const labourExpenses = Number(activeEntry.labour_expenses || 0);
+  const totalExpenses = Number(activeEntry.total_expenses || (materialExpenses + labourExpenses));
 
   const approvedBudget = Number(activeEntry.approved_budget || 1634120);
   const cumulativeBudgetSpent = Number(activeEntry.cumulative_budget_spent || 83000);
-  const budgetBalance = Number(activeEntry.balance || (approvedBudget - cumulativeBudgetSpent));
-  const spentPercent = approvedBudget > 0 ? ((cumulativeBudgetSpent / approvedBudget) * 100).toFixed(1) : 0;
-
-  // Total Attachments count
-  const activeMonthAttachmentsCount = periodAttachments.length;
+  const budgetBalance = approvedBudget - cumulativeBudgetSpent;
+  const spentPercent = approvedBudget > 0 ? ((cumulativeBudgetSpent / approvedBudget) * 100).toFixed(1) : '0.0';
 
   const domainConfigs = [
-    { section: 'Projects', num: '01', title: 'Projects', color: '#0F6B3A', bg: '#E4F6EC', summary: `${totalProjects} Total` },
-    { section: 'Complaints', num: '02', title: 'Complaints', color: '#8A4A00', bg: '#FFF1DD', summary: `${totalComplaints} Tickets · ${tatComplaints}h TAT` },
-    { section: 'Service request', num: '03', title: 'Service requests', color: '#2F4BB8', bg: '#EAF0FF', summary: `${totalServices} Requests · ${tatServices}h TAT` },
-    { section: 'PPM', num: '04', title: 'PPM', color: '#0B6B6B', bg: '#DDF3F3', summary: `${ppmCount} Checks` },
-    { section: 'Quality Issues', num: '05', title: 'Quality issues', color: '#5B34B5', bg: '#EFE9FB', summary: `${qualityOpen} Open` },
-    { section: 'Expenses', num: '06', title: 'Expenses', color: '#A04600', bg: '#FDE3CC', summary: formatINR(totalExpenses) },
-    { section: 'Budget Tracking', num: '07', title: 'Budget tracking', color: '#14663A', bg: '#D9EFD0', summary: `Balance ${formatINR(budgetBalance)}` }
+    { section: 'Projects', num: '01', title: 'Projects', summary: `${totalProjects} Total` },
+    { section: 'Complaints', num: '02', title: 'Complaints', summary: `${totalComplaints} Tickets · ${tatComplaints}h TAT` },
+    { section: 'Service request', num: '03', title: 'Service requests', summary: `${totalServices} Requests · ${tatServices}h TAT` },
+    { section: 'PPM', num: '04', title: 'PPM', summary: `${ppmCount} Checks` },
+    { section: 'Quality Issues', num: '05', title: 'Quality issues', summary: `${qualityOpen} Open` },
+    { section: 'Expenses', num: '06', title: 'Expenses', summary: formatINR(totalExpenses) },
+    { section: 'Budget Tracking', num: '07', title: 'Budget tracking', summary: `${spentPercent}% Spent` }
   ];
 
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '28px', width: '100%', fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
+  const isAllMonths = !activePeriod || activePeriod === 'all';
+  const hasAnyMonthlyEntries = Object.keys(entriesMap).length > 0;
 
-      {/* ========================================================================= */}
-      {/* 1. STICKY TOP FILTER BAR                                                  */}
-      {/* ========================================================================= */}
+  return (
+    <div style={{
+      display: 'flex',
+      flexDirection: 'column',
+      gap: '20px',
+      width: '100%',
+      backgroundColor: '#F3F5FA',
+      padding: '4px 0 24px 0',
+      fontFamily: "'Plus Jakarta Sans', sans-serif",
+      color: '#10183A'
+    }}>
+      {/* STICKY TOP BAR */}
       <div
         className="sticky-dashboard-master-header"
         style={{
           position: 'sticky',
           top: 0,
           zIndex: 80,
-          backgroundColor: '#ffffff',
+          backgroundColor: '#FFFFFF',
           borderRadius: '18px',
           border: '1px solid #E1E6F2',
           padding: '16px 22px',
           boxShadow: '0 4px 18px rgba(20, 36, 92, 0.06)',
           display: 'flex',
           flexDirection: 'column',
-          gap: '14px'
+          gap: '12px'
         }}
       >
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '14px'
-        }}>
-          {/* Title & Badges */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+        {/* Row 1: Title + Actions */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <div style={{
               width: '42px',
               height: '42px',
@@ -308,221 +361,203 @@ export default function CctvOperationsDashboard({
               justifyContent: 'center',
               flexShrink: 0
             }}>
-              <Video size={21} />
+              <Video size={20} />
             </div>
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <h1 style={{ fontSize: '20px', fontWeight: '800', color: '#14245C', margin: 0, letterSpacing: '-0.02em' }}>
-                  CCTV Operations and Surveillance Dashboard
-                </h1>
-                <span style={{
-                  fontSize: '11px',
-                  fontWeight: '700',
-                  padding: '3px 10px',
-                  borderRadius: '9999px',
-                  backgroundColor: '#EAF0FF',
-                  color: '#2F4BB8'
-                }}>
-                  Surveillance and security
-                </span>
-                <span style={{
-                  fontSize: '11px',
-                  fontWeight: '700',
-                  padding: '3px 10px',
-                  borderRadius: '9999px',
-                  backgroundColor: '#F3F5FA',
-                  color: '#475569'
-                }}>
-                  27 parameter model
-                </span>
-              </div>
-              <p style={{ fontSize: '12.5px', color: '#64748b', margin: '3px 0 0 0', fontWeight: '500' }}>
-                Projects · complaints and service requests · PPM · quality issues · expenses and budget tracking
+              <h1 style={{ fontSize: '19px', fontWeight: '800', color: '#14245C', margin: 0, letterSpacing: '-0.02em' }}>
+                CCTV, Biometric and Surveillance Operations Dashboard
+              </h1>
+              <p style={{ fontSize: '12.5px', color: '#5A6590', margin: '2px 0 0 0', fontWeight: '600' }}>
+                Active period: <strong style={{ color: '#14245C' }}>{activePeriodObj?.period_label || 'All months (spreadsheet view)'}</strong>
               </p>
             </div>
           </div>
 
-          {/* Action Buttons */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
             <button
               type="button"
-              onClick={() => {
-                fetchAllEntries();
-                fetchPeriodAttachments();
-                onRefreshAttachments?.();
-              }}
+              onClick={() => { fetchAllEntries(); fetchPeriodAttachments(); fetchCameraStatus(); onRefreshAttachments?.(); }}
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '6px',
-                minHeight: '38px',
+                minHeight: '40px',
                 padding: '8px 14px',
                 borderRadius: '10px',
                 fontSize: '12.5px',
                 fontWeight: '700',
-                backgroundColor: '#ffffff',
+                backgroundColor: '#FFFFFF',
                 color: '#14245C',
                 border: '1px solid #E1E6F2',
                 cursor: 'pointer'
               }}
             >
-              <RefreshCw size={14} className={loadingEntries ? 'animate-spin' : ''} />
-              <span>Refresh live</span>
+              <RefreshCw size={14} />
+              <span>Refresh</span>
             </button>
-
-            {handleExportReport && (
-              <button
-                type="button"
-                onClick={handleExportReport}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  minHeight: '38px',
-                  padding: '8px 14px',
-                  borderRadius: '10px',
-                  fontSize: '12.5px',
-                  fontWeight: '700',
-                  backgroundColor: '#ffffff',
-                  color: '#14245C',
-                  border: '1px solid #14245C',
-                  cursor: 'pointer'
-                }}
-              >
-                <Download size={14} />
-                <span>Download report</span>
-              </button>
-            )}
 
             <button
               type="button"
-              onClick={() => onOpenDataEntry?.(activePeriod !== 'all' ? Number(activePeriod) : null)}
+              onClick={() => handleExportReport?.()}
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '6px',
-                minHeight: '38px',
-                padding: '8px 16px',
+                minHeight: '40px',
+                padding: '8px 14px',
                 borderRadius: '10px',
                 fontSize: '12.5px',
-                fontWeight: '800',
-                backgroundColor: '#F5A524',
+                fontWeight: '700',
+                backgroundColor: '#FFFFFF',
                 color: '#14245C',
-                border: 'none',
-                cursor: 'pointer',
-                boxShadow: '0 2px 8px rgba(245, 165, 36, 0.28)'
+                border: '1px solid #E1E6F2',
+                cursor: 'pointer'
               }}
             >
-              <span>Open data entry</span>
-              <ArrowUpRight size={15} />
+              <Download size={14} />
+              <span>Export report</span>
             </button>
           </div>
         </div>
 
-        {/* Month Chips + Search Parameter Box */}
+        {/* Row 2: MONTH chips */}
         <div style={{
           display: 'flex',
           alignItems: 'center',
-          justifyContent: 'space-between',
+          gap: '8px',
           flexWrap: 'wrap',
-          gap: '12px',
           borderTop: '1px solid #EDF0F8',
           paddingTop: '12px'
         }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', flex: 1 }}>
-            <span style={{ fontSize: '11px', fontWeight: '800', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.06em', whiteSpace: 'nowrap' }}>
-              MONTH
-            </span>
+          <span style={{ fontSize: '11px', fontWeight: '800', color: '#5A6590', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+            MONTH
+          </span>
+          <button
+            type="button"
+            onClick={() => setActivePeriod('all')}
+            style={{
+              minHeight: '34px',
+              padding: '6px 14px',
+              borderRadius: '9999px',
+              fontSize: '12px',
+              fontWeight: isAllMonths ? '800' : '600',
+              backgroundColor: isAllMonths ? '#14245C' : '#F3F5FA',
+              color: isAllMonths ? '#FFFFFF' : '#10183A',
+              border: isAllMonths ? '1px solid #14245C' : '1px solid #E1E6F2',
+              cursor: 'pointer'
+            }}
+          >
+            All months (spreadsheet view)
+          </button>
+          {periods.map((p) => {
+            const isSel = String(activePeriod) === String(p.id);
+            const entryForMonth = entriesMap[p.id];
+            const spend = entryForMonth?.total_expenses ? formatINR(entryForMonth.total_expenses) : '₹0';
+            return (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => setActivePeriod(String(p.id))}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '7px',
+                  minHeight: '34px',
+                  padding: '5px 13px',
+                  borderRadius: '9999px',
+                  fontSize: '12px',
+                  fontWeight: isSel ? '800' : '600',
+                  backgroundColor: isSel ? '#14245C' : '#FFFFFF',
+                  color: isSel ? '#FFFFFF' : '#10183A',
+                  border: isSel ? '1px solid #14245C' : '1px solid #E1E6F2',
+                  cursor: 'pointer'
+                }}
+              >
+                <span>{p.period_label || p.label || `Month ${p.id}`}</span>
+                <span style={{
+                  fontSize: '10.5px',
+                  fontWeight: '800',
+                  padding: '2px 7px',
+                  borderRadius: '9999px',
+                  backgroundColor: isSel ? '#F5A524' : '#F3F5FA',
+                  color: '#14245C'
+                }}>
+                  {spend}
+                </span>
+              </button>
+            );
+          })}
+        </div>
 
-            <button
-              type="button"
-              onClick={() => setActivePeriod('all')}
-              style={{
-                minHeight: '36px',
-                padding: '6px 14px',
-                borderRadius: '9999px',
-                fontSize: '12px',
-                fontWeight: activePeriod === 'all' ? '800' : '600',
-                backgroundColor: activePeriod === 'all' ? '#14245C' : '#F3F5FA',
-                color: activePeriod === 'all' ? '#ffffff' : '#334155',
-                border: activePeriod === 'all' ? '1px solid #14245C' : '1px solid #E1E6F2',
-                cursor: 'pointer',
-                whiteSpace: 'nowrap'
-              }}
-            >
-              All months (spreadsheet view)
-            </button>
-
-            {periods.map(p => {
-              const isSel = String(activePeriod) === String(p.id);
-              const entryForMonth = entriesMap[p.id];
-              const spend = entryForMonth?.total_expenses ? formatINR(entryForMonth.total_expenses) : '₹0';
-
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => setActivePeriod(String(p.id))}
+        {/* Row 3: Monthly entries filters (visible only on Monthly entries tab) */}
+        {activeMainTab === 'entries' && (
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '12px',
+            borderTop: '1px solid #EDF0F8',
+            paddingTop: '12px'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', flex: 1 }}>
+              <div style={{ position: 'relative', minWidth: '220px', flex: '1 1 240px', maxWidth: '320px' }}>
+                <Search size={14} color="#5A6590" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
+                <input
+                  type="text"
+                  aria-label="Search parameter"
+                  placeholder="Search parameter…"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
                   style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    minHeight: '36px',
-                    padding: '6px 14px',
-                    borderRadius: '9999px',
-                    fontSize: '12px',
-                    fontWeight: isSel ? '800' : '600',
-                    backgroundColor: isSel ? '#14245C' : '#ffffff',
-                    color: isSel ? '#ffffff' : '#334155',
-                    border: isSel ? '1px solid #14245C' : '1px solid #E1E6F2',
-                    cursor: 'pointer',
-                    whiteSpace: 'nowrap'
+                    width: '100%',
+                    minHeight: '38px',
+                    padding: '7px 12px 7px 34px',
+                    borderRadius: '10px',
+                    border: '1px solid #E1E6F2',
+                    backgroundColor: '#F3F5FA',
+                    color: '#10183A',
+                    fontSize: '12.5px',
+                    fontWeight: '600',
+                    boxSizing: 'border-box'
+                  }}
+                />
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span style={{ fontSize: '11px', fontWeight: '800', color: '#5A6590', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                  SECTION
+                </span>
+                <select
+                  aria-label="Filter section"
+                  value={selectedSection}
+                  onChange={(e) => setSelectedSection(e.target.value)}
+                  style={{
+                    minHeight: '38px',
+                    padding: '6px 12px',
+                    borderRadius: '10px',
+                    border: '1px solid #E1E6F2',
+                    backgroundColor: '#FFFFFF',
+                    color: '#10183A',
+                    fontSize: '12.5px',
+                    fontWeight: '700',
+                    cursor: 'pointer'
                   }}
                 >
-                  <span>{p.period_label || p.label || `Month ${p.id}`}</span>
-                  <span style={{
-                    fontSize: '10.5px',
-                    fontWeight: '700',
-                    padding: '2px 7px',
-                    borderRadius: '9999px',
-                    backgroundColor: isSel ? 'rgba(255,255,255,0.2)' : '#F3F5FA',
-                    color: isSel ? '#F5A524' : '#64748b'
-                  }}>
-                    {spend}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Search parameter input + VIEW segmented control */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-            <div style={{ position: 'relative', minWidth: '220px' }}>
-              <Search size={14} color="#64748b" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
-              <input
-                type="text"
-                aria-label="Search parameter"
-                placeholder="Search parameter…"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                style={{
-                  width: '100%',
-                  minHeight: '38px',
-                  padding: '7px 12px 7px 34px',
-                  borderRadius: '10px',
-                  border: '1px solid #E1E6F2',
-                  backgroundColor: '#F3F5FA',
-                  color: '#14245C',
-                  fontSize: '12.5px',
-                  fontWeight: '600',
-                  boxSizing: 'border-box',
-                  outline: 'none'
-                }}
-              />
+                  <option value="ALL">All Sections</option>
+                  <option value="Projects">Projects</option>
+                  <option value="Complaints">Complaints</option>
+                  <option value="Service request">Service request</option>
+                  <option value="PPM">PPM</option>
+                  <option value="Quality Issues">Quality Issues</option>
+                  <option value="Expenses">Expenses</option>
+                  <option value="Budget Tracking">Budget Tracking</option>
+                </select>
+              </div>
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ fontSize: '11px', fontWeight: '800', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+              <span style={{ fontSize: '11px', fontWeight: '800', color: '#5A6590', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
                 VIEW
               </span>
               <div
@@ -537,809 +572,566 @@ export default function CctvOperationsDashboard({
                   gap: '2px'
                 }}
               >
-                <button
-                  type="button"
-                  onClick={() => setViewMode('charts')}
-                  style={{
-                    minHeight: '32px',
-                    padding: '5px 14px',
-                    borderRadius: '8px',
-                    fontSize: '12.5px',
-                    fontWeight: viewMode === 'charts' ? '800' : '600',
-                    backgroundColor: viewMode === 'charts' ? '#14245C' : 'transparent',
-                    color: viewMode === 'charts' ? '#ffffff' : '#475569',
-                    border: 'none',
-                    cursor: 'pointer'
-                  }}
-                >
-                  Charts
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewMode('tables')}
-                  style={{
-                    minHeight: '32px',
-                    padding: '5px 14px',
-                    borderRadius: '8px',
-                    fontSize: '12.5px',
-                    fontWeight: viewMode === 'tables' ? '800' : '600',
-                    backgroundColor: viewMode === 'tables' ? '#14245C' : 'transparent',
-                    color: viewMode === 'tables' ? '#ffffff' : '#475569',
-                    border: 'none',
-                    cursor: 'pointer'
-                  }}
-                >
-                  Tables
-                </button>
+                {[
+                  { id: 'charts', label: 'Charts' },
+                  { id: 'tables', label: 'Tables' }
+                ].map((opt) => {
+                  const isSel = viewMode === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setViewMode(opt.id)}
+                      style={{
+                        minHeight: '34px',
+                        padding: '6px 14px',
+                        borderRadius: '8px',
+                        border: 'none',
+                        backgroundColor: isSel ? '#14245C' : 'transparent',
+                        color: isSel ? '#FFFFFF' : '#5A6590',
+                        fontSize: '12px',
+                        fontWeight: '800',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>
-        </div>
+        )}
+      </div>
+
+      {/* PAGE TABS (Camera status | Monthly entries) */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '14px' }}>
+        {[
+          {
+            id: 'camera',
+            title: 'Camera status',
+            subtitle: 'Online status, offline tracker and 30-day history',
+            icon: Camera
+          },
+          {
+            id: 'entries',
+            title: 'Monthly entries',
+            subtitle: 'Projects, complaints, service, PPM, quality and budget',
+            icon: Layers
+          }
+        ].map((tab) => {
+          const IconComp = tab.icon;
+          const isSel = activeMainTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveMainTab(tab.id)}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '14px',
+                padding: '14px 18px',
+                borderRadius: '16px',
+                border: isSel ? '1px solid #14245C' : '1px solid #E1E6F2',
+                backgroundColor: isSel ? '#14245C' : '#FFFFFF',
+                color: isSel ? '#FFFFFF' : '#10183A',
+                textAlign: 'left',
+                cursor: 'pointer',
+                boxShadow: '0 2px 10px rgba(20, 36, 92, 0.04)'
+              }}
+            >
+              <div style={{
+                width: '42px',
+                height: '42px',
+                borderRadius: '11px',
+                backgroundColor: isSel ? '#F5A524' : '#EAF0FF',
+                color: '#14245C',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0
+              }}>
+                <IconComp size={20} />
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: '15px', fontWeight: '800' }}>{tab.title}</div>
+                <div style={{ fontSize: '12px', color: isSel ? '#CBD5E1' : '#5A6590', fontWeight: '600', marginTop: '2px' }}>
+                  {tab.subtitle}
+                </div>
+              </div>
+            </button>
+          );
+        })}
       </div>
 
       {/* ========================================================================= */}
-      {/* 2. KPI STRIP (6 CARDS)                                                    */}
+      {/* TAB 1 · CAMERA STATUS                                                     */}
       {/* ========================================================================= */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-        gap: '16px'
-      }}>
-        {/* KPI 1: Projects (Green) */}
-        <div style={{
-          backgroundColor: '#ffffff',
-          borderRadius: '18px',
-          padding: '18px 20px',
-          border: '1px solid #E1E6F2',
-          borderTop: '4px solid #0F6B3A',
-          boxShadow: '0 2px 8px rgba(20, 36, 92, 0.03)'
-        }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '11px', fontWeight: '800', color: '#0F6B3A', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-              Projects
-            </span>
-            <span style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '9999px', backgroundColor: '#E4F6EC', color: '#0F6B3A', fontWeight: '700' }}>
-              {activePeriodObj?.period_label || 'Current'}
-            </span>
-          </div>
-          <div style={{ fontSize: '28px', fontWeight: '800', color: '#14245C', margin: '8px 0 4px 0' }}>
-            {totalProjects}
-            <span style={{ fontSize: '13.5px', fontWeight: '600', color: '#64748b', marginLeft: '6px' }}>Total</span>
-          </div>
-          <div style={{ fontSize: '12px', color: '#475569', fontWeight: '600' }}>
-            Completed: <strong style={{ color: '#0F6B3A' }}>{completedProjects}</strong> · In progress: <strong style={{ color: '#2F4BB8' }}>{inProgressProjects}</strong>
-          </div>
-        </div>
+      {activeMainTab === 'camera' && (() => {
+        const locs = cameraStatusData.locations || [];
+        const totalCams = locs.reduce((a, l) => a + Number(l.total_cameras || 0), 0);
+        const daily = cameraStatusData.daily_matrix || [];
+        const workingDays = daily.filter((d) => !d.is_holiday && d.total_status);
+        const latestDay = workingDays.length > 0 ? workingDays[workingDays.length - 1] : null;
+        const latestOnline = latestDay ? latestDay.total_status.online : totalCams;
+        const latestOffline = latestDay ? latestDay.total_status.offline : 0;
+        const avgUptimePct = workingDays.length > 0 && totalCams > 0
+          ? Number(((workingDays.reduce((acc, d) => acc + Number(d.total_status?.online || 0), 0) / (workingDays.length * totalCams)) * 100).toFixed(1))
+          : 100.0;
 
-        {/* KPI 2: Complaints and TAT (Amber) */}
-        <div style={{
-          backgroundColor: '#ffffff',
-          borderRadius: '18px',
-          padding: '18px 20px',
-          border: '1px solid #E1E6F2',
-          borderTop: '4px solid #F5A524',
-          boxShadow: '0 2px 8px rgba(20, 36, 92, 0.03)'
-        }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '11px', fontWeight: '800', color: '#8A4A00', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-              Complaints &amp; TAT
-            </span>
-            <span style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '9999px', backgroundColor: '#FFF1DD', color: '#8A4A00', fontWeight: '700' }}>
-              TAT {tatComplaints}h
-            </span>
-          </div>
-          <div style={{ fontSize: '28px', fontWeight: '800', color: '#14245C', margin: '8px 0 4px 0' }}>
-            {totalComplaints}
-            <span style={{ fontSize: '13.5px', fontWeight: '600', color: '#64748b', marginLeft: '6px' }}>Tickets</span>
-          </div>
-          <div style={{ fontSize: '12px', color: '#475569', fontWeight: '600' }}>
-            Avg TAT: <strong>{tatComplaints} Hrs</strong> · Repeated: <strong>{repeatedComplaints}</strong>
-          </div>
-        </div>
+        const displayedIncidents = isAllMonths && cameraStatusData.all_incidents.length > 0
+          ? cameraStatusData.all_incidents
+          : cameraStatusData.incidents;
+        const resolvedInc = displayedIncidents.filter((x) => !!x.online_back_date).length;
+        const ongoingInc = displayedIncidents.length - resolvedInc;
+        const monthsWithIncidents = periods.filter((p) => Number(cameraStatusData.incident_counts_by_period?.[String(p.id)] || 0) > 0);
 
-        {/* KPI 3: Service Requests (Blue) */}
-        <div style={{
-          backgroundColor: '#ffffff',
-          borderRadius: '18px',
-          padding: '18px 20px',
-          border: '1px solid #E1E6F2',
-          borderTop: '4px solid #2F4BB8',
-          boxShadow: '0 2px 8px rgba(20, 36, 92, 0.03)'
-        }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '11px', fontWeight: '800', color: '#2F4BB8', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-              Service requests
-            </span>
-            <span style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '9999px', backgroundColor: '#EAF0FF', color: '#2F4BB8', fontWeight: '700' }}>
-              TAT {tatServices}h
-            </span>
-          </div>
-          <div style={{ fontSize: '28px', fontWeight: '800', color: '#14245C', margin: '8px 0 4px 0' }}>
-            {totalServices}
-            <span style={{ fontSize: '13.5px', fontWeight: '600', color: '#64748b', marginLeft: '6px' }}>Requests</span>
-          </div>
-          <div style={{ fontSize: '12px', color: '#475569', fontWeight: '600' }}>
-            Avg TAT: <strong>{tatServices} Hrs</strong> · Repeated: <strong>{repeatedServices}</strong>
-          </div>
-        </div>
-
-        {/* KPI 4: PPM and Quality (Purple) */}
-        <div style={{
-          backgroundColor: '#ffffff',
-          borderRadius: '18px',
-          padding: '18px 20px',
-          border: '1px solid #E1E6F2',
-          borderTop: '4px solid #5B34B5',
-          boxShadow: '0 2px 8px rgba(20, 36, 92, 0.03)'
-        }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '11px', fontWeight: '800', color: '#5B34B5', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-              PPM &amp; quality
-            </span>
-            <span style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '9999px', backgroundColor: '#EFE9FB', color: '#5B34B5', fontWeight: '700' }}>
-              Open: {qualityOpen}
-            </span>
-          </div>
-          <div style={{ fontSize: '28px', fontWeight: '800', color: '#14245C', margin: '8px 0 4px 0' }}>
-            {ppmCount}
-            <span style={{ fontSize: '13.5px', fontWeight: '600', color: '#64748b', marginLeft: '6px' }}>PPM checks</span>
-          </div>
-          <div style={{ fontSize: '12px', color: '#475569', fontWeight: '600' }}>
-            Closed: <strong style={{ color: '#0F6B3A' }}>{qualityClosed}</strong> · Open: <strong style={{ color: qualityOpen > 0 ? '#dc2626' : '#0F6B3A' }}>{qualityOpen}</strong>
-          </div>
-        </div>
-
-        {/* KPI 5: Total Expenses (Orange) */}
-        <div style={{
-          backgroundColor: '#ffffff',
-          borderRadius: '18px',
-          padding: '18px 20px',
-          border: '1px solid #E1E6F2',
-          borderTop: '4px solid #A04600',
-          boxShadow: '0 2px 8px rgba(20, 36, 92, 0.03)'
-        }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '11px', fontWeight: '800', color: '#A04600', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-              Total expenses
-            </span>
-            <span style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '9999px', backgroundColor: '#FDE3CC', color: '#A04600', fontWeight: '700' }}>
-              Spent
-            </span>
-          </div>
-          <div style={{ fontSize: '26px', fontWeight: '800', color: '#14245C', margin: '8px 0 4px 0' }} className="currency-font">
-            {formatINR(totalExpenses)}
-          </div>
-          <div style={{ fontSize: '12px', color: '#475569', fontWeight: '600' }}>
-            Material: <strong>{formatINR(materialExpenses)}</strong> · Labour: <strong>{formatINR(labourExpenses)}</strong>
-          </div>
-        </div>
-
-        {/* KPI 6: Remaining Balance (Teal) */}
-        <div style={{
-          backgroundColor: '#ffffff',
-          borderRadius: '18px',
-          padding: '18px 20px',
-          border: '1px solid #E1E6F2',
-          borderTop: '4px solid #0B6B6B',
-          boxShadow: '0 2px 8px rgba(20, 36, 92, 0.03)'
-        }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '11px', fontWeight: '800', color: '#0B6B6B', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-              Remaining balance
-            </span>
-            <span style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '9999px', backgroundColor: '#DDF3F3', color: '#0B6B6B', fontWeight: '700' }}>
-              {spentPercent}% Spent
-            </span>
-          </div>
-          <div style={{ fontSize: '26px', fontWeight: '800', color: '#14245C', margin: '8px 0 4px 0' }} className="currency-font">
-            {formatINR(budgetBalance)}
-          </div>
-          <div style={{ fontSize: '12px', color: '#475569', fontWeight: '600' }}>
-            Approved: <strong>{formatINR(approvedBudget)}</strong> · Spent: <strong>{formatINR(cumulativeBudgetSpent)}</strong>
-          </div>
-        </div>
-      </div>
-
-      {/* ========================================================================= */}
-      {/* 3. CHARTS VIEW (DEFAULT) OR TABLES VIEW                                   */}
-      {/* ========================================================================= */}
-      {viewMode === 'charts' ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-          {/* 3a. Monthly Expenses Column Chart (Full Width) */}
-          {(() => {
-            const monthBars = periods.map(p => {
-              const e = entriesMap[p.id] || {};
-              return {
-                id: p.id,
-                label: p.period_label || p.label || `Month ${p.id}`,
-                value: Number(e.total_expenses || 0),
-                isSelected: String(activePeriod) === String(p.id)
-              };
-            });
-            const maxExpense = Math.max(...monthBars.map(b => b.value), 1);
-
-            return (
-              <div
+        if (locs.length === 0) {
+          return (
+            <div style={{
+              backgroundColor: '#FFFFFF',
+              borderRadius: '18px',
+              border: '2px dashed #E1E6F2',
+              padding: '44px 24px',
+              textAlign: 'center'
+            }}>
+              <h2 style={{ fontSize: '17px', fontWeight: '800', color: '#14245C', margin: '0 0 6px 0' }}>
+                No CCTV Camera Status recorded for this period
+              </h2>
+              <p style={{ fontSize: '13px', color: '#5A6590', margin: '0 0 16px 0' }}>
+                Open Camera Log (Page 2) to configure locations and log offline incidents.
+              </p>
+              <button
+                type="button"
+                onClick={() => onOpenDataEntry?.(!isAllMonths ? Number(activePeriod) : null)}
                 style={{
-                  backgroundColor: '#ffffff',
-                  borderRadius: '20px',
-                  border: '1px solid #E1E6F2',
-                  padding: '22px',
-                  boxShadow: '0 2px 10px rgba(20, 36, 92, 0.04)'
+                  minHeight: '40px',
+                  padding: '8px 18px',
+                  borderRadius: '10px',
+                  border: 'none',
+                  backgroundColor: '#14245C',
+                  color: '#FFFFFF',
+                  fontSize: '13px',
+                  fontWeight: '800',
+                  cursor: 'pointer'
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', marginBottom: '18px' }}>
-                  <div>
-                    <h2 style={{ fontSize: '16px', fontWeight: '800', color: '#14245C', margin: 0 }}>
-                      Monthly expenses trend
-                    </h2>
-                    <p style={{ fontSize: '12.5px', color: '#64748b', margin: '3px 0 0 0' }}>
-                      Total CCTV material and labour expenses by month ({activePeriodObj?.period_label || 'Latest / All'})
-                    </p>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '14px', fontSize: '12px', fontWeight: '700', color: '#475569' }}>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                      <span style={{ width: '10px', height: '10px', borderRadius: '3px', backgroundColor: '#E8590C', display: 'inline-block' }} />
-                      Selected month
-                    </span>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                      <span style={{ width: '10px', height: '10px', borderRadius: '3px', backgroundColor: '#F5B97A', display: 'inline-block' }} />
-                      Other months
-                    </span>
-                  </div>
-                </div>
+                Update Camera Log
+              </button>
+            </div>
+          );
+        }
 
-                <div
-                  role="img"
-                  aria-label="Monthly CCTV total expenses bar chart"
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+            {/* Camera Status Header */}
+            <div style={{
+              backgroundColor: '#FFFFFF',
+              borderRadius: '18px',
+              border: '1px solid #E1E6F2',
+              padding: '18px 22px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '12px'
+            }}>
+              <div>
+                <h2 style={{ fontSize: '17px', fontWeight: '800', color: '#14245C', margin: 0 }}>
+                  CCTV Camera Online Status &amp; Offline Tracker
+                </h2>
+                <p style={{ fontSize: '12.5px', color: '#5A6590', margin: '3px 0 0 0', fontWeight: '600' }}>
+                  {cameraStatusData.period?.period_label || 'Active Month'} · {totalCams.toLocaleString('en-IN')} cameras across {locs.length} locations
+                </p>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                {monthsWithIncidents.map((mp) => (
+                  <button
+                    key={`inc-jump-${mp.id}`}
+                    type="button"
+                    onClick={() => setActivePeriod(String(mp.id))}
+                    style={{
+                      minHeight: '34px',
+                      padding: '5px 12px',
+                      borderRadius: '9999px',
+                      border: '1px solid #FED7AA',
+                      backgroundColor: '#FFF1DD',
+                      color: '#8A4A00',
+                      fontSize: '12px',
+                      fontWeight: '800',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    {mp.period_label} ({cameraStatusData.incident_counts_by_period[String(mp.id)]} incident)
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setShowDailyCameraTable((s) => !s)}
                   style={{
-                    display: 'grid',
-                    gridTemplateColumns: `repeat(${Math.max(monthBars.length, 1)}, minmax(72px, 1fr))`,
-                    gap: '14px',
-                    alignItems: 'end',
-                    minHeight: '190px',
-                    paddingTop: '24px',
-                    overflowX: 'auto'
+                    minHeight: '40px',
+                    padding: '8px 16px',
+                    borderRadius: '10px',
+                    border: '1px solid #14245C',
+                    backgroundColor: showDailyCameraTable ? '#14245C' : '#FFFFFF',
+                    color: showDailyCameraTable ? '#FFFFFF' : '#14245C',
+                    fontSize: '12.5px',
+                    fontWeight: '800',
+                    cursor: 'pointer'
                   }}
                 >
-                  {monthBars.map((bar) => {
-                    const heightPct = bar.value > 0 ? Math.max(10, Math.round((bar.value / maxExpense) * 100)) : 6;
-                    const barColor = bar.value <= 0
-                      ? '#E2E8F0'
-                      : (bar.isSelected ? '#E8590C' : '#F5B97A');
+                  {showDailyCameraTable ? 'Hide 30-Day Table' : 'View 30-Day Table'}
+                </button>
+              </div>
+            </div>
+
+            {/* 4 Summary Tiles */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '16px' }}>
+              <div style={{ backgroundColor: '#14245C', color: '#FFFFFF', borderRadius: '18px', padding: '20px', border: '1px solid #14245C' }}>
+                <div style={{ fontSize: '11px', fontWeight: '800', letterSpacing: '0.06em', color: '#CBD5E1', textTransform: 'uppercase' }}>
+                  Monthly camera uptime
+                </div>
+                <div style={{ fontSize: '34px', fontWeight: '800', color: '#F5A524', marginTop: '8px', lineHeight: 1.1 }}>
+                  {avgUptimePct.toFixed(1)}%
+                </div>
+                <div style={{ fontSize: '12px', color: '#E2E8F0', marginTop: '6px', fontWeight: '600' }}>
+                  Across {workingDays.length} working days
+                </div>
+              </div>
+
+              <div style={{ backgroundColor: '#FFFFFF', borderRadius: '18px', padding: '20px', border: '1px solid #E1E6F2' }}>
+                <div style={{ fontSize: '11px', fontWeight: '800', letterSpacing: '0.06em', color: '#5A6590', textTransform: 'uppercase' }}>
+                  Online on latest working day
+                </div>
+                <div style={{ fontSize: '32px', fontWeight: '800', color: '#0F6B3A', marginTop: '8px', lineHeight: 1.1 }}>
+                  {latestOnline.toLocaleString('en-IN')} <span style={{ fontSize: '15px', fontWeight: '700', color: '#5A6590' }}>/ {totalCams.toLocaleString('en-IN')}</span>
+                </div>
+                <div style={{ fontSize: '12px', color: '#5A6590', marginTop: '6px', fontWeight: '600' }}>
+                  Status: All online operational
+                </div>
+              </div>
+
+              <div style={{ backgroundColor: '#FFF1DD', borderRadius: '18px', padding: '20px', border: '1px solid #FED7AA' }}>
+                <div style={{ fontSize: '11px', fontWeight: '800', letterSpacing: '0.06em', color: '#8A4A00', textTransform: 'uppercase' }}>
+                  Offline cameras now
+                </div>
+                <div style={{ fontSize: '32px', fontWeight: '800', color: '#8A4A00', marginTop: '8px', lineHeight: 1.1 }}>
+                  {latestOffline.toLocaleString('en-IN')}
+                </div>
+                <div style={{ fontSize: '12px', color: '#8A4A00', marginTop: '6px', fontWeight: '700' }}>
+                  {latestOffline > 0 ? 'Attention required' : '0 offline on latest day'}
+                </div>
+              </div>
+
+              <div style={{ backgroundColor: '#FFFFFF', borderRadius: '18px', padding: '20px', border: '1px solid #E1E6F2' }}>
+                <div style={{ fontSize: '11px', fontWeight: '800', letterSpacing: '0.06em', color: '#5A6590', textTransform: 'uppercase' }}>
+                  Offline incidents logged
+                </div>
+                <div style={{ fontSize: '32px', fontWeight: '800', color: '#14245C', marginTop: '8px', lineHeight: 1.1 }}>
+                  {displayedIncidents.length}
+                </div>
+                <div style={{ fontSize: '12px', color: '#5A6590', marginTop: '6px', fontWeight: '700' }}>
+                  <span style={{ color: '#0F6B3A' }}>{resolvedInc} resolved</span> · <span style={{ color: ongoingInc > 0 ? '#8A4A00' : '#5A6590' }}>{ongoingInc} still offline</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Location by Day Heatmap Card */}
+            <div style={{
+              backgroundColor: '#FFFFFF',
+              borderRadius: '18px',
+              border: '1px solid #E1E6F2',
+              padding: '20px 22px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '14px'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '15.5px', fontWeight: '800', color: '#10183A' }}>
+                    Location by day availability heatmap
+                  </h3>
+                  <p style={{ margin: '2px 0 0 0', fontSize: '12px', color: '#5A6590', fontWeight: '600' }}>
+                    Hover any day square for daily offline count
+                  </p>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap', fontSize: '11.5px', fontWeight: '700', color: '#5A6590' }}>
+                  {[
+                    { color: '#CDEFD9', label: 'All online' },
+                    { color: '#FFE3BD', label: '<2% offline' },
+                    { color: '#F9B66B', label: '2–5% offline' },
+                    { color: '#E8574A', label: '>5% offline' },
+                    { color: '#E1E6F2', label: 'Sunday/holiday' }
+                  ].map((lg) => (
+                    <span key={lg.label} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                      <span style={{ width: '12px', height: '12px', borderRadius: '3px', backgroundColor: lg.color, border: '1px solid rgba(16,24,58,0.08)' }} />
+                      {lg.label}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div style={{ overflowX: 'auto' }}>
+                <div style={{ minWidth: '1040px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  {/* Day numbers header */}
+                  <div style={{ display: 'grid', gridTemplateColumns: '185px 1fr 110px 95px 85px', alignItems: 'center', gap: '10px', fontSize: '10.5px', fontWeight: '800', color: '#5A6590' }}>
+                    <div>LOCATION</div>
+                    <div style={{ display: 'flex', gap: '4px' }}>
+                      {daily.map((d, di) => (
+                        <div key={`dn-${di}`} style={{ width: '28px', textAlign: 'center', flexShrink: 0 }}>
+                          {d.date ? Number(String(d.date).split('-')[2]) : di + 1}
+                        </div>
+                      ))}
+                    </div>
+                    <div style={{ textAlign: 'center' }}>ONLINE / TOTAL</div>
+                    <div style={{ textAlign: 'center' }}>OFFLINE</div>
+                    <div style={{ textAlign: 'center' }}>UPTIME %</div>
+                  </div>
+
+                  {locs.map((loc, li) => {
+                    const tot = Number(loc.total_cameras || 0);
+                    const latestLoc = latestDay?.locations?.find((x) => x.location_name === loc.location_name);
+                    const latestOn = latestLoc ? latestLoc.online : Math.max(0, tot - Number(loc.base_offline || 0));
+                    const latestOff = latestLoc ? latestLoc.offline : Number(loc.base_offline || 0);
+
+                    let locWorkingSumOn = 0;
+                    let locWorkingSumTot = 0;
+                    workingDays.forEach((wd) => {
+                      const dl = (wd.locations || []).find((x) => x.location_name === loc.location_name);
+                      if (dl) {
+                        locWorkingSumOn += Number(dl.online || 0);
+                        locWorkingSumTot += Number(dl.total || 0);
+                      }
+                    });
+                    const locUptime = locWorkingSumTot > 0
+                      ? Number(((locWorkingSumOn / locWorkingSumTot) * 100).toFixed(1))
+                      : (tot > 0 ? Number(((latestOn / tot) * 100).toFixed(1)) : 100.0);
+                    const upColor = locUptime >= 99 ? '#0F6B3A' : (locUptime >= 97 ? '#8A4A00' : '#A32626');
+                    const upBg = locUptime >= 99 ? '#E4F6EC' : (locUptime >= 97 ? '#FFF1DD' : '#FBE3E3');
 
                     return (
-                      <button
-                        key={bar.id}
-                        type="button"
-                        onClick={() => setActivePeriod(String(bar.id))}
-                        aria-label={`${bar.label}: ${formatINR(bar.value)}`}
+                      <div
+                        key={loc.id || `hm-${li}`}
                         style={{
-                          display: 'flex',
-                          flexDirection: 'column',
+                          display: 'grid',
+                          gridTemplateColumns: '185px 1fr 110px 95px 85px',
                           alignItems: 'center',
-                          justifyContent: 'flex-end',
-                          gap: '8px',
-                          height: '175px',
-                          background: 'transparent',
-                          border: 'none',
-                          padding: 0,
-                          cursor: 'pointer'
+                          gap: '10px',
+                          padding: '6px 0',
+                          borderTop: '1px solid #EDF0F8'
                         }}
                       >
-                        <span style={{ fontSize: '11.5px', fontWeight: '800', color: bar.value > 0 ? '#14245C' : '#94a3b8', whiteSpace: 'nowrap' }} className="currency-font">
-                          {formatINR(bar.value)}
-                        </span>
-                        <div style={{ width: '100%', maxWidth: '58px', height: '120px', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
-                          <div
-                            style={{
-                              width: '100%',
-                              height: `${heightPct}%`,
-                              backgroundColor: barColor,
-                              borderRadius: '10px 10px 4px 4px',
-                              transition: 'height 0.25s ease, background-color 0.2s ease'
-                            }}
-                          />
+                        <div style={{ fontSize: '12.5px', fontWeight: '800', color: '#10183A', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          {loc.location_name}
                         </div>
-                        <span style={{
-                          fontSize: '12px',
-                          fontWeight: bar.isSelected ? '800' : '600',
-                          color: bar.isSelected ? '#14245C' : '#64748b',
-                          whiteSpace: 'nowrap'
-                        }}>
-                          {bar.label}
-                        </span>
-                      </button>
+                        <div style={{ display: 'flex', gap: '4px' }}>
+                          {daily.map((d, di) => {
+                            const dayNum = d.date ? Number(String(d.date).split('-')[2]) : di + 1;
+                            const dl = !d.is_holiday
+                              ? (d.locations || []).find((x) => x.location_name === loc.location_name)
+                              : null;
+                            const dOff = dl ? Number(dl.offline || 0) : 0;
+                            const dTot = dl ? Number(dl.total || tot) : tot;
+                            const bg = getHeatmapColor(d.is_holiday, dOff, dTot);
+                            const tip = d.is_holiday
+                              ? `Day ${dayNum} · ${d.holiday_label}`
+                              : `Day ${dayNum} · ${dOff} offline of ${dTot}`;
+                            return (
+                              <div
+                                key={`${li}-${di}`}
+                                title={tip}
+                                aria-label={tip}
+                                style={{
+                                  width: '28px',
+                                  height: '28px',
+                                  borderRadius: '6px',
+                                  backgroundColor: bg,
+                                  flexShrink: 0
+                                }}
+                              />
+                            );
+                          })}
+                        </div>
+                        <div style={{ textAlign: 'center', fontSize: '12.5px', fontWeight: '800', color: '#14245C' }}>
+                          {latestOn} / {tot}
+                        </div>
+                        <div style={{ textAlign: 'center' }}>
+                          <span style={{
+                            display: 'inline-block',
+                            padding: '3px 9px',
+                            borderRadius: '9999px',
+                            fontSize: '11px',
+                            fontWeight: '800',
+                            backgroundColor: latestOff > 0 ? '#FFF1DD' : '#E4F6EC',
+                            color: latestOff > 0 ? '#8A4A00' : '#0F6B3A'
+                          }}>
+                            {latestOff} offline
+                          </span>
+                        </div>
+                        <div style={{ textAlign: 'center' }}>
+                          <span style={{
+                            display: 'inline-block',
+                            padding: '3px 9px',
+                            borderRadius: '9999px',
+                            fontSize: '11px',
+                            fontWeight: '800',
+                            backgroundColor: upBg,
+                            color: upColor
+                          }}>
+                            {locUptime.toFixed(1)}%
+                          </span>
+                        </div>
+                      </div>
                     );
                   })}
                 </div>
               </div>
-            );
-          })()}
+            </div>
 
-          {/* 3b. Seven Domain Chart Cards (Responsive Grid min 340px) */}
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))',
-            gap: '20px'
-          }}>
-            {domainConfigs.map((dom) => {
-              const domainParams = filteredParameters.filter(param => param.section === dom.section);
-              if (domainParams.length === 0) return null;
-
-              const renderDonut = (firstVal, secondVal, firstColor, secondColor, centerText, centerSub, legendItems, ariaLabel) => {
-                const total = Math.max(0, firstVal) + Math.max(0, secondVal);
-                const r = 46;
-                const circ = 2 * Math.PI * r;
-                const firstDash = total > 0 ? (Math.max(0, firstVal) / total) * circ : 0;
-                const secondDash = total > 0 ? (Math.max(0, secondVal) / total) * circ : 0;
-
-                return (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '20px', flexWrap: 'wrap' }}>
-                    <svg width="124" height="124" viewBox="0 0 124 124" role="img" aria-label={ariaLabel} style={{ flexShrink: 0 }}>
-                      <circle cx="62" cy="62" r={r} fill="none" stroke="#E2E8F0" strokeWidth="16" />
-                      {total > 0 && (
-                        <>
-                          <circle
-                            cx="62"
-                            cy="62"
-                            r={r}
-                            fill="none"
-                            stroke={firstColor}
-                            strokeWidth="16"
-                            strokeDasharray={`${firstDash} ${circ}`}
-                            transform="rotate(-90 62 62)"
-                          />
-                          <circle
-                            cx="62"
-                            cy="62"
-                            r={r}
-                            fill="none"
-                            stroke={secondColor}
-                            strokeWidth="16"
-                            strokeDasharray={`${secondDash} ${circ}`}
-                            strokeDashoffset={-firstDash}
-                            transform="rotate(-90 62 62)"
-                          />
-                        </>
-                      )}
-                      <text x="62" y="59" textAnchor="middle" fill="#14245C" fontSize="15" fontWeight="800">
-                        {centerText}
-                      </text>
-                      <text x="62" y="76" textAnchor="middle" fill="#64748b" fontSize="10.5" fontWeight="700">
-                        {centerSub}
-                      </text>
-                    </svg>
-
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', flex: 1, minWidth: '150px' }}>
-                      {legendItems.map((item) => (
-                        <div key={item.label} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', padding: '8px 12px', borderRadius: '10px', backgroundColor: '#F7F9FD' }}>
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '12.5px', fontWeight: '700', color: '#334155' }}>
-                            <span style={{ width: '10px', height: '10px', borderRadius: '9999px', backgroundColor: item.color, display: 'inline-block' }} />
-                            {item.label}
-                          </span>
-                          <span style={{ fontSize: '13px', fontWeight: '800', color: '#14245C' }} className="currency-font">
-                            {item.value}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                );
-              };
-
-              const renderBars = (items, ariaLabel) => {
-                const maxVal = Math.max(...items.map(i => Number(i.value || 0)), 1);
-                return (
-                  <div role="img" aria-label={ariaLabel} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                    {items.map((item) => {
-                      const val = Number(item.value || 0);
-                      const pct = val > 0 ? Math.max(4, Math.round((val / maxVal) * 100)) : 0;
+            {/* Offline Camera Incident and Remark History */}
+            <div style={{
+              backgroundColor: '#FFFFFF',
+              borderRadius: '18px',
+              border: '1px solid #E1E6F2',
+              overflow: 'hidden'
+            }}>
+              <div style={{ padding: '14px 20px', backgroundColor: '#F8FAFC', borderBottom: '1px solid #E1E6F2', fontSize: '14px', fontWeight: '800', color: '#14245C' }}>
+                Offline Camera Incident and Remark History ({displayedIncidents.length})
+              </div>
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px', minWidth: '720px' }}>
+                  <thead>
+                    <tr style={{ backgroundColor: '#14245C', color: '#FFFFFF' }}>
+                      <th style={{ padding: '11px 14px', textAlign: 'left' }}>Location</th>
+                      <th style={{ padding: '11px 12px', textAlign: 'center' }}>Offline From</th>
+                      <th style={{ padding: '11px 12px', textAlign: 'center' }}>Back Online</th>
+                      <th style={{ padding: '11px 12px', textAlign: 'center' }}>Offline Qty</th>
+                      <th style={{ padding: '11px 12px', textAlign: 'center' }}>Downtime</th>
+                      <th style={{ padding: '11px 14px', textAlign: 'left' }}>Remark</th>
+                      <th style={{ padding: '11px 12px', textAlign: 'center' }}>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {displayedIncidents.length === 0 ? (
+                      <tr>
+                        <td colSpan={7} style={{ padding: '24px', textAlign: 'center', color: '#0F6B3A', fontWeight: '700' }}>
+                          All {totalCams} cameras online — no offline incidents logged.
+                        </td>
+                      </tr>
+                    ) : displayedIncidents.map((inc, idx) => {
+                      const isResolved = !!inc.online_back_date;
                       return (
-                        <div key={item.label} style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12.5px', fontWeight: '700', color: '#334155' }}>
-                            <span>{item.label}</span>
-                            <span style={{ color: '#14245C', fontWeight: '800' }}>{val.toLocaleString('en-IN')}</span>
-                          </div>
-                          <div style={{ width: '100%', height: '10px', borderRadius: '9999px', backgroundColor: '#F3F5FA', overflow: 'hidden' }}>
-                            <div style={{ width: `${pct}%`, height: '100%', borderRadius: '9999px', backgroundColor: val > 0 ? item.color : '#E2E8F0' }} />
-                          </div>
-                        </div>
+                        <tr
+                          key={inc.id || idx}
+                          style={{
+                            borderBottom: '1px solid #E1E6F2',
+                            backgroundColor: isResolved ? '#FFFFFF' : '#FFFBEB'
+                          }}
+                        >
+                          <td style={{ padding: '10px 14px', fontWeight: '800', color: '#10183A' }}>
+                            {inc.location_name}
+                            {inc.period_label && isAllMonths && (
+                              <span style={{ marginLeft: '6px', fontSize: '10.5px', fontWeight: '700', color: '#2F4BB8', backgroundColor: '#EAF0FF', padding: '2px 7px', borderRadius: '9999px' }}>
+                                {inc.period_label}
+                              </span>
+                            )}
+                          </td>
+                          <td style={{ padding: '10px 12px', textAlign: 'center', fontWeight: '600' }}>{inc.offline_from}</td>
+                          <td style={{ padding: '10px 12px', textAlign: 'center', fontWeight: '600' }}>{inc.online_back_date || '—'}</td>
+                          <td style={{ padding: '10px 12px', textAlign: 'center', fontWeight: '800', color: '#A32626' }}>{inc.offline_count}</td>
+                          <td style={{ padding: '10px 12px', textAlign: 'center', fontWeight: '700' }}>
+                            {inc.days_offline !== null && inc.days_offline !== undefined ? `${inc.days_offline} d` : 'Ongoing'}
+                          </td>
+                          <td style={{ padding: '10px 14px', color: '#10183A' }}>{inc.remark || '—'}</td>
+                          <td style={{ padding: '10px 12px', textAlign: 'center' }}>
+                            <span style={{
+                              display: 'inline-block',
+                              padding: '3px 10px',
+                              borderRadius: '9999px',
+                              fontSize: '11px',
+                              fontWeight: '800',
+                              backgroundColor: isResolved ? '#E4F6EC' : '#FFF1DD',
+                              color: isResolved ? '#0F6B3A' : '#8A4A00'
+                            }}>
+                              {isResolved ? 'Resolved' : 'Still offline'}
+                            </span>
+                          </td>
+                        </tr>
                       );
                     })}
-                  </div>
-                );
-              };
+                  </tbody>
+                </table>
+              </div>
 
-              let cardBody = null;
-              if (dom.section === 'Projects') {
-                cardBody = renderDonut(
-                  completedProjects,
-                  inProgressProjects,
-                  '#18A058',
-                  '#BFE6CF',
-                  String(totalProjects),
-                  'Total',
-                  [
-                    { label: 'Completed', value: completedProjects, color: '#18A058' },
-                    { label: 'In progress', value: inProgressProjects, color: '#BFE6CF' }
-                  ],
-                  `Projects donut chart: ${completedProjects} completed, ${inProgressProjects} in progress`
-                );
-              } else if (dom.section === 'Complaints') {
-                const cCctv = Number(activeEntry.complaints_cctv || 0);
-                const cBio = Number(activeEntry.complaints_biometric || 0);
-                const cFlap = Number(activeEntry.complaints_flapbarrier || 0);
-                const timeTakenC = Number(activeEntry.time_taken_complaints_hrs || 0);
-                cardBody = (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                    {renderBars(
-                      [
-                        { label: 'CCTV', value: cCctv, color: '#E5A100' },
-                        { label: 'Biometric', value: cBio, color: '#E5A100' },
-                        { label: 'Flapbarrier', value: cFlap, color: '#E5A100' }
-                      ],
-                      `Complaints bar chart: CCTV ${cCctv}, Biometric ${cBio}, Flapbarrier ${cFlap}`
-                    )}
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
-                      <div style={{ backgroundColor: '#F7F9FD', borderRadius: '10px', padding: '10px' }}>
-                        <div style={{ fontSize: '10.5px', fontWeight: '700', color: '#64748b' }}>Repeated</div>
-                        <div style={{ fontSize: '15px', fontWeight: '800', color: '#14245C', marginTop: '2px' }}>{repeatedComplaints}</div>
-                      </div>
-                      <div style={{ backgroundColor: '#F7F9FD', borderRadius: '10px', padding: '10px' }}>
-                        <div style={{ fontSize: '10.5px', fontWeight: '700', color: '#64748b' }}>Time taken</div>
-                        <div style={{ fontSize: '15px', fontWeight: '800', color: '#14245C', marginTop: '2px' }}>{timeTakenC}h</div>
-                      </div>
-                      <div style={{ backgroundColor: '#F7F9FD', borderRadius: '10px', padding: '10px' }}>
-                        <div style={{ fontSize: '10.5px', fontWeight: '700', color: '#64748b' }}>TAT hrs</div>
-                        <div style={{ fontSize: '15px', fontWeight: '800', color: '#8A4A00', marginTop: '2px' }}>{tatComplaints}h</div>
-                      </div>
-                    </div>
-                  </div>
-                );
-              } else if (dom.section === 'Service request') {
-                const sCctv = Number(activeEntry.service_cctv || 0);
-                const sBio = Number(activeEntry.service_biometric || 0);
-                const sFlap = Number(activeEntry.service_flapbarrier || 0);
-                const timeTakenS = Number(activeEntry.time_taken_service_hrs || 0);
-                cardBody = (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                    {renderBars(
-                      [
-                        { label: 'CCTV', value: sCctv, color: '#2F4BB8' },
-                        { label: 'Biometric', value: sBio, color: '#2F4BB8' },
-                        { label: 'Flapbarrier', value: sFlap, color: '#2F4BB8' }
-                      ],
-                      `Service requests bar chart: CCTV ${sCctv}, Biometric ${sBio}, Flapbarrier ${sFlap}`
-                    )}
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
-                      <div style={{ backgroundColor: '#F7F9FD', borderRadius: '10px', padding: '10px' }}>
-                        <div style={{ fontSize: '10.5px', fontWeight: '700', color: '#64748b' }}>Repeated work</div>
-                        <div style={{ fontSize: '15px', fontWeight: '800', color: '#14245C', marginTop: '2px' }}>{repeatedServices}</div>
-                      </div>
-                      <div style={{ backgroundColor: '#F7F9FD', borderRadius: '10px', padding: '10px' }}>
-                        <div style={{ fontSize: '10.5px', fontWeight: '700', color: '#64748b' }}>Time taken</div>
-                        <div style={{ fontSize: '15px', fontWeight: '800', color: '#14245C', marginTop: '2px' }}>{timeTakenS}h</div>
-                      </div>
-                      <div style={{ backgroundColor: '#F7F9FD', borderRadius: '10px', padding: '10px' }}>
-                        <div style={{ fontSize: '10.5px', fontWeight: '700', color: '#64748b' }}>TAT hrs</div>
-                        <div style={{ fontSize: '15px', fontWeight: '800', color: '#2F4BB8', marginTop: '2px' }}>{tatServices}h</div>
-                      </div>
-                    </div>
-                  </div>
-                );
-              } else if (dom.section === 'PPM') {
-                const ppmBars = periods.map(p => {
-                  const fullLabel = p.period_label || p.label || `M${p.id}`;
-                  const shortLabel = fullLabel.split(' ')[0];
-                  return {
-                    id: p.id,
-                    label: shortLabel,
-                    fullLabel,
-                    value: Number(entriesMap[p.id]?.ppm_count || 0),
-                    isSelected: String(activePeriod) === String(p.id)
-                  };
-                });
-                const maxPpm = Math.max(...ppmBars.map(b => b.value), 1);
-                cardBody = (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                    <div>
-                      <div style={{ fontSize: '34px', fontWeight: '800', color: '#14245C', lineHeight: 1.1 }}>{ppmCount}</div>
-                      <div style={{ fontSize: '12.5px', fontWeight: '700', color: '#0B6B6B', marginTop: '4px' }}>preventive checks</div>
-                    </div>
-                    <div
-                      role="img"
-                      aria-label="PPM preventive checks per month column chart"
-                      style={{
-                        display: 'grid',
-                        gridTemplateColumns: `repeat(${Math.max(ppmBars.length, 1)}, minmax(38px, 1fr))`,
-                        gap: '8px',
-                        alignItems: 'end',
-                        minHeight: '95px',
-                        overflowX: 'auto'
-                      }}
-                    >
-                      {ppmBars.map(b => {
-                        const hPct = b.value > 0 ? Math.max(12, Math.round((b.value / maxPpm) * 100)) : 8;
-                        return (
-                          <div key={b.id} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}>
-                            <span style={{ fontSize: '10.5px', fontWeight: '800', color: b.value > 0 ? '#14245C' : '#94a3b8' }}>{b.value}</span>
-                            <div style={{ width: '100%', maxWidth: '30px', height: '56px', display: 'flex', alignItems: 'flex-end' }}>
-                              <div style={{ width: '100%', height: `${hPct}%`, borderRadius: '6px 6px 2px 2px', backgroundColor: b.value <= 0 ? '#E2E8F0' : (b.isSelected ? '#0B6B6B' : '#99D5D5') }} />
-                            </div>
-                            <span style={{ fontSize: '10.5px', fontWeight: b.isSelected ? '800' : '600', color: b.isSelected ? '#0B6B6B' : '#64748b', whiteSpace: 'nowrap' }}>
-                              {b.label}
-                            </span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              } else if (dom.section === 'Quality Issues') {
-                const qRec = Number(activeEntry.quality_issues_received || 0);
-                cardBody = (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                    {renderBars(
-                      [
-                        { label: 'Received', value: qRec, color: '#5B34B5' },
-                        { label: 'Closed', value: qualityClosed, color: '#18A058' },
-                        { label: 'Open', value: qualityOpen, color: '#DC2626' }
-                      ],
-                      `Quality issues bar chart: Received ${qRec}, Closed ${qualityClosed}, Open ${qualityOpen}`
-                    )}
-                    <div style={{ fontSize: '11.5px', fontWeight: '600', color: '#64748b', backgroundColor: '#F7F9FD', padding: '8px 12px', borderRadius: '8px' }}>
-                      Open = received − closed
-                    </div>
-                  </div>
-                );
-              } else if (dom.section === 'Expenses') {
-                cardBody = renderDonut(
-                  materialExpenses,
-                  labourExpenses,
-                  '#E8590C',
-                  '#F5B97A',
-                  formatINR(totalExpenses),
-                  'Total',
-                  [
-                    { label: 'Material', value: formatINR(materialExpenses), color: '#E8590C' },
-                    { label: 'Labour', value: formatINR(labourExpenses), color: '#F5B97A' }
-                  ],
-                  `Expenses donut chart: Material ${formatINR(materialExpenses)}, Labour ${formatINR(labourExpenses)}`
-                );
-              } else if (dom.section === 'Budget Tracking') {
-                const pctNum = Math.min(100, Math.max(0, Number(spentPercent) || 0));
-                cardBody = (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                    <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '8px' }}>
-                      <span style={{ fontSize: '30px', fontWeight: '800', color: '#14245C' }}>{spentPercent}%</span>
-                      <span style={{ fontSize: '12.5px', fontWeight: '700', color: '#14663A' }}>spent of approved budget</span>
-                    </div>
-                    <div
-                      role="img"
-                      aria-label={`Budget progress: ${spentPercent}% spent`}
-                      style={{ width: '100%', height: '12px', borderRadius: '9999px', backgroundColor: '#E4F6EC', overflow: 'hidden' }}
-                    >
-                      <div style={{ width: `${pctNum}%`, height: '100%', borderRadius: '9999px', backgroundColor: '#14663A' }} />
-                    </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
-                      <div style={{ backgroundColor: '#F7F9FD', borderRadius: '10px', padding: '10px' }}>
-                        <div style={{ fontSize: '10.5px', fontWeight: '700', color: '#64748b' }}>Approved</div>
-                        <div style={{ fontSize: '13px', fontWeight: '800', color: '#14245C', marginTop: '2px' }} className="currency-font">{formatINR(approvedBudget)}</div>
-                      </div>
-                      <div style={{ backgroundColor: '#F7F9FD', borderRadius: '10px', padding: '10px' }}>
-                        <div style={{ fontSize: '10.5px', fontWeight: '700', color: '#64748b' }}>Spent</div>
-                        <div style={{ fontSize: '13px', fontWeight: '800', color: '#A04600', marginTop: '2px' }} className="currency-font">{formatINR(cumulativeBudgetSpent)}</div>
-                      </div>
-                      <div style={{ backgroundColor: '#F7F9FD', borderRadius: '10px', padding: '10px' }}>
-                        <div style={{ fontSize: '10.5px', fontWeight: '700', color: '#64748b' }}>Balance</div>
-                        <div style={{ fontSize: '13px', fontWeight: '800', color: '#14663A', marginTop: '2px' }} className="currency-font">{formatINR(budgetBalance)}</div>
-                      </div>
-                    </div>
-                  </div>
-                );
-              }
-
-              return (
-                <div
-                  key={dom.section}
-                  style={{
-                    backgroundColor: '#ffffff',
-                    borderRadius: '20px',
-                    border: '1px solid #E1E6F2',
-                    padding: '22px',
-                    boxShadow: '0 2px 10px rgba(20, 36, 92, 0.04)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '18px'
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <span style={{
-                        fontSize: '12px',
-                        fontWeight: '800',
-                        padding: '4px 10px',
-                        borderRadius: '8px',
-                        backgroundColor: dom.bg,
-                        color: dom.color
-                      }}>
-                        {dom.num}
-                      </span>
-                      <h2 style={{ fontSize: '15.5px', fontWeight: '800', color: '#14245C', margin: 0 }}>
-                        {dom.title}
-                      </h2>
-                    </div>
-                    <span style={{
-                      fontSize: '12px',
-                      fontWeight: '800',
-                      padding: '4px 12px',
-                      borderRadius: '9999px',
-                      backgroundColor: dom.bg,
-                      color: dom.color
-                    }}>
-                      {dom.summary}
-                    </span>
-                  </div>
-                  {cardBody}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-          {domainConfigs.map((dom) => {
-            const domainParams = filteredParameters.filter(param => param.section === dom.section);
-            if (domainParams.length === 0) return null;
-
-            return (
-              <div
-                key={dom.section}
-                style={{
-                  backgroundColor: '#ffffff',
-                  borderRadius: '18px',
-                  border: '1px solid #E1E6F2',
-                  overflow: 'hidden',
-                  boxShadow: '0 2px 10px rgba(20, 36, 92, 0.04)'
-                }}
-              >
-                {/* Domain Card Header */}
-                <div style={{
-                  padding: '14px 20px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  flexWrap: 'wrap',
-                  gap: '10px',
-                  borderBottom: '1px solid #EDF0F8'
-                }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <span style={{
-                      fontSize: '12px',
-                      fontWeight: '800',
-                      padding: '4px 10px',
-                      borderRadius: '8px',
-                      backgroundColor: dom.bg,
-                      color: dom.color
-                    }}>
-                      {dom.num}
-                    </span>
-                    <h2 style={{ fontSize: '15.5px', fontWeight: '800', color: '#14245C', margin: 0 }}>
-                      {dom.title}
-                    </h2>
-                  </div>
-                  <span style={{
-                    fontSize: '12px',
-                    fontWeight: '800',
-                    padding: '4px 12px',
-                    borderRadius: '9999px',
-                    backgroundColor: dom.bg,
-                    color: dom.color
-                  }}>
-                    {dom.summary}
-                  </span>
-                </div>
-
-                {/* Domain Table (horizontal scroll inside card) */}
-                <div style={{ overflowX: 'auto', width: '100%' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
-                    <thead>
-                      <tr style={{ backgroundColor: '#F7F9FD', borderBottom: '1px solid #D5DCEE', color: '#475569' }}>
-                        <th style={{ padding: '10px 12px', width: '58px', textAlign: 'center', fontSize: '11px', fontWeight: '800', letterSpacing: '0.05em' }}>
-                          NO.
-                        </th>
-                        <th style={{ padding: '10px 14px', minWidth: '280px', fontSize: '11px', fontWeight: '800', letterSpacing: '0.05em' }}>
-                          PARAMETER
-                        </th>
-                        {periods.map(p => {
-                          const isCurrent = String(activePeriod) === String(p.id);
-                          return (
-                            <th
-                              key={p.id}
-                              style={{
-                                padding: '10px 14px',
-                                textAlign: 'right',
-                                minWidth: '130px',
-                                whiteSpace: 'nowrap',
-                                fontSize: '11.5px',
-                                fontWeight: '800',
-                                backgroundColor: isCurrent ? '#14245C' : '#F7F9FD',
-                                color: isCurrent ? '#ffffff' : '#475569'
-                              }}
-                            >
-                              {p.period_label || p.label || `Month ${p.id}`}
-                            </th>
-                          );
-                        })}
-                        <th style={{ padding: '10px 16px', textAlign: 'right', minWidth: '130px', whiteSpace: 'nowrap', fontSize: '11px', fontWeight: '800', letterSpacing: '0.05em', color: '#14245C', backgroundColor: '#F3F5FA' }}>
-                          TOTAL
-                        </th>
+              {/* Expandable 30-Day Daily Matrix */}
+              {showDailyCameraTable && daily.length > 0 && (
+                <div style={{ overflowX: 'auto', borderTop: '2px solid #E1E6F2', maxHeight: '520px', overflowY: 'auto' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11.5px', minWidth: '1080px' }}>
+                    <thead style={{ position: 'sticky', top: 0, zIndex: 5 }}>
+                      <tr>
+                        <th rowSpan={2} style={{ padding: '8px', backgroundColor: '#14245C', color: '#FFFFFF', border: '1px solid #2F4BB8' }}>DATE</th>
+                        {locs.map((loc, li) => (
+                          <th key={li} colSpan={3} style={{ padding: '7px 8px', backgroundColor: loc.header_color || '#14245C', color: '#FFFFFF', border: '1px solid rgba(255,255,255,0.2)', textAlign: 'center' }}>
+                            {loc.location_name}
+                          </th>
+                        ))}
+                        <th rowSpan={2} style={{ padding: '8px', backgroundColor: '#C2304F', color: '#FFFFFF', border: '1px solid rgba(255,255,255,0.2)' }}>TOTAL STATUS</th>
+                        <th rowSpan={2} style={{ padding: '8px', backgroundColor: '#14245C', color: '#FFFFFF', border: '1px solid rgba(255,255,255,0.2)', minWidth: '170px' }}>REMARKS</th>
+                      </tr>
+                      <tr style={{ backgroundColor: '#EAF0FF', color: '#14245C' }}>
+                        {locs.map((_, li) => (
+                          <React.Fragment key={li}>
+                            <th style={{ padding: '4px', border: '1px solid #CBD5E1' }}>total</th>
+                            <th style={{ padding: '4px', border: '1px solid #CBD5E1' }}>online</th>
+                            <th style={{ padding: '4px', border: '1px solid #CBD5E1' }}>offline</th>
+                          </React.Fragment>
+                        ))}
                       </tr>
                     </thead>
                     <tbody>
-                      {domainParams.map((param, pIdx) => {
-                        const isSummaryRow =
-                          (param.param_name && (
-                            param.param_name.toLowerCase().includes('total') ||
-                            param.param_name.toLowerCase().includes('approved') ||
-                            param.param_name.toLowerCase().includes('balance')
-                          )) ||
-                          param.is_bold ||
-                          Boolean(param.formula);
-
+                      {daily.map((day, di) => {
+                        if (day.is_holiday) {
+                          return (
+                            <tr key={di} style={{ backgroundColor: '#E1E6F2', fontWeight: '700', color: '#5A6590' }}>
+                              <td style={{ padding: '5px 8px', border: '1px solid #CBD5E1', textAlign: 'center' }}>{day.date}</td>
+                              <td colSpan={locs.length * 3} style={{ padding: '5px 8px', border: '1px solid #CBD5E1', textAlign: 'center' }}>{day.holiday_label}</td>
+                              <td style={{ padding: '5px 8px', border: '1px solid #CBD5E1', textAlign: 'center' }}>—</td>
+                              <td style={{ padding: '5px 8px', border: '1px solid #CBD5E1', textAlign: 'center' }}>—</td>
+                            </tr>
+                          );
+                        }
+                        const ts = day.total_status || { total: 0, online: 0, offline: 0 };
+                        const hasOff = Number(ts.offline || 0) > 0;
                         return (
-                          <tr
-                            key={param.param_key || pIdx}
-                            style={{
-                              backgroundColor: isSummaryRow ? '#F7F9FD' : '#ffffff',
-                              borderBottom: isSummaryRow ? '1px solid #D5DCEE' : '1px solid #EDF0F8',
-                              fontWeight: isSummaryRow ? '800' : '500',
-                              color: '#14245C'
-                            }}
-                          >
-                            <td style={{ padding: '10px 12px', textAlign: 'center', fontWeight: '700', color: '#64748b' }}>
-                              {param.s_no || ''}
-                            </td>
-                            <td style={{ padding: '10px 14px', fontWeight: isSummaryRow ? '800' : '600', color: '#14245C' }}>
-                              {param.param_name}
-                            </td>
-                            {periods.map(p => {
-                              const isCurrent = String(activePeriod) === String(p.id);
-                              const entryForPeriod = entriesMap[p.id] || {};
-                              const rawVal = entryForPeriod[param.param_key];
-                              const formatted = formatCellValue(rawVal, param);
-                              const isEmpty = formatted === '—';
-
+                          <tr key={di} style={{ backgroundColor: hasOff ? '#FFFBEB' : '#FFFFFF' }}>
+                            <td style={{ padding: '5px 8px', border: '1px solid #E1E6F2', textAlign: 'center', fontWeight: '700' }}>{day.date}</td>
+                            {locs.map((loc, li) => {
+                              const dl = (day.locations || []).find((x) => x.location_name === loc.location_name) || { total: 0, online: 0, offline: 0 };
                               return (
-                                <td
-                                  key={p.id}
-                                  style={{
-                                    padding: '10px 14px',
-                                    textAlign: 'right',
-                                    whiteSpace: 'nowrap',
-                                    backgroundColor: isCurrent ? '#EAF0FF' : 'transparent',
-                                    fontWeight: isSummaryRow ? '800' : '600',
-                                    color: isEmpty ? '#94a3b8' : '#14245C'
-                                  }}
-                                  className="currency-font"
-                                >
-                                  {formatted}
-                                </td>
+                                <React.Fragment key={li}>
+                                  <td style={{ padding: '5px', border: '1px solid #E1E6F2', textAlign: 'center' }}>{dl.total}</td>
+                                  <td style={{ padding: '5px', border: '1px solid #E1E6F2', textAlign: 'center', color: '#0F6B3A', fontWeight: '700' }}>{dl.online}</td>
+                                  <td style={{ padding: '5px', border: '1px solid #E1E6F2', textAlign: 'center', fontWeight: dl.offline > 0 ? '800' : '500', color: dl.offline > 0 ? '#A32626' : '#5A6590', backgroundColor: dl.offline > 0 ? '#FBE3E3' : 'transparent' }}>{dl.offline}</td>
+                                </React.Fragment>
                               );
                             })}
-                            <td
-                              style={{
-                                padding: '10px 16px',
-                                textAlign: 'right',
-                                whiteSpace: 'nowrap',
+                            <td style={{ padding: '5px 8px', border: '1px solid #E1E6F2', textAlign: 'center' }}>
+                              <span style={{
+                                display: 'inline-block',
+                                padding: '2px 9px',
+                                borderRadius: '9999px',
                                 fontWeight: '800',
-                                color: '#14245C',
-                                backgroundColor: isSummaryRow ? '#EEF2FA' : '#F8FAFC'
-                              }}
-                              className="currency-font"
-                            >
-                              {formatCellValue(getParamCumulative(param.param_key, param), param)}
+                                backgroundColor: hasOff ? '#FFF1DD' : '#E4F6EC',
+                                color: hasOff ? '#8A4A00' : '#0F6B3A'
+                              }}>
+                                {ts.online}/{ts.total} · {ts.offline} off
+                              </span>
+                            </td>
+                            <td style={{ padding: '5px 8px', border: '1px solid #E1E6F2', textAlign: 'left', color: '#8A4A00', fontWeight: '600' }}>
+                              {(day.incidents || []).length > 0
+                                ? day.incidents.map((x) => `${x.location_name} (${x.offline_count} off)${x.remark ? `: ${x.remark}` : ''}`).join(' | ')
+                                : '—'}
                             </td>
                           </tr>
                         );
@@ -1347,223 +1139,491 @@ export default function CctvOperationsDashboard({
                     </tbody>
                   </table>
                 </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {/* ========================================================================= */}
-      {/* 4. ATTACHED REFERENCE LINKS & DOCUMENTATION                               */}
-      {/* ========================================================================= */}
-      <div style={{
-        backgroundColor: '#ffffff',
-        borderRadius: '18px',
-        border: '1px solid #E1E6F2',
-        padding: '22px 24px',
-        boxShadow: '0 2px 8px rgba(20, 36, 92, 0.03)',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '16px'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <div style={{
-              width: '40px',
-              height: '40px',
-              borderRadius: '12px',
-              backgroundColor: '#EAF0FF',
-              color: '#2F4BB8',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center'
-            }}>
-              <LinkIcon size={19} />
-            </div>
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <h3 style={{ fontSize: '16px', fontWeight: '800', color: '#14245C', margin: 0 }}>
-                  Attached reference links and documentation
-                </h3>
-                <span style={{
-                  fontSize: '11px',
-                  fontWeight: '700',
-                  padding: '2px 9px',
-                  borderRadius: '9999px',
-                  backgroundColor: '#EAF0FF',
-                  color: '#2F4BB8'
-                }}>
-                  {activeMonthAttachmentsCount} attached
-                </span>
-              </div>
-              <p style={{ fontSize: '12.5px', color: '#64748b', margin: '3px 0 0 0' }}>
-                Verified audit URLs, invoice drives and documentation reference links for {activePeriodObj?.period_label || 'All Months'}
-              </p>
+              )}
             </div>
           </div>
+        );
+      })()}
 
-          <button
-            type="button"
-            onClick={() => onOpenDataEntry?.(activePeriod !== 'all' ? Number(activePeriod) : null)}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              minHeight: '38px',
-              padding: '8px 16px',
-              borderRadius: '10px',
-              fontSize: '12.5px',
-              fontWeight: '800',
-              backgroundColor: '#F5A524',
-              color: '#14245C',
-              border: 'none',
-              cursor: 'pointer'
-            }}
-          >
-            <Paperclip size={14} />
-            <span>Manage attachments in data entry</span>
-          </button>
-        </div>
-
-        {/* Links Table / Empty State */}
-        {loadingAttachments ? (
-          <div style={{ padding: '30px', textAlign: 'center', color: '#64748b', fontSize: '13px' }}>
-            Loading attached reference links...
-          </div>
-        ) : periodAttachments.length === 0 ? (
+      {/* ========================================================================= */}
+      {/* TAB 2 · MONTHLY ENTRIES                                                   */}
+      {/* ========================================================================= */}
+      {activeMainTab === 'entries' && (
+        !loadingEntries && !hasAnyMonthlyEntries ? (
           <div style={{
-            padding: '32px 20px',
-            textAlign: 'center',
-            backgroundColor: '#F7F9FD',
-            borderRadius: '14px',
-            border: '1px dashed #D5DCEE'
+            backgroundColor: '#FFFFFF',
+            borderRadius: '18px',
+            border: '2px dashed #E1E6F2',
+            padding: '44px 24px',
+            textAlign: 'center'
           }}>
-            <Paperclip size={26} color="#94a3b8" style={{ margin: '0 auto 8px auto', display: 'block' }} />
-            <h4 style={{ fontSize: '14px', fontWeight: '700', color: '#14245C', margin: '0 0 4px 0' }}>
-              No reference links attached for this month
-            </h4>
-            <p style={{ fontSize: '12.5px', color: '#64748b', margin: '0 auto 14px auto', maxWidth: '420px' }}>
-              You can attach Google Drive folders, CCTV footage reports, invoice links, or PDF logs in the Data Entry tab.
+            <h2 style={{ fontSize: '17px', fontWeight: '800', color: '#14245C', margin: '0 0 6px 0' }}>
+              No monthly CCTV entries recorded for this period
+            </h2>
+            <p style={{ fontSize: '13px', color: '#5A6590', margin: '0 0 16px 0' }}>
+              Open Data Entry to enter Projects, Complaints, Service requests, PPM, Quality Issues, and Budget values.
             </p>
             <button
               type="button"
-              onClick={() => onOpenDataEntry?.(activePeriod !== 'all' ? Number(activePeriod) : null)}
+              onClick={() => onOpenDataEntry?.(!isAllMonths ? Number(activePeriod) : null)}
               style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                minHeight: '36px',
-                padding: '7px 14px',
-                borderRadius: '8px',
-                fontSize: '12px',
-                fontWeight: '700',
-                backgroundColor: '#14245C',
-                color: '#ffffff',
+                minHeight: '40px',
+                padding: '8px 18px',
+                borderRadius: '10px',
                 border: 'none',
+                backgroundColor: '#14245C',
+                color: '#FFFFFF',
+                fontSize: '13px',
+                fontWeight: '800',
                 cursor: 'pointer'
               }}
             >
-              <LinkIcon size={13} />
-              <span>Attach reference link now</span>
+              Open data entry
             </button>
           </div>
         ) : (
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))',
-            gap: '12px'
-          }}>
-            {periodAttachments.map((att, idx) => {
-              const isWebUrl = att.is_link || att.file_path?.startsWith('http');
-              const targetUrl = att.file_path?.startsWith('http')
-                ? att.file_path
-                : (att.file_path ? `/api/attachments/download/${att.id}` : '#');
-              const attDate = att.created_at ? new Date(att.created_at).toLocaleDateString('en-IN') : (att.uploaded_by || 'Admin');
+          <>
+            {/* 6 KPI CARDS */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '16px' }}>
+              {/* 1. Projects */}
+              <div style={{ backgroundColor: '#FFFFFF', borderRadius: '18px', border: '1px solid #E1E6F2', borderTop: '5px solid #2F4BB8', padding: '18px 20px' }}>
+                <div style={{ fontSize: '11px', fontWeight: '800', letterSpacing: '0.07em', textTransform: 'uppercase', color: '#2F4BB8' }}>Projects</div>
+                <div style={{ fontSize: '26px', fontWeight: '800', color: '#10183A', margin: '6px 0 12px 0' }}>{totalProjects} Total</div>
+                {[
+                  { label: 'Completed', value: completedProjects },
+                  { label: 'In progress', value: inProgressProjects },
+                  { label: 'Total', value: totalProjects }
+                ].map((r) => (
+                  <div key={r.label} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderTop: '1px solid #EDF0F8', fontSize: '12.5px' }}>
+                    <span style={{ color: '#5A6590', fontWeight: '600' }}>{r.label}</span>
+                    <strong style={{ color: '#10183A', fontWeight: '800' }}>{r.value}</strong>
+                  </div>
+                ))}
+              </div>
 
-              return (
-                <div
-                  key={att.id || idx}
-                  style={{
-                    backgroundColor: '#F7F9FD',
-                    borderRadius: '14px',
-                    border: '1px solid #E1E6F2',
-                    padding: '14px 16px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'space-between',
-                    gap: '12px'
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
-                    <div style={{
-                      width: '34px',
-                      height: '34px',
-                      borderRadius: '10px',
-                      backgroundColor: isWebUrl ? '#EAF0FF' : '#E4F6EC',
-                      color: isWebUrl ? '#2F4BB8' : '#0F6B3A',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0
-                    }}>
-                      {isWebUrl ? <LinkIcon size={16} /> : <FileText size={16} />}
-                    </div>
-                    <div style={{ minWidth: 0, flex: 1 }}>
-                      <div style={{ fontSize: '13.5px', fontWeight: '700', color: '#14245C', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {att.file_name}
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '4px', flexWrap: 'wrap' }}>
-                        <span style={{
-                          fontSize: '10.5px',
-                          fontWeight: '700',
-                          padding: '2px 7px',
-                          borderRadius: '6px',
-                          backgroundColor: isWebUrl ? '#EAF0FF' : '#E4F6EC',
-                          color: isWebUrl ? '#2F4BB8' : '#0F6B3A'
-                        }}>
-                          {isWebUrl ? 'Web URL' : 'Uploaded File'}
-                        </span>
-                        <span style={{ fontSize: '11px', color: '#64748b', fontWeight: '600' }}>
-                          {attDate}
-                        </span>
-                      </div>
-                    </div>
+              {/* 2. Complaints & TAT */}
+              <div style={{ backgroundColor: '#FFFFFF', borderRadius: '18px', border: '1px solid #E1E6F2', borderTop: '5px solid #C2304F', padding: '18px 20px' }}>
+                <div style={{ fontSize: '11px', fontWeight: '800', letterSpacing: '0.07em', textTransform: 'uppercase', color: '#C2304F' }}>Complaints &amp; TAT</div>
+                <div style={{ fontSize: '26px', fontWeight: '800', color: '#10183A', margin: '6px 0 12px 0' }}>{totalComplaints} Tickets</div>
+                {[
+                  { label: 'CCTV / Biometric / Flapbarrier', value: `${complaintsCctv} / ${complaintsBio} / ${complaintsFlap}` },
+                  { label: 'Repeated complaints', value: repeatedComplaints },
+                  { label: 'Time taken (Hrs)', value: complaintsTimeHrs.toFixed(1) },
+                  { label: 'Avg TAT (Hrs)', value: `${tatComplaints.toFixed(1)} h` }
+                ].map((r) => (
+                  <div key={r.label} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderTop: '1px solid #EDF0F8', fontSize: '12.5px' }}>
+                    <span style={{ color: '#5A6590', fontWeight: '600' }}>{r.label}</span>
+                    <strong style={{ color: '#10183A', fontWeight: '800' }}>{r.value}</strong>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                    <a
-                      href={targetUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '5px',
-                        minHeight: '34px',
-                        padding: '5px 12px',
-                        borderRadius: '8px',
-                        backgroundColor: '#14245C',
-                        color: '#ffffff',
-                        textDecoration: 'none',
-                        fontSize: '12px',
-                        fontWeight: '700'
-                      }}
-                    >
-                      <span>Visit</span>
-                      <ExternalLink size={12} />
-                    </a>
+                ))}
+              </div>
+
+              {/* 3. Service Requests & TAT */}
+              <div style={{ backgroundColor: '#FFFFFF', borderRadius: '18px', border: '1px solid #E1E6F2', borderTop: '5px solid #0FA3A3', padding: '18px 20px' }}>
+                <div style={{ fontSize: '11px', fontWeight: '800', letterSpacing: '0.07em', textTransform: 'uppercase', color: '#0FA3A3' }}>Service Requests &amp; TAT</div>
+                <div style={{ fontSize: '26px', fontWeight: '800', color: '#10183A', margin: '6px 0 12px 0' }}>{totalServices} Requests</div>
+                {[
+                  { label: 'CCTV / Biometric / Flapbarrier', value: `${serviceCctv} / ${serviceBio} / ${serviceFlap}` },
+                  { label: 'Repeated work', value: repeatedServices },
+                  { label: 'Time taken (Hrs)', value: serviceTimeHrs.toFixed(1) },
+                  { label: 'Avg TAT (Hrs)', value: `${tatServices.toFixed(1)} h` }
+                ].map((r) => (
+                  <div key={r.label} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderTop: '1px solid #EDF0F8', fontSize: '12.5px' }}>
+                    <span style={{ color: '#5A6590', fontWeight: '600' }}>{r.label}</span>
+                    <strong style={{ color: '#10183A', fontWeight: '800' }}>{r.value}</strong>
                   </div>
+                ))}
+              </div>
+
+              {/* 4. PPM */}
+              <div style={{ backgroundColor: '#FFFFFF', borderRadius: '18px', border: '1px solid #E1E6F2', borderTop: '5px solid #18A058', padding: '18px 20px' }}>
+                <div style={{ fontSize: '11px', fontWeight: '800', letterSpacing: '0.07em', textTransform: 'uppercase', color: '#18A058' }}>PPM</div>
+                <div style={{ fontSize: '26px', fontWeight: '800', color: '#10183A', margin: '6px 0 12px 0' }}>{ppmCount} Checks</div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderTop: '1px solid #EDF0F8', fontSize: '12.5px' }}>
+                  <span style={{ color: '#5A6590', fontWeight: '600' }}>Preventive maintenance count</span>
+                  <strong style={{ color: '#10183A', fontWeight: '800' }}>{ppmCount}</strong>
                 </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
+              </div>
+
+              {/* 5. Quality Issues */}
+              <div style={{ backgroundColor: '#FFFFFF', borderRadius: '18px', border: '1px solid #E1E6F2', borderTop: '5px solid #7A4DE0', padding: '18px 20px' }}>
+                <div style={{ fontSize: '11px', fontWeight: '800', letterSpacing: '0.07em', textTransform: 'uppercase', color: '#7A4DE0' }}>Quality Issues</div>
+                <div style={{ fontSize: '26px', fontWeight: '800', color: '#10183A', margin: '6px 0 12px 0' }}>{qualityOpen} Open</div>
+                {[
+                  { label: 'Received', value: qualityReceived },
+                  { label: 'Closed', value: qualityClosed },
+                  { label: 'Open (Received − Closed)', value: qualityOpen }
+                ].map((r) => (
+                  <div key={r.label} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderTop: '1px solid #EDF0F8', fontSize: '12.5px' }}>
+                    <span style={{ color: '#5A6590', fontWeight: '600' }}>{r.label}</span>
+                    <strong style={{ color: '#10183A', fontWeight: '800' }}>{r.value}</strong>
+                  </div>
+                ))}
+              </div>
+
+              {/* 6. Expenses & Budget (Navy Card) */}
+              <div style={{ backgroundColor: '#14245C', color: '#FFFFFF', borderRadius: '18px', border: '1px solid #14245C', borderTop: '5px solid #E8590C', padding: '18px 20px' }}>
+                <div style={{ fontSize: '11px', fontWeight: '800', letterSpacing: '0.07em', textTransform: 'uppercase', color: '#F5A524' }}>Expenses &amp; Budget</div>
+                <div style={{ fontSize: '26px', fontWeight: '800', color: '#F5A524', margin: '6px 0 12px 0' }}>{formatINR(totalExpenses)}</div>
+                {[
+                  { label: 'Material', value: formatINR(materialExpenses) },
+                  { label: 'Labour', value: formatINR(labourExpenses) },
+                  { label: 'Approved budget', value: formatINR(approvedBudget) },
+                  { label: 'Cumulative spent', value: formatINR(cumulativeBudgetSpent) },
+                  { label: 'Balance', value: formatINR(budgetBalance) }
+                ].map((r) => (
+                  <div key={r.label} style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 0', borderTop: '1px solid rgba(255,255,255,0.12)', fontSize: '12px' }}>
+                    <span style={{ color: '#CBD5E1', fontWeight: '600' }}>{r.label}</span>
+                    <strong style={{ color: '#FFFFFF', fontWeight: '800' }}>{r.value}</strong>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {viewMode === 'charts' ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+                {/* Monthly Spend and Trend Stacked Column Chart */}
+                <div style={{ backgroundColor: '#FFFFFF', borderRadius: '18px', border: '1px solid #E1E6F2', padding: '20px 22px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '14px' }}>
+                    <div>
+                      <h2 style={{ fontSize: '16px', fontWeight: '800', color: '#10183A', margin: 0 }}>Monthly spend and trend</h2>
+                      <p style={{ fontSize: '12px', color: '#5A6590', margin: '2px 0 0 0', fontWeight: '600' }}>Material vs Labour stacked expenditure across billing periods</p>
+                    </div>
+                    <div style={{ display: 'flex', gap: '14px', fontSize: '12px', fontWeight: '700' }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                        <span style={{ width: '10px', height: '10px', borderRadius: '3px', backgroundColor: '#14245C' }} /> Material
+                      </span>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                        <span style={{ width: '10px', height: '10px', borderRadius: '3px', backgroundColor: '#F5A524' }} /> Labour
+                      </span>
+                    </div>
+                  </div>
+                  {(() => {
+                    const trendData = periods.map((p) => {
+                      const e = entriesMap[p.id] || {};
+                      const mat = Number(e.material_expenses || 0);
+                      const lab = Number(e.labour_expenses || 0);
+                      return {
+                        id: p.id,
+                        label: p.period_label || p.label,
+                        mat,
+                        lab,
+                        tot: Number(e.total_expenses || (mat + lab)),
+                        isSelected: String(activePeriod) === String(p.id)
+                      };
+                    });
+                    const maxSpend = Math.max(...trendData.map((d) => d.tot), 1);
+                    return (
+                      <div style={{ overflowX: 'auto' }}>
+                        <div
+                          role="img"
+                          aria-label="Monthly spend stacked column chart showing Material and Labour expenses per period"
+                          style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-around', gap: '14px', minWidth: '560px', height: '210px', paddingTop: '24px', borderBottom: '2px solid #E1E6F2' }}
+                        >
+                          {trendData.map((d) => {
+                            const matH = d.mat > 0 ? Math.max(6, Math.round((d.mat / maxSpend) * 145)) : 0;
+                            const labH = d.lab > 0 ? Math.max(6, Math.round((d.lab / maxSpend) * 145)) : 0;
+                            return (
+                              <div key={d.id} style={{ flex: '1 1 0', maxWidth: '76px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
+                                <span style={{ fontSize: '11px', fontWeight: '800', color: '#10183A', whiteSpace: 'nowrap' }}>{formatINR(d.tot)}</span>
+                                <div style={{
+                                  width: '44px',
+                                  display: 'flex',
+                                  flexDirection: 'column-reverse',
+                                  borderRadius: '8px 8px 0 0',
+                                  overflow: 'hidden',
+                                  outline: d.isSelected ? '2px solid #2F4BB8' : 'none',
+                                  outlineOffset: '2px'
+                                }}>
+                                  <div style={{ height: `${matH}px`, backgroundColor: '#14245C' }} title={`Material: ${formatINR(d.mat)}`} />
+                                  <div style={{ height: `${labH}px`, backgroundColor: '#F5A524' }} title={`Labour: ${formatINR(d.lab)}`} />
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-around', gap: '14px', minWidth: '560px', paddingTop: '8px' }}>
+                          {trendData.map((d) => (
+                            <div key={`lbl-${d.id}`} style={{ flex: '1 1 0', maxWidth: '76px', textAlign: 'center', fontSize: '11.5px', fontWeight: d.isSelected ? '800' : '600', color: d.isSelected ? '#2F4BB8' : '#5A6590' }}>
+                              {d.label}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </div>
+
+                {/* 7 Domain Cards */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))', gap: '16px' }}>
+                  {domainConfigs.map((dom) => {
+                    const domainParams = filteredParameters.filter((p) => p.section === dom.section);
+                    if (domainParams.length === 0) return null;
+                    const theme = DOMAIN_COLORS[dom.section] || { hex: '#14245C', bg: '#F3F5FA' };
+
+                    return (
+                      <div key={dom.section} style={{ backgroundColor: '#FFFFFF', borderRadius: '18px', border: '1px solid #E1E6F2', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+                        <div style={{
+                          padding: '14px 18px',
+                          backgroundColor: theme.bg,
+                          borderLeft: `6px solid ${theme.hex}`,
+                          borderBottom: '1px solid #E1E6F2',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center'
+                        }}>
+                          <div style={{ fontSize: '14.5px', fontWeight: '800', color: '#10183A' }}>
+                            {dom.num} · {dom.title}
+                          </div>
+                          <span style={{ fontSize: '12px', fontWeight: '800', color: theme.hex }}>{dom.summary}</span>
+                        </div>
+
+                        <div style={{ padding: '18px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                          {dom.section === 'Projects' && (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '18px', flexWrap: 'wrap' }}>
+                              <SvgDonut
+                                centerTop={String(totalProjects)}
+                                centerBottom="Projects"
+                                ariaLabel={`Projects donut: ${completedProjects} completed, ${inProgressProjects} in progress`}
+                                segments={[
+                                  { label: 'Completed', value: completedProjects, color: '#18A058' },
+                                  { label: 'In progress', value: inProgressProjects, color: '#2F4BB8' }
+                                ]}
+                              />
+                              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', flex: 1 }}>
+                                <div style={{ padding: '10px', borderRadius: '10px', backgroundColor: '#E4F6EC' }}>
+                                  <div style={{ fontSize: '11px', fontWeight: '700', color: '#0F6B3A' }}>Completed</div>
+                                  <div style={{ fontSize: '20px', fontWeight: '800', color: '#0F6B3A' }}>{completedProjects}</div>
+                                </div>
+                                <div style={{ padding: '10px', borderRadius: '10px', backgroundColor: '#EAF0FF' }}>
+                                  <div style={{ fontSize: '11px', fontWeight: '700', color: '#2F4BB8' }}>In Progress</div>
+                                  <div style={{ fontSize: '20px', fontWeight: '800', color: '#2F4BB8' }}>{inProgressProjects}</div>
+                                </div>
+                              </div>
+                            </div>
+                          )}
+
+                          {dom.section === 'Expenses' && (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '18px', flexWrap: 'wrap' }}>
+                              <SvgDonut
+                                centerTop={formatINR(totalExpenses)}
+                                centerBottom="Total"
+                                ariaLabel={`Expenses donut: Material ${formatINR(materialExpenses)}, Labour ${formatINR(labourExpenses)}`}
+                                segments={[
+                                  { label: 'Material', value: materialExpenses, color: '#14245C' },
+                                  { label: 'Labour', value: labourExpenses, color: '#E5A100' }
+                                ]}
+                              />
+                              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', flex: 1 }}>
+                                <div style={{ padding: '10px', borderRadius: '10px', backgroundColor: '#F3F5FA' }}>
+                                  <div style={{ fontSize: '11px', fontWeight: '700', color: '#5A6590' }}>Material</div>
+                                  <div style={{ fontSize: '16px', fontWeight: '800', color: '#14245C' }}>{formatINR(materialExpenses)}</div>
+                                </div>
+                                <div style={{ padding: '10px', borderRadius: '10px', backgroundColor: '#FFF7E0' }}>
+                                  <div style={{ fontSize: '11px', fontWeight: '700', color: '#8A4A00' }}>Labour</div>
+                                  <div style={{ fontSize: '16px', fontWeight: '800', color: '#8A4A00' }}>{formatINR(labourExpenses)}</div>
+                                </div>
+                              </div>
+                            </div>
+                          )}
+
+                          {(dom.section === 'Complaints' || dom.section === 'Service request') && (() => {
+                            const items = dom.section === 'Complaints'
+                              ? [
+                                  { label: 'CCTV', val: complaintsCctv, color: '#C2304F' },
+                                  { label: 'Biometric', val: complaintsBio, color: '#2F4BB8' },
+                                  { label: 'Flapbarrier', val: complaintsFlap, color: '#E5A100' }
+                                ]
+                              : [
+                                  { label: 'CCTV', val: serviceCctv, color: '#0FA3A3' },
+                                  { label: 'Biometric', val: serviceBio, color: '#2F4BB8' },
+                                  { label: 'Flapbarrier', val: serviceFlap, color: '#18A058' }
+                                ];
+                            const maxV = Math.max(...items.map((x) => x.val), 1);
+                            return (
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                                {items.map((it) => (
+                                  <div key={it.label} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontWeight: '700' }}>
+                                      <span>{it.label}</span>
+                                      <strong>{it.val}</strong>
+                                    </div>
+                                    <div style={{ height: '9px', borderRadius: '9999px', backgroundColor: '#EDF0F8', overflow: 'hidden' }}>
+                                      <div style={{ width: `${Math.round((it.val / maxV) * 100)}%`, height: '100%', backgroundColor: it.color, borderRadius: '9999px' }} />
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            );
+                          })()}
+
+                          {dom.section === 'PPM' && (() => {
+                            const ppmRows = periods.map((p) => ({
+                              label: p.period_label || p.label,
+                              val: Number((entriesMap[p.id] || {}).ppm_count || 0)
+                            }));
+                            const maxP = Math.max(...ppmRows.map((x) => x.val), 1);
+                            return (
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                {ppmRows.map((pr) => (
+                                  <div key={pr.label} style={{ display: 'grid', gridTemplateColumns: '110px 1fr 48px', alignItems: 'center', gap: '10px', fontSize: '12px' }}>
+                                    <span style={{ fontWeight: '700', color: '#5A6590' }}>{pr.label}</span>
+                                    <div style={{ height: '9px', borderRadius: '9999px', backgroundColor: '#EDF0F8', overflow: 'hidden' }}>
+                                      <div style={{ width: `${Math.round((pr.val / maxP) * 100)}%`, height: '100%', backgroundColor: '#18A058', borderRadius: '9999px' }} />
+                                    </div>
+                                    <strong style={{ textAlign: 'right', color: '#10183A' }}>{pr.val}</strong>
+                                  </div>
+                                ))}
+                              </div>
+                            );
+                          })()}
+
+                          {dom.section === 'Quality Issues' && (() => {
+                            const pct = qualityReceived > 0 ? Math.round((qualityClosed / qualityReceived) * 100) : 100;
+                            return (
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', fontWeight: '700' }}>
+                                  <span>Closed vs Received</span>
+                                  <span>{qualityClosed} / {qualityReceived} ({pct}%)</span>
+                                </div>
+                                <div style={{ height: '12px', borderRadius: '9999px', backgroundColor: '#EDF0F8', overflow: 'hidden' }}>
+                                  <div style={{ width: `${Math.min(100, pct)}%`, height: '100%', backgroundColor: '#7A4DE0', borderRadius: '9999px' }} />
+                                </div>
+                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
+                                  <div style={{ padding: '8px', borderRadius: '8px', backgroundColor: '#F3F5FA', textAlign: 'center' }}><div style={{ fontSize: '11px', color: '#5A6590' }}>Received</div><strong>{qualityReceived}</strong></div>
+                                  <div style={{ padding: '8px', borderRadius: '8px', backgroundColor: '#E4F6EC', textAlign: 'center' }}><div style={{ fontSize: '11px', color: '#0F6B3A' }}>Closed</div><strong>{qualityClosed}</strong></div>
+                                  <div style={{ padding: '8px', borderRadius: '8px', backgroundColor: '#FFF1DD', textAlign: 'center' }}><div style={{ fontSize: '11px', color: '#8A4A00' }}>Open</div><strong>{qualityOpen}</strong></div>
+                                </div>
+                              </div>
+                            );
+                          })()}
+
+                          {dom.section === 'Budget Tracking' && (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', fontWeight: '700' }}>
+                                <span>Spent vs Approved</span>
+                                <span>{formatINR(cumulativeBudgetSpent)} / {formatINR(approvedBudget)} ({spentPercent}%)</span>
+                              </div>
+                              <div style={{ height: '12px', borderRadius: '9999px', backgroundColor: '#EDF0F8', overflow: 'hidden' }}>
+                                <div style={{ width: `${Math.min(100, Number(spentPercent) || 0)}%`, height: '100%', backgroundColor: '#E8590C', borderRadius: '9999px' }} />
+                              </div>
+                              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
+                                <div style={{ padding: '8px', borderRadius: '8px', backgroundColor: '#F3F5FA', textAlign: 'center' }}><div style={{ fontSize: '11px', color: '#5A6590' }}>Approved</div><strong>{formatINR(approvedBudget)}</strong></div>
+                                <div style={{ padding: '8px', borderRadius: '8px', backgroundColor: '#FFF0E6', textAlign: 'center' }}><div style={{ fontSize: '11px', color: '#E8590C' }}>Spent</div><strong>{formatINR(cumulativeBudgetSpent)}</strong></div>
+                                <div style={{ padding: '8px', borderRadius: '8px', backgroundColor: '#E4F6EC', textAlign: 'center' }}><div style={{ fontSize: '11px', color: '#0F6B3A' }}>Balance</div><strong>{formatINR(budgetBalance)}</strong></div>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              /* TABLES VIEW */
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                {domainConfigs.map((dom) => {
+                  const domainParams = filteredParameters.filter((p) => p.section === dom.section);
+                  if (domainParams.length === 0) return null;
+                  return (
+                    <div key={`tbl-${dom.section}`} style={{ backgroundColor: '#FFFFFF', borderRadius: '18px', border: '1px solid #E1E6F2', overflow: 'hidden' }}>
+                      <div style={{ padding: '14px 20px', backgroundColor: '#F8FAFC', borderBottom: '1px solid #E1E6F2' }}>
+                        <h2 style={{ fontSize: '15.5px', fontWeight: '800', color: '#14245C', margin: 0 }}>
+                          {dom.num} · {dom.title}
+                        </h2>
+                      </div>
+                      <div style={{ overflowX: 'auto' }}>
+                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px', minWidth: '820px' }}>
+                          <thead>
+                            <tr style={{ backgroundColor: '#14245C', color: '#FFFFFF' }}>
+                              <th style={{ padding: '11px 10px', width: '60px', textAlign: 'center' }}>S.No</th>
+                              <th style={{ padding: '11px 14px', textAlign: 'left', minWidth: '220px' }}>Parameter</th>
+                              <th style={{ padding: '11px 10px', width: '80px', textAlign: 'center' }}>Unit</th>
+                              {periods.map((p) => {
+                                const isCurrent = String(activePeriod) === String(p.id);
+                                return (
+                                  <th key={p.id} style={{ padding: '11px 12px', textAlign: 'right', backgroundColor: isCurrent ? '#2F4BB8' : '#14245C' }}>
+                                    {p.period_label || p.label}
+                                  </th>
+                                );
+                              })}
+                              <th style={{ padding: '11px 14px', textAlign: 'right', backgroundColor: '#10183A', color: '#F5A524' }}>
+                                Total / Latest
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {domainParams.map((param, idx) => {
+                              const isFx = !!param.formula;
+                              const cumVal = getParamCumulative(param.param_key);
+                              return (
+                                <tr key={param.param_key || idx} style={{ borderBottom: '1px solid #E1E6F2', backgroundColor: isFx ? '#EAF0FF' : (idx % 2 === 0 ? '#FFFFFF' : '#F8FAFC') }}>
+                                  <td style={{ padding: '9px 10px', textAlign: 'center', fontWeight: '700', color: '#5A6590' }}>{param.s_no || '—'}</td>
+                                  <td style={{ padding: '9px 14px', fontWeight: param.is_bold || isFx ? '800' : '600', color: '#10183A' }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
+                                      <span>{param.param_name}</span>
+                                      {isFx && (
+                                        <span style={{ fontSize: '10px', fontWeight: '800', padding: '1px 6px', borderRadius: '5px', backgroundColor: '#EFE9FB', color: '#5B34B5' }}>
+                                          fx
+                                        </span>
+                                      )}
+                                    </div>
+                                  </td>
+                                  <td style={{ padding: '9px 10px', textAlign: 'center', color: '#5A6590', fontWeight: '600' }}>{param.unit || '—'}</td>
+                                  {periods.map((p) => {
+                                    const isCurrent = String(activePeriod) === String(p.id);
+                                    const raw = (entriesMap[p.id] || {})[param.param_key];
+                                    const formatted = formatCellValue(raw, param);
+                                    return (
+                                      <td
+                                        key={`${p.id}-${param.param_key}`}
+                                        style={{
+                                          padding: '9px 12px',
+                                          textAlign: 'right',
+                                          fontWeight: formatted === '—' ? '400' : '700',
+                                          color: formatted === '—' ? '#8A94B8' : '#10183A',
+                                          backgroundColor: isCurrent ? 'rgba(47, 75, 184, 0.08)' : 'transparent'
+                                        }}
+                                      >
+                                        {formatted}
+                                      </td>
+                                    );
+                                  })}
+                                  <td style={{ padding: '9px 14px', textAlign: 'right', fontWeight: '800', color: '#14245C', backgroundColor: '#F3F5FA' }}>
+                                    {formatCellValue(cumVal, param)}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </>
+        )
+      )}
+
+      {/* ========================================================================= */}
+      {/* BOTTOM SECTIONS (SHOWN ON BOTH TABS)                                      */}
+      {/* ========================================================================= */}
+      <MonthlyAttachmentsDashboardSection
+        module="cctv"
+        periodId={isAllMonths ? 'all' : (activePeriodObj?.id || activePeriod)}
+        periodLabel={isAllMonths ? 'All Months' : (activePeriodObj?.period_label || 'Selected Month')}
+        periods={periods}
+        currentUser={null}
+        onRefresh={() => { fetchPeriodAttachments(); onRefreshAttachments?.(); }}
+      />
 
       <DashboardRemarksBanner
         title="CCTV Operational Remarks & Notes"
         remarks={extractPeriodRecordRemarks(entriesMap, periods, activePeriod)}
       />
-
     </div>
   );
 }
