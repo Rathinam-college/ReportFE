@@ -34,6 +34,23 @@ const computeReportTotals = (row) => {
   return { total_score: sum, score_pct: pct };
 };
 
+const getDepartmentMaxScore = (dept) => {
+  const d = String(dept || '').trim().toLowerCase();
+  if (!d) return null;
+  if (d.includes('kpm')) return 800;
+  if (d.includes('rps')) return 1000;
+  if (d.includes('rcas')) return 900;
+  if (d.includes('rtc')) return 900;
+  if (d.includes('pharmacy')) return 800;
+  if (d.includes('physio')) return 800;
+  if (d.includes('tips')) return 100;
+  if (d.includes('zia')) return 800;
+  if (d === 'hr' || d.startsWith('hr ')) return 100;
+  if (d.includes('store') || d.includes('sotre')) return 100;
+  if (d.includes('it') && d.includes('cctv')) return 100;
+  return null;
+};
+
 export default function AuditSpreadsheetEntry({
   activePeriodObj,
   computedMatrix,
@@ -573,6 +590,7 @@ export default function AuditSpreadsheetEntry({
                     <tr><td colSpan={17} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No rows yet. Click "+ Add Row" to add departments.</td></tr>
                   ) : naReportRows.map((row, idx) => {
                     const calc = computeReportTotals(row);
+                    const maxScore = getDepartmentMaxScore(row.department);
                     return (
                       <tr key={idx} style={{ borderBottom: '1px solid #E1E6F2' }}>
                         <td style={{ padding: '6px 8px', textAlign: 'center', fontWeight: '700' }}>{idx + 1}</td>
@@ -593,8 +611,8 @@ export default function AuditSpreadsheetEntry({
                             />
                           </td>
                         ))}
-                        <td style={{ padding: '6px 8px', textAlign: 'right', fontWeight: '800', color: calc.total_score > 0 ? '#14245C' : '#94a3b8', backgroundColor: '#FFFDF5' }}>
-                          {calc.total_score > 0 ? calc.total_score : '—'}
+                        <td style={{ padding: '6px 8px', textAlign: 'right', fontWeight: '800', color: calc.total_score > 0 ? '#14245C' : '#94a3b8', backgroundColor: '#FFFDF5', whiteSpace: 'nowrap' }}>
+                          {calc.total_score > 0 ? (maxScore ? `${calc.total_score} / ${maxScore}` : calc.total_score) : '—'}
                         </td>
                         <td style={{ padding: '6px 8px', textAlign: 'right', fontWeight: '800', color: calc.score_pct > 0 ? '#0F6B3A' : '#94a3b8', backgroundColor: '#FFFDF5' }}>
                           {calc.score_pct > 0 ? `${calc.score_pct}%` : '—'}

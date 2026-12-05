@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { ClipboardCheck, ArrowUpRight, RefreshCw, Search, CheckCircle2, AlertTriangle, Calendar, FileCheck } from 'lucide-react';
 import MonthlyAttachmentsDashboardSection from '../../../components/attachments/MonthlyAttachmentsDashboardSection';
-import DashboardRemarksBanner from '../../../components/common/DashboardRemarksBanner';
 
 const SCORE_COLS = [
   { key: 'admin_score', label: 'ADMIN' },
@@ -15,6 +14,23 @@ const SCORE_COLS = [
   { key: 'sick_bay', label: 'Sick Bay' },
   { key: 'library', label: 'Library' }
 ];
+
+const getDepartmentMaxScore = (dept) => {
+  const d = String(dept || '').trim().toLowerCase();
+  if (!d) return null;
+  if (d.includes('kpm')) return 800;
+  if (d.includes('rps')) return 1000;
+  if (d.includes('rcas')) return 900;
+  if (d.includes('rtc')) return 900;
+  if (d.includes('pharmacy')) return 800;
+  if (d.includes('physio')) return 800;
+  if (d.includes('tips')) return 100;
+  if (d.includes('zia')) return 800;
+  if (d === 'hr' || d.startsWith('hr ')) return 100;
+  if (d.includes('store') || d.includes('sotre')) return 100;
+  if (d.includes('it') && d.includes('cctv')) return 100;
+  return null;
+};
 
 export default function AuditOperationsDashboard({
   periods = [],
@@ -419,7 +435,6 @@ export default function AuditOperationsDashboard({
                             <tr style={{ backgroundColor: '#14245C', color: '#ffffff' }}>
                               <th style={{ padding: '11px 8px', width: '55px', textAlign: 'center' }}>Sl.no</th>
                               <th style={{ padding: '11px 12px', textAlign: 'left', minWidth: '210px' }}>Department / function</th>
-                              <th style={{ padding: '11px 12px', textAlign: 'left', minWidth: '170px' }}>Auditee(s)</th>
                               {periods.map((p, pIdx) => {
                                 const isLatest = pIdx === periods.length - 1;
                                 return (
@@ -449,24 +464,26 @@ export default function AuditOperationsDashboard({
                           <tbody>
                             {deptList.length === 0 ? (
                               <tr>
-                                <td colSpan={periods.length + 4} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>
+                                <td colSpan={periods.length + 3} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>
                                   No Non-Academic Audit Report entries recorded.
                                 </td>
                               </tr>
                             ) : deptList.map((dept, i) => {
                               let rowTotal = 0;
+                              let rowMaxTotal = 0;
                               let rowHasAny = false;
+                              const maxScore = getDepartmentMaxScore(dept.department);
                               return (
                                 <tr key={dept.department || i} style={{ borderBottom: '1px solid #E1E6F2', backgroundColor: i % 2 === 0 ? '#ffffff' : '#F8FAFC' }}>
                                   <td style={{ padding: '9px 8px', textAlign: 'center', fontWeight: '700' }}>{dept.s_no || i + 1}</td>
                                   <td style={{ padding: '9px 12px', fontWeight: '700', color: '#14245C' }}>{dept.department}</td>
-                                  <td style={{ padding: '9px 12px', color: '#475569' }}>{dept.auditees || '—'}</td>
                                   {periods.map((p, pIdx) => {
                                     const rec = dept.byPeriod[String(p.id)];
                                     const entered = rec && isReportRowEntered(rec);
                                     const score = entered ? Number(rec.total_score || 0) : 0;
                                     if (entered) {
                                       rowTotal += score;
+                                      if (maxScore) rowMaxTotal += maxScore;
                                       rowHasAny = true;
                                     }
                                     const isLatest = pIdx === periods.length - 1;
@@ -482,12 +499,16 @@ export default function AuditOperationsDashboard({
                                           borderLeft: '1px solid #E1E6F2'
                                         }}
                                       >
-                                        {entered ? `${score} (${rec.score_pct}%)` : '—'}
+                                        {entered
+                                          ? (maxScore ? `${score} / ${maxScore} (${rec.score_pct}%)` : `${score} (${rec.score_pct}%)`)
+                                          : '—'}
                                       </td>
                                     );
                                   })}
-                                  <td style={{ padding: '9px 12px', textAlign: 'right', fontWeight: '800', color: rowHasAny ? '#14245C' : '#94a3b8', backgroundColor: '#F3F5FA', borderLeft: '1px solid #E1E6F2' }}>
-                                    {rowHasAny ? rowTotal.toLocaleString('en-IN') : '—'}
+                                  <td style={{ padding: '9px 12px', textAlign: 'right', fontWeight: '800', color: rowHasAny ? '#14245C' : '#94a3b8', backgroundColor: '#F3F5FA', borderLeft: '1px solid #E1E6F2', whiteSpace: 'nowrap' }}>
+                                    {rowHasAny
+                                      ? (rowMaxTotal > 0 ? `${rowTotal.toLocaleString('en-IN')} / ${rowMaxTotal.toLocaleString('en-IN')}` : rowTotal.toLocaleString('en-IN'))
+                                      : '—'}
                                   </td>
                                 </tr>
                               );
@@ -495,29 +516,38 @@ export default function AuditOperationsDashboard({
                           </tbody>
                           <tfoot>
                             <tr style={{ backgroundColor: '#14245C', color: '#ffffff', fontWeight: '800' }}>
-                              <td colSpan={3} style={{ padding: '11px 12px', textAlign: 'left' }}>Total</td>
+                              <td colSpan={2} style={{ padding: '11px 12px', textAlign: 'left' }}>Total</td>
                               {(() => {
                                 let grandTotal = 0;
+                                let grandMaxTotal = 0;
                                 const cells = periods.map((p) => {
                                   let mSum = 0;
+                                  let mMaxSum = 0;
                                   let mHasAny = false;
                                   deptList.forEach((dept) => {
                                     const rec = dept.byPeriod[String(p.id)];
                                     if (rec && isReportRowEntered(rec)) {
                                       mSum += Number(rec.total_score || 0);
+                                      const ms = getDepartmentMaxScore(dept.department);
+                                      if (ms) mMaxSum += ms;
                                       mHasAny = true;
                                     }
                                   });
                                   grandTotal += mSum;
+                                  grandMaxTotal += mMaxSum;
                                   return (
-                                    <td key={`na-tot-${p.id}`} style={{ padding: '11px 12px', textAlign: 'center', color: '#F5A524', borderLeft: '1px solid rgba(255,255,255,0.12)' }}>
-                                      {mHasAny ? mSum.toLocaleString('en-IN') : '—'}
+                                    <td key={`na-tot-${p.id}`} style={{ padding: '11px 12px', textAlign: 'center', color: '#F5A524', borderLeft: '1px solid rgba(255,255,255,0.12)', whiteSpace: 'nowrap' }}>
+                                      {mHasAny
+                                        ? (mMaxSum > 0 ? `${mSum.toLocaleString('en-IN')} / ${mMaxSum.toLocaleString('en-IN')}` : mSum.toLocaleString('en-IN'))
+                                        : '—'}
                                     </td>
                                   );
                                 });
                                 cells.push(
-                                  <td key="na-grand-tot" style={{ padding: '11px 12px', textAlign: 'right', color: '#F5A524', backgroundColor: '#10183A', borderLeft: '1px solid rgba(255,255,255,0.15)' }}>
-                                    {grandTotal > 0 ? grandTotal.toLocaleString('en-IN') : '—'}
+                                  <td key="na-grand-tot" style={{ padding: '11px 12px', textAlign: 'right', color: '#F5A524', backgroundColor: '#10183A', borderLeft: '1px solid rgba(255,255,255,0.15)', whiteSpace: 'nowrap' }}>
+                                    {grandTotal > 0
+                                      ? (grandMaxTotal > 0 ? `${grandTotal.toLocaleString('en-IN')} / ${grandMaxTotal.toLocaleString('en-IN')}` : grandTotal.toLocaleString('en-IN'))
+                                      : '—'}
                                   </td>
                                 );
                                 return cells;
@@ -544,6 +574,7 @@ export default function AuditOperationsDashboard({
                             <tr><td colSpan={showCategoryScores ? 16 : 6} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No Non-Academic Audit Report entries recorded for this period.</td></tr>
                           ) : filterByDept(summaryData.non_academic_report).map((r, i) => {
                             const hasScore = isReportRowEntered(r);
+                            const maxScore = getDepartmentMaxScore(r.department);
                             const pctNum = Number(r.score_pct || 0);
                             const barColor = !hasScore ? '#64748b' : (pctNum >= 90 ? '#0F6B3A' : (pctNum >= 70 ? '#8A4A00' : '#A32626'));
                             const pillBg = !hasScore ? '#F3F5FA' : (pctNum >= 90 ? '#E4F6EC' : (pctNum >= 70 ? '#FFF1DD' : '#FBE3E3'));
@@ -553,8 +584,8 @@ export default function AuditOperationsDashboard({
                                 <td style={{ padding: '9px 10px', fontWeight: '700', color: '#14245C' }}>{r.department}</td>
                                 <td style={{ padding: '9px 10px', color: '#475569' }}>{r.auditees || '—'}</td>
                                 {showCategoryScores && SCORE_COLS.map((c) => <td key={c.key} style={{ padding: '9px 6px', textAlign: 'center', fontWeight: '600' }}>{r[c.key] || '—'}</td>)}
-                                <td style={{ padding: '9px 10px', textAlign: 'right', fontWeight: '800', color: hasScore ? '#14245C' : '#94a3b8' }}>
-                                  {hasScore ? r.total_score : '—'}
+                                <td style={{ padding: '9px 10px', textAlign: 'right', fontWeight: '800', color: hasScore ? '#14245C' : '#94a3b8', whiteSpace: 'nowrap' }}>
+                                  {hasScore ? (maxScore ? `${r.total_score} / ${maxScore}` : r.total_score) : '—'}
                                 </td>
                                 <td style={{ padding: '9px 12px' }}>
                                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -598,7 +629,7 @@ export default function AuditOperationsDashboard({
                         <tr style={{ backgroundColor: '#14245C', color: '#ffffff' }}>
                           <th style={{ padding: '10px 8px' }}>Sl.no</th>
                           <th style={{ padding: '10px 10px', textAlign: 'left' }}>Department / function</th>
-                          <th style={{ padding: '10px 10px', textAlign: 'left' }}>Auditee(s)</th>
+                          {!isAllMonths && <th style={{ padding: '10px 10px', textAlign: 'left' }}>Auditee(s)</th>}
                           <th style={{ padding: '10px 10px', textAlign: 'left' }}>Planned date</th>
                           <th style={{ padding: '10px 10px', textAlign: 'left' }}>Time</th>
                           <th style={{ padding: '10px 10px', textAlign: 'left' }}>Auditor(s)</th>
@@ -608,7 +639,7 @@ export default function AuditOperationsDashboard({
                       </thead>
                       <tbody>
                         {filterByDept(summaryData.non_academic_schedule).length === 0 ? (
-                          <tr><td colSpan={8} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No Audit Schedule entries recorded for this period.</td></tr>
+                          <tr><td colSpan={isAllMonths ? 7 : 8} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No Audit Schedule entries recorded for this period.</td></tr>
                         ) : filterByDept(summaryData.non_academic_schedule).map((r, i) => {
                           const hasSch = isScheduleRowEntered(r);
                           const st = hasSch ? getStatusStyle(r.status) : { bg: '#F3F5FA', color: '#64748b' };
@@ -616,7 +647,7 @@ export default function AuditOperationsDashboard({
                             <tr key={r.id || i} style={{ borderBottom: '1px solid #E1E6F2' }}>
                               <td style={{ padding: '9px 8px', textAlign: 'center', fontWeight: '700' }}>{r.s_no || i + 1}</td>
                               <td style={{ padding: '9px 10px', fontWeight: '700', color: '#14245C' }}>{r.department}</td>
-                              <td style={{ padding: '9px 10px', color: '#475569' }}>{r.auditees || '—'}</td>
+                              {!isAllMonths && <td style={{ padding: '9px 10px', color: '#475569' }}>{r.auditees || '—'}</td>}
                               <td style={{ padding: '9px 10px' }}>{r.planned_date || '—'}</td>
                               <td style={{ padding: '9px 10px' }}>{r.time_slot || '—'}</td>
                               <td style={{ padding: '9px 10px' }}>{r.auditors || '—'}</td>
@@ -842,25 +873,6 @@ export default function AuditOperationsDashboard({
           )}
         </div>
       </div>
-
-      {/* Audit Remarks (shown only when remarks exist) */}
-      {(() => {
-        const auditRemarks = [
-          ...summaryData.non_academic_report
-            .filter((r) => String(r.remarks || '').trim() !== '')
-            .map((r) => ({ label: `NA Report — ${r.department}`, text: r.remarks })),
-          ...summaryData.non_academic_schedule
-            .filter((r) => String(r.remarks || '').trim() !== '')
-            .map((r) => ({ label: `Schedule — ${r.department}`, text: r.remarks })),
-          ...filledNcs
-            .filter((r) => String(r.remarks || '').trim() !== '')
-            .map((r) => ({ label: `${r.nc_no || 'NC'} — ${r.department}`, text: r.remarks })),
-          ...summaryData.internal_report
-            .filter((r) => String(r.remarks || '').trim() !== '')
-            .map((r) => ({ label: `Internal Audit — ${r.department}`, text: r.remarks }))
-        ];
-        return <DashboardRemarksBanner title="Audit Remarks & Notes" remarks={auditRemarks} />;
-      })()}
 
       {/* Supporting Attachments & Bills */}
       <MonthlyAttachmentsDashboardSection
