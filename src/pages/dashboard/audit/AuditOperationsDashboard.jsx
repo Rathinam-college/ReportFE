@@ -626,44 +626,162 @@ export default function AuditOperationsDashboard({
                     </div>
                   </div>
                   <div style={{ overflowX: 'auto' }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px', minWidth: '900px' }}>
-                      <thead>
-                        <tr style={{ backgroundColor: '#14245C', color: '#ffffff' }}>
-                          <th style={{ padding: '10px 8px' }}>Sl.no</th>
-                          <th style={{ padding: '10px 10px', textAlign: 'left' }}>Department / function</th>
-                          {!isAllMonths && <th style={{ padding: '10px 10px', textAlign: 'left' }}>Auditee(s)</th>}
-                          <th style={{ padding: '10px 10px', textAlign: 'left' }}>Planned date</th>
-                          <th style={{ padding: '10px 10px', textAlign: 'left' }}>Time</th>
-                          <th style={{ padding: '10px 10px', textAlign: 'left' }}>Auditor(s)</th>
-                          <th style={{ padding: '10px 10px', textAlign: 'left' }}>Status as on date</th>
-                          <th style={{ padding: '10px 10px', textAlign: 'left' }}>Remarks</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {filterByDept(summaryData.non_academic_schedule).length === 0 ? (
-                          <tr><td colSpan={isAllMonths ? 7 : 8} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No Audit Schedule entries recorded for this period.</td></tr>
-                        ) : filterByDept(summaryData.non_academic_schedule).map((r, i) => {
-                          const hasSch = isScheduleRowEntered(r);
-                          const st = hasSch ? getStatusStyle(r.status) : { bg: '#F3F5FA', color: '#64748b' };
-                          return (
-                            <tr key={r.id || i} style={{ borderBottom: '1px solid #E1E6F2' }}>
-                              <td style={{ padding: '9px 8px', textAlign: 'center', fontWeight: '700' }}>{r.s_no || i + 1}</td>
-                              <td style={{ padding: '9px 10px', fontWeight: '700', color: '#14245C' }}>{r.department}</td>
-                              {!isAllMonths && <td style={{ padding: '9px 10px', color: '#475569' }}>{r.auditees || '—'}</td>}
-                              <td style={{ padding: '9px 10px' }}>{r.planned_date || '—'}</td>
-                              <td style={{ padding: '9px 10px' }}>{r.time_slot || '—'}</td>
-                              <td style={{ padding: '9px 10px' }}>{r.auditors || '—'}</td>
-                              <td style={{ padding: '9px 10px' }}>
-                                <span style={{ padding: '3px 10px', borderRadius: '999px', fontSize: '11.5px', fontWeight: '700', backgroundColor: st.bg, color: st.color }}>
-                                  {hasSch ? (r.status || 'Pending') : '—'}
-                                </span>
-                              </td>
-                              <td style={{ padding: '9px 10px', color: '#475569' }}>{r.remarks || '—'}</td>
+                    {isAllMonths && periods.length > 0 ? (() => {
+                      const allSchRows = filterByDept(summaryData.non_academic_schedule);
+                      const deptMap = new Map();
+                      allSchRows.forEach((r) => {
+                        const key = String(r.department || '').trim();
+                        if (!key) return;
+                        if (!deptMap.has(key)) {
+                          deptMap.set(key, {
+                            s_no: r.s_no,
+                            department: key,
+                            byPeriod: {}
+                          });
+                        }
+                        deptMap.get(key).byPeriod[String(r.period_id)] = r;
+                      });
+                      const deptList = Array.from(deptMap.values()).sort((a, b) => Number(a.s_no || 0) - Number(b.s_no || 0));
+
+                      return (
+                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px', minWidth: '880px' }}>
+                          <thead>
+                            <tr style={{ backgroundColor: '#14245C', color: '#ffffff' }}>
+                              <th style={{ padding: '11px 8px', width: '55px', textAlign: 'center' }}>Sl.no</th>
+                              <th style={{ padding: '11px 12px', textAlign: 'left', minWidth: '210px' }}>Department / function</th>
+                              {periods.map((p, pIdx) => {
+                                const isLatest = pIdx === periods.length - 1;
+                                return (
+                                  <th
+                                    key={p.id}
+                                    onClick={() => setActivePeriod(String(p.id))}
+                                    style={{
+                                      padding: '11px 12px',
+                                      textAlign: 'center',
+                                      minWidth: '125px',
+                                      backgroundColor: isLatest ? '#1E3A8A' : '#14245C',
+                                      color: isLatest ? '#F5A524' : '#ffffff',
+                                      borderLeft: '1px solid rgba(255,255,255,0.1)',
+                                      cursor: 'pointer'
+                                    }}
+                                    title={`Click to view ${p.period_label}`}
+                                  >
+                                    {p.period_label}
+                                  </th>
+                                );
+                              })}
                             </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
+                          </thead>
+                          <tbody>
+                            {deptList.length === 0 ? (
+                              <tr>
+                                <td colSpan={periods.length + 2} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>
+                                  No Audit Schedule entries recorded.
+                                </td>
+                              </tr>
+                            ) : deptList.map((dept, i) => (
+                              <tr key={dept.department || i} style={{ borderBottom: '1px solid #E1E6F2', backgroundColor: i % 2 === 0 ? '#ffffff' : '#F8FAFC' }}>
+                                <td style={{ padding: '9px 8px', textAlign: 'center', fontWeight: '700' }}>{dept.s_no || i + 1}</td>
+                                <td style={{ padding: '9px 12px', fontWeight: '700', color: '#14245C' }}>{dept.department}</td>
+                                {periods.map((p, pIdx) => {
+                                  const rec = dept.byPeriod[String(p.id)];
+                                  const entered = rec && isScheduleRowEntered(rec);
+                                  const st = entered ? getStatusStyle(rec.status) : { bg: '#F3F5FA', color: '#94a3b8' };
+                                  const isLatest = pIdx === periods.length - 1;
+                                  return (
+                                    <td
+                                      key={`${dept.department}-sch-${p.id}`}
+                                      style={{
+                                        padding: '8px 10px',
+                                        textAlign: 'center',
+                                        backgroundColor: isLatest ? 'rgba(234, 240, 255, 0.45)' : 'transparent',
+                                        borderLeft: '1px solid #E1E6F2'
+                                      }}
+                                    >
+                                      {entered ? (
+                                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px' }}>
+                                          <span style={{ padding: '2px 9px', borderRadius: '999px', fontSize: '11px', fontWeight: '800', backgroundColor: st.bg, color: st.color, whiteSpace: 'nowrap' }}>
+                                            {rec.status || 'Pending'}
+                                          </span>
+                                          {rec.planned_date && (
+                                            <span style={{ fontSize: '11px', fontWeight: '600', color: '#64748b', whiteSpace: 'nowrap' }}>
+                                              {rec.planned_date}
+                                            </span>
+                                          )}
+                                        </div>
+                                      ) : (
+                                        <span style={{ color: '#94a3b8', fontWeight: '600' }}>—</span>
+                                      )}
+                                    </td>
+                                  );
+                                })}
+                              </tr>
+                            ))}
+                          </tbody>
+                          <tfoot>
+                            <tr style={{ backgroundColor: '#14245C', color: '#ffffff', fontWeight: '800' }}>
+                              <td colSpan={2} style={{ padding: '11px 12px', textAlign: 'left' }}>Completed</td>
+                              {periods.map((p) => {
+                                let mEntered = 0;
+                                let mDone = 0;
+                                deptList.forEach((dept) => {
+                                  const rec = dept.byPeriod[String(p.id)];
+                                  if (rec && isScheduleRowEntered(rec)) {
+                                    mEntered += 1;
+                                    const s = String(rec.status || '').toLowerCase();
+                                    if (s.includes('comp') || s.includes('done') || s.includes('clos')) mDone += 1;
+                                  }
+                                });
+                                return (
+                                  <td key={`sch-tot-${p.id}`} style={{ padding: '11px 12px', textAlign: 'center', color: '#F5A524', borderLeft: '1px solid rgba(255,255,255,0.12)', whiteSpace: 'nowrap' }}>
+                                    {mEntered > 0 ? `${mDone} / ${mEntered}` : '—'}
+                                  </td>
+                                );
+                              })}
+                            </tr>
+                          </tfoot>
+                        </table>
+                      );
+                    })() : (
+                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px', minWidth: '900px' }}>
+                        <thead>
+                          <tr style={{ backgroundColor: '#14245C', color: '#ffffff' }}>
+                            <th style={{ padding: '10px 8px' }}>Sl.no</th>
+                            <th style={{ padding: '10px 10px', textAlign: 'left' }}>Department / function</th>
+                            <th style={{ padding: '10px 10px', textAlign: 'left' }}>Auditee(s)</th>
+                            <th style={{ padding: '10px 10px', textAlign: 'left' }}>Planned date</th>
+                            <th style={{ padding: '10px 10px', textAlign: 'left' }}>Time</th>
+                            <th style={{ padding: '10px 10px', textAlign: 'left' }}>Auditor(s)</th>
+                            <th style={{ padding: '10px 10px', textAlign: 'left' }}>Status as on date</th>
+                            <th style={{ padding: '10px 10px', textAlign: 'left' }}>Remarks</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {filterByDept(summaryData.non_academic_schedule).length === 0 ? (
+                            <tr><td colSpan={8} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No Audit Schedule entries recorded for this period.</td></tr>
+                          ) : filterByDept(summaryData.non_academic_schedule).map((r, i) => {
+                            const hasSch = isScheduleRowEntered(r);
+                            const st = hasSch ? getStatusStyle(r.status) : { bg: '#F3F5FA', color: '#64748b' };
+                            return (
+                              <tr key={r.id || i} style={{ borderBottom: '1px solid #E1E6F2' }}>
+                                <td style={{ padding: '9px 8px', textAlign: 'center', fontWeight: '700' }}>{r.s_no || i + 1}</td>
+                                <td style={{ padding: '9px 10px', fontWeight: '700', color: '#14245C' }}>{r.department}</td>
+                                <td style={{ padding: '9px 10px', color: '#475569' }}>{r.auditees || '—'}</td>
+                                <td style={{ padding: '9px 10px' }}>{r.planned_date || '—'}</td>
+                                <td style={{ padding: '9px 10px' }}>{r.time_slot || '—'}</td>
+                                <td style={{ padding: '9px 10px' }}>{r.auditors || '—'}</td>
+                                <td style={{ padding: '9px 10px' }}>
+                                  <span style={{ padding: '3px 10px', borderRadius: '999px', fontSize: '11.5px', fontWeight: '700', backgroundColor: st.bg, color: st.color }}>
+                                    {hasSch ? (r.status || 'Pending') : '—'}
+                                  </span>
+                                </td>
+                                <td style={{ padding: '9px 10px', color: '#475569' }}>{r.remarks || '—'}</td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    )}
                   </div>
                 </div>
               )}
@@ -745,130 +863,417 @@ export default function AuditOperationsDashboard({
                   })()}
 
                   <div style={{ overflowX: 'auto' }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px', minWidth: '1050px' }}>
-                      <thead>
-                        <tr style={{ backgroundColor: '#14245C', color: '#ffffff' }}>
-                          <th style={{ padding: '10px 8px' }}>NC No</th>
-                          <th style={{ padding: '10px 10px', textAlign: 'left' }}>Department</th>
-                          <th style={{ padding: '10px 10px', textAlign: 'left' }}>Area</th>
-                          <th style={{ padding: '10px 10px', textAlign: 'left' }}>NC description</th>
-                          <th style={{ padding: '10px 10px', textAlign: 'left' }}>Severity</th>
-                          <th style={{ padding: '10px 10px', textAlign: 'left' }}>Corrective action</th>
-                          <th style={{ padding: '10px 10px', textAlign: 'left' }}>Responsible</th>
-                          <th style={{ padding: '10px 10px', textAlign: 'left' }}>Target date</th>
-                          <th style={{ padding: '10px 10px', textAlign: 'left' }}>Status</th>
-                          <th style={{ padding: '10px 10px', textAlign: 'left' }}>Remarks</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {filterByDept(filledNcs).length === 0 ? (
-                          <tr><td colSpan={10} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No Non-Conformity records for this period.</td></tr>
-                        ) : filterByDept(filledNcs).map((r, i) => {
-                          const st = getStatusStyle(r.status);
-                          return (
-                            <tr key={r.id || i} style={{ borderBottom: '1px solid #E1E6F2' }}>
-                              <td style={{ padding: '9px 8px', fontWeight: '700', color: '#14245C' }}>{r.nc_no || i + 1}</td>
-                              <td style={{ padding: '9px 10px', fontWeight: '700' }}>{r.department}</td>
-                              <td style={{ padding: '9px 10px' }}>{r.area || '—'}</td>
-                              <td style={{ padding: '9px 10px', color: '#334155' }}>{r.nc_description || '—'}</td>
-                              <td style={{ padding: '9px 10px' }}>
-                                {r.severity === 'Major' ? 'High' : (r.severity === 'Minor' ? 'Low' : (r.severity || 'Low'))}
-                              </td>
-                              <td style={{ padding: '9px 10px', color: '#334155' }}>{r.corrective_action || '—'}</td>
-                              <td style={{ padding: '9px 10px' }}>{r.responsible_person || '—'}</td>
-                              <td style={{ padding: '9px 10px' }}>{r.target_date || '—'}</td>
-                              <td style={{ padding: '9px 10px' }}>
-                                <span style={{ padding: '3px 10px', borderRadius: '999px', fontSize: '11.5px', fontWeight: '700', backgroundColor: st.bg, color: st.color }}>
-                                  {r.status || 'Open'}
-                                </span>
-                              </td>
-                              <td style={{ padding: '9px 10px', color: '#475569' }}>{r.remarks || '—'}</td>
+                    {isAllMonths && periods.length > 0 ? (() => {
+                      const allNcs = filterByDept(filledNcs);
+                      const deptMap = new Map();
+                      allNcs.forEach((r) => {
+                        const key = String(r.department || '').trim() || 'Other';
+                        if (!deptMap.has(key)) {
+                          deptMap.set(key, { department: key, byPeriod: {} });
+                        }
+                        const pidKey = String(r.period_id);
+                        if (!deptMap.get(key).byPeriod[pidKey]) deptMap.get(key).byPeriod[pidKey] = [];
+                        deptMap.get(key).byPeriod[pidKey].push(r);
+                      });
+                      const deptList = Array.from(deptMap.values());
+                      const isClosedNc = (st) => {
+                        const s = String(st || '').toLowerCase();
+                        return s.includes('clos') || s.includes('comp') || s.includes('done');
+                      };
+
+                      return (
+                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px', minWidth: '880px' }}>
+                          <thead>
+                            <tr style={{ backgroundColor: '#14245C', color: '#ffffff' }}>
+                              <th style={{ padding: '11px 8px', width: '55px', textAlign: 'center' }}>Sl.no</th>
+                              <th style={{ padding: '11px 12px', textAlign: 'left', minWidth: '180px' }}>Department</th>
+                              {periods.map((p, pIdx) => {
+                                const isLatest = pIdx === periods.length - 1;
+                                return (
+                                  <th
+                                    key={p.id}
+                                    onClick={() => setActivePeriod(String(p.id))}
+                                    style={{
+                                      padding: '11px 12px',
+                                      textAlign: 'center',
+                                      minWidth: '115px',
+                                      backgroundColor: isLatest ? '#1E3A8A' : '#14245C',
+                                      color: isLatest ? '#F5A524' : '#ffffff',
+                                      borderLeft: '1px solid rgba(255,255,255,0.1)',
+                                      cursor: 'pointer'
+                                    }}
+                                    title={`Click to view ${p.period_label}`}
+                                  >
+                                    {p.period_label}
+                                  </th>
+                                );
+                              })}
+                              <th style={{ padding: '11px 12px', textAlign: 'right', minWidth: '110px', backgroundColor: '#10183A', color: '#F5A524' }}>
+                                Total NCs
+                              </th>
                             </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
+                          </thead>
+                          <tbody>
+                            {deptList.length === 0 ? (
+                              <tr>
+                                <td colSpan={periods.length + 3} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>
+                                  No Non-Conformity records recorded.
+                                </td>
+                              </tr>
+                            ) : deptList.map((dept, i) => {
+                              let rowTotal = 0;
+                              let rowClosed = 0;
+                              return (
+                                <tr key={dept.department || i} style={{ borderBottom: '1px solid #E1E6F2', backgroundColor: i % 2 === 0 ? '#ffffff' : '#F8FAFC' }}>
+                                  <td style={{ padding: '9px 8px', textAlign: 'center', fontWeight: '700' }}>{i + 1}</td>
+                                  <td style={{ padding: '9px 12px', fontWeight: '700', color: '#14245C' }}>{dept.department}</td>
+                                  {periods.map((p, pIdx) => {
+                                    const list = dept.byPeriod[String(p.id)] || [];
+                                    const cnt = list.length;
+                                    const closedCnt = list.filter((x) => isClosedNc(x.status)).length;
+                                    const openCnt = cnt - closedCnt;
+                                    rowTotal += cnt;
+                                    rowClosed += closedCnt;
+                                    const isLatest = pIdx === periods.length - 1;
+                                    return (
+                                      <td
+                                        key={`${dept.department}-nc-${p.id}`}
+                                        style={{
+                                          padding: '8px 10px',
+                                          textAlign: 'center',
+                                          backgroundColor: isLatest ? 'rgba(234, 240, 255, 0.45)' : 'transparent',
+                                          borderLeft: '1px solid #E1E6F2'
+                                        }}
+                                      >
+                                        {cnt > 0 ? (
+                                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px' }}>
+                                            <span style={{ fontWeight: '800', color: '#14245C' }}>{cnt} NC{cnt > 1 ? 's' : ''}</span>
+                                            <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', justifyContent: 'center' }}>
+                                              {openCnt > 0 && (
+                                                <span style={{ padding: '1px 7px', borderRadius: '999px', fontSize: '10.5px', fontWeight: '800', backgroundColor: '#FBE3E3', color: '#A32626' }}>
+                                                  {openCnt} Open
+                                                </span>
+                                              )}
+                                              {closedCnt > 0 && (
+                                                <span style={{ padding: '1px 7px', borderRadius: '999px', fontSize: '10.5px', fontWeight: '800', backgroundColor: '#E4F6EC', color: '#0F6B3A' }}>
+                                                  {closedCnt} Closed
+                                                </span>
+                                              )}
+                                            </div>
+                                          </div>
+                                        ) : (
+                                          <span style={{ color: '#94a3b8', fontWeight: '600' }}>—</span>
+                                        )}
+                                      </td>
+                                    );
+                                  })}
+                                  <td style={{ padding: '9px 12px', textAlign: 'right', fontWeight: '800', color: '#14245C', backgroundColor: '#F3F5FA', borderLeft: '1px solid #E1E6F2', whiteSpace: 'nowrap' }}>
+                                    {rowTotal > 0 ? `${rowTotal} (${rowClosed} closed)` : '—'}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                          <tfoot>
+                            <tr style={{ backgroundColor: '#14245C', color: '#ffffff', fontWeight: '800' }}>
+                              <td colSpan={2} style={{ padding: '11px 12px', textAlign: 'left' }}>Total NCs</td>
+                              {(() => {
+                                let grandTotal = 0;
+                                const cells = periods.map((p) => {
+                                  let mCnt = 0;
+                                  let mClosed = 0;
+                                  deptList.forEach((dept) => {
+                                    const list = dept.byPeriod[String(p.id)] || [];
+                                    mCnt += list.length;
+                                    mClosed += list.filter((x) => isClosedNc(x.status)).length;
+                                  });
+                                  grandTotal += mCnt;
+                                  return (
+                                    <td key={`nc-tot-${p.id}`} style={{ padding: '11px 12px', textAlign: 'center', color: '#F5A524', borderLeft: '1px solid rgba(255,255,255,0.12)', whiteSpace: 'nowrap' }}>
+                                      {mCnt > 0 ? `${mCnt} (${mClosed} closed)` : '—'}
+                                    </td>
+                                  );
+                                });
+                                cells.push(
+                                  <td key="nc-grand-tot" style={{ padding: '11px 12px', textAlign: 'right', color: '#F5A524', backgroundColor: '#10183A', borderLeft: '1px solid rgba(255,255,255,0.15)', whiteSpace: 'nowrap' }}>
+                                    {grandTotal > 0 ? grandTotal.toLocaleString('en-IN') : '—'}
+                                  </td>
+                                );
+                                return cells;
+                              })()}
+                            </tr>
+                          </tfoot>
+                        </table>
+                      );
+                    })() : (
+                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px', minWidth: '1050px' }}>
+                        <thead>
+                          <tr style={{ backgroundColor: '#14245C', color: '#ffffff' }}>
+                            <th style={{ padding: '10px 8px' }}>NC No</th>
+                            <th style={{ padding: '10px 10px', textAlign: 'left' }}>Department</th>
+                            <th style={{ padding: '10px 10px', textAlign: 'left' }}>Area</th>
+                            <th style={{ padding: '10px 10px', textAlign: 'left' }}>NC description</th>
+                            <th style={{ padding: '10px 10px', textAlign: 'left' }}>Severity</th>
+                            <th style={{ padding: '10px 10px', textAlign: 'left' }}>Corrective action</th>
+                            <th style={{ padding: '10px 10px', textAlign: 'left' }}>Responsible</th>
+                            <th style={{ padding: '10px 10px', textAlign: 'left' }}>Target date</th>
+                            <th style={{ padding: '10px 10px', textAlign: 'left' }}>Status</th>
+                            <th style={{ padding: '10px 10px', textAlign: 'left' }}>Remarks</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {filterByDept(filledNcs).length === 0 ? (
+                            <tr><td colSpan={10} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No Non-Conformity records for this period.</td></tr>
+                          ) : filterByDept(filledNcs).map((r, i) => {
+                            const st = getStatusStyle(r.status);
+                            return (
+                              <tr key={r.id || i} style={{ borderBottom: '1px solid #E1E6F2' }}>
+                                <td style={{ padding: '9px 8px', fontWeight: '700', color: '#14245C' }}>{r.nc_no || i + 1}</td>
+                                <td style={{ padding: '9px 10px', fontWeight: '700' }}>{r.department}</td>
+                                <td style={{ padding: '9px 10px' }}>{r.area || '—'}</td>
+                                <td style={{ padding: '9px 10px', color: '#334155' }}>{r.nc_description || '—'}</td>
+                                <td style={{ padding: '9px 10px' }}>
+                                  {r.severity === 'Major' ? 'High' : (r.severity === 'Minor' ? 'Low' : (r.severity || 'Low'))}
+                                </td>
+                                <td style={{ padding: '9px 10px', color: '#334155' }}>{r.corrective_action || '—'}</td>
+                                <td style={{ padding: '9px 10px' }}>{r.responsible_person || '—'}</td>
+                                <td style={{ padding: '9px 10px' }}>{r.target_date || '—'}</td>
+                                <td style={{ padding: '9px 10px' }}>
+                                  <span style={{ padding: '3px 10px', borderRadius: '999px', fontSize: '11.5px', fontWeight: '700', backgroundColor: st.bg, color: st.color }}>
+                                    {r.status || 'Open'}
+                                  </span>
+                                </td>
+                                <td style={{ padding: '9px 10px', color: '#475569' }}>{r.remarks || '—'}</td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    )}
                   </div>
                 </div>
               )}
 
               {activeTopic === 'internal_report' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                  {/* Department Summary Cards Row */}
-                  {filterByDept(summaryData.internal_report).length > 0 && (
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px' }}>
-                      {filterByDept(summaryData.internal_report).map((r, i) => {
-                        const hasInt = isInternalRowEntered(r);
-                        const st = hasInt ? getStatusStyle(r.status) : { bg: '#F3F5FA', color: '#64748b' };
-                        const isDone = String(r.status || '').toLowerCase().includes('completed');
-                        return (
-                          <div
-                            key={r.id || i}
-                            style={{
-                              backgroundColor: '#F7F9FD',
-                              borderRadius: '14px',
-                              border: '1px solid #E1E6F2',
-                              borderTop: `4px solid ${!hasInt ? '#cbd5e1' : (isDone ? '#18A058' : '#E5A100')}`,
-                              padding: '14px 16px',
-                              display: 'flex',
-                              flexDirection: 'column',
-                              gap: '8px'
-                            }}
-                          >
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                              <span style={{ fontSize: '11px', fontWeight: '800', color: '#64748b' }}>SL {r.s_no || i + 1}</span>
-                              <span style={{ padding: '2px 8px', borderRadius: '9999px', fontSize: '11px', fontWeight: '700', backgroundColor: st.bg, color: st.color }}>
-                                {hasInt ? (r.status || 'Pending') : '—'}
-                              </span>
-                            </div>
-                            <div style={{ fontSize: '13.5px', fontWeight: '800', color: '#14245C' }}>{r.department}</div>
-                            <div style={{ fontSize: '26px', fontWeight: '800', color: hasInt ? '#14245C' : '#94a3b8' }}>
-                              {Number(r.total_scores || 0) > 0 ? r.total_scores : '—'}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
+                  {isAllMonths && periods.length > 0 ? (() => {
+                    const allIntRows = filterByDept(summaryData.internal_report);
+                    const deptMap = new Map();
+                    allIntRows.forEach((r) => {
+                      const key = String(r.department || '').trim();
+                      if (!key) return;
+                      if (!deptMap.has(key)) {
+                        deptMap.set(key, { s_no: r.s_no, department: key, byPeriod: {} });
+                      }
+                      deptMap.get(key).byPeriod[String(r.period_id)] = r;
+                    });
+                    const deptList = Array.from(deptMap.values()).sort((a, b) => Number(a.s_no || 0) - Number(b.s_no || 0));
 
-                  <div style={{ overflowX: 'auto' }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' }}>
-                      <thead>
-                        <tr style={{ backgroundColor: '#14245C', color: '#ffffff' }}>
-                          <th style={{ padding: '10px 8px', width: '60px' }}>Sl.no</th>
-                          <th style={{ padding: '10px 12px', textAlign: 'left' }}>Department / function</th>
-                          <th style={{ padding: '10px 12px', textAlign: 'left' }}>Cycle / criteria</th>
-                          <th style={{ padding: '10px 12px', textAlign: 'left' }}>Status as on date</th>
-                          <th style={{ padding: '10px 12px', textAlign: 'right' }}>Total scores</th>
-                          <th style={{ padding: '10px 12px', textAlign: 'left' }}>Remarks</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {filterByDept(summaryData.internal_report).length === 0 ? (
-                          <tr><td colSpan={6} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No Internal Audit entries recorded for this period.</td></tr>
-                        ) : filterByDept(summaryData.internal_report).map((r, i) => {
-                          const hasInt = isInternalRowEntered(r);
-                          const st = hasInt ? getStatusStyle(r.status) : { bg: '#F3F5FA', color: '#64748b' };
-                          return (
-                            <tr key={r.id || i} style={{ borderBottom: '1px solid #E1E6F2' }}>
-                              <td style={{ padding: '9px 8px', textAlign: 'center', fontWeight: '700' }}>{r.s_no || i + 1}</td>
-                              <td style={{ padding: '9px 12px', fontWeight: '700', color: '#14245C' }}>{r.department}</td>
-                              <td style={{ padding: '9px 12px', color: '#475569' }}>Cycle {r.cycle_no || '—'} · {r.criteria || 'QMS - 9001:2015'}</td>
-                              <td style={{ padding: '9px 12px' }}>
-                                <span style={{ padding: '3px 10px', borderRadius: '999px', fontSize: '11.5px', fontWeight: '700', backgroundColor: st.bg, color: st.color }}>
-                                  {hasInt ? (r.status || 'Pending') : '—'}
-                                </span>
-                              </td>
-                              <td style={{ padding: '9px 12px', textAlign: 'right', fontWeight: '800', color: hasInt ? '#14245C' : '#94a3b8' }}>
-                                {Number(r.total_scores || 0) > 0 ? r.total_scores : '—'}
-                              </td>
-                              <td style={{ padding: '9px 12px', color: '#475569' }}>{r.remarks || '—'}</td>
+                    return (
+                      <div style={{ overflowX: 'auto' }}>
+                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px', minWidth: '880px' }}>
+                          <thead>
+                            <tr style={{ backgroundColor: '#14245C', color: '#ffffff' }}>
+                              <th style={{ padding: '11px 8px', width: '55px', textAlign: 'center' }}>Sl.no</th>
+                              <th style={{ padding: '11px 12px', textAlign: 'left', minWidth: '210px' }}>Department / function</th>
+                              {periods.map((p, pIdx) => {
+                                const isLatest = pIdx === periods.length - 1;
+                                return (
+                                  <th
+                                    key={p.id}
+                                    onClick={() => setActivePeriod(String(p.id))}
+                                    style={{
+                                      padding: '11px 12px',
+                                      textAlign: 'center',
+                                      minWidth: '115px',
+                                      backgroundColor: isLatest ? '#1E3A8A' : '#14245C',
+                                      color: isLatest ? '#F5A524' : '#ffffff',
+                                      borderLeft: '1px solid rgba(255,255,255,0.1)',
+                                      cursor: 'pointer'
+                                    }}
+                                    title={`Click to view ${p.period_label}`}
+                                  >
+                                    {p.period_label}
+                                  </th>
+                                );
+                              })}
+                              <th style={{ padding: '11px 12px', textAlign: 'right', minWidth: '100px', backgroundColor: '#10183A', color: '#F5A524' }}>
+                                Total
+                              </th>
                             </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
+                          </thead>
+                          <tbody>
+                            {deptList.length === 0 ? (
+                              <tr>
+                                <td colSpan={periods.length + 3} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>
+                                  No Internal Audit entries recorded.
+                                </td>
+                              </tr>
+                            ) : deptList.map((dept, i) => {
+                              let rowTotal = 0;
+                              let rowHasAny = false;
+                              return (
+                                <tr key={dept.department || i} style={{ borderBottom: '1px solid #E1E6F2', backgroundColor: i % 2 === 0 ? '#ffffff' : '#F8FAFC' }}>
+                                  <td style={{ padding: '9px 8px', textAlign: 'center', fontWeight: '700' }}>{dept.s_no || i + 1}</td>
+                                  <td style={{ padding: '9px 12px', fontWeight: '700', color: '#14245C' }}>{dept.department}</td>
+                                  {periods.map((p, pIdx) => {
+                                    const rec = dept.byPeriod[String(p.id)];
+                                    const hasInt = rec && isInternalRowEntered(rec);
+                                    const score = hasInt ? Number(rec.total_scores || 0) : 0;
+                                    if (score > 0) {
+                                      rowTotal += score;
+                                      rowHasAny = true;
+                                    }
+                                    const st = hasInt ? getStatusStyle(rec.status) : { bg: '#F3F5FA', color: '#94a3b8' };
+                                    const isLatest = pIdx === periods.length - 1;
+                                    return (
+                                      <td
+                                        key={`${dept.department}-int-${p.id}`}
+                                        style={{
+                                          padding: '8px 10px',
+                                          textAlign: 'center',
+                                          backgroundColor: isLatest ? 'rgba(234, 240, 255, 0.45)' : 'transparent',
+                                          borderLeft: '1px solid #E1E6F2'
+                                        }}
+                                      >
+                                        {hasInt ? (
+                                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px' }}>
+                                            <span style={{ fontWeight: '800', color: score > 0 ? '#14245C' : '#64748b' }}>
+                                              {score > 0 ? score : '—'}
+                                            </span>
+                                            <span style={{ padding: '1px 8px', borderRadius: '999px', fontSize: '10.5px', fontWeight: '700', backgroundColor: st.bg, color: st.color, whiteSpace: 'nowrap' }}>
+                                              {rec.status || 'Pending'}
+                                            </span>
+                                          </div>
+                                        ) : (
+                                          <span style={{ color: '#94a3b8', fontWeight: '600' }}>—</span>
+                                        )}
+                                      </td>
+                                    );
+                                  })}
+                                  <td style={{ padding: '9px 12px', textAlign: 'right', fontWeight: '800', color: rowHasAny ? '#14245C' : '#94a3b8', backgroundColor: '#F3F5FA', borderLeft: '1px solid #E1E6F2' }}>
+                                    {rowHasAny ? rowTotal.toLocaleString('en-IN') : '—'}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                          <tfoot>
+                            <tr style={{ backgroundColor: '#14245C', color: '#ffffff', fontWeight: '800' }}>
+                              <td colSpan={2} style={{ padding: '11px 12px', textAlign: 'left' }}>Total</td>
+                              {(() => {
+                                let grandTotal = 0;
+                                const cells = periods.map((p) => {
+                                  let mSum = 0;
+                                  let mHasAny = false;
+                                  deptList.forEach((dept) => {
+                                    const rec = dept.byPeriod[String(p.id)];
+                                    if (rec && isInternalRowEntered(rec)) {
+                                      const sc = Number(rec.total_scores || 0);
+                                      if (sc > 0) {
+                                        mSum += sc;
+                                        mHasAny = true;
+                                      }
+                                    }
+                                  });
+                                  grandTotal += mSum;
+                                  return (
+                                    <td key={`int-tot-${p.id}`} style={{ padding: '11px 12px', textAlign: 'center', color: '#F5A524', borderLeft: '1px solid rgba(255,255,255,0.12)' }}>
+                                      {mHasAny ? mSum.toLocaleString('en-IN') : '—'}
+                                    </td>
+                                  );
+                                });
+                                cells.push(
+                                  <td key="int-grand-tot" style={{ padding: '11px 12px', textAlign: 'right', color: '#F5A524', backgroundColor: '#10183A', borderLeft: '1px solid rgba(255,255,255,0.15)' }}>
+                                    {grandTotal > 0 ? grandTotal.toLocaleString('en-IN') : '—'}
+                                  </td>
+                                );
+                                return cells;
+                              })()}
+                            </tr>
+                          </tfoot>
+                        </table>
+                      </div>
+                    );
+                  })() : (
+                    <>
+                      {/* Department Summary Cards Row */}
+                      {filterByDept(summaryData.internal_report).length > 0 && (
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px' }}>
+                          {filterByDept(summaryData.internal_report).map((r, i) => {
+                            const hasInt = isInternalRowEntered(r);
+                            const st = hasInt ? getStatusStyle(r.status) : { bg: '#F3F5FA', color: '#64748b' };
+                            const isDone = String(r.status || '').toLowerCase().includes('completed');
+                            return (
+                              <div
+                                key={r.id || i}
+                                style={{
+                                  backgroundColor: '#F7F9FD',
+                                  borderRadius: '14px',
+                                  border: '1px solid #E1E6F2',
+                                  borderTop: `4px solid ${!hasInt ? '#cbd5e1' : (isDone ? '#18A058' : '#E5A100')}`,
+                                  padding: '14px 16px',
+                                  display: 'flex',
+                                  flexDirection: 'column',
+                                  gap: '8px'
+                                }}
+                              >
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                  <span style={{ fontSize: '11px', fontWeight: '800', color: '#64748b' }}>SL {r.s_no || i + 1}</span>
+                                  <span style={{ padding: '2px 8px', borderRadius: '9999px', fontSize: '11px', fontWeight: '700', backgroundColor: st.bg, color: st.color }}>
+                                    {hasInt ? (r.status || 'Pending') : '—'}
+                                  </span>
+                                </div>
+                                <div style={{ fontSize: '13.5px', fontWeight: '800', color: '#14245C' }}>{r.department}</div>
+                                <div style={{ fontSize: '26px', fontWeight: '800', color: hasInt ? '#14245C' : '#94a3b8' }}>
+                                  {Number(r.total_scores || 0) > 0 ? r.total_scores : '—'}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      <div style={{ overflowX: 'auto' }}>
+                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' }}>
+                          <thead>
+                            <tr style={{ backgroundColor: '#14245C', color: '#ffffff' }}>
+                              <th style={{ padding: '10px 8px', width: '60px' }}>Sl.no</th>
+                              <th style={{ padding: '10px 12px', textAlign: 'left' }}>Department / function</th>
+                              <th style={{ padding: '10px 12px', textAlign: 'left' }}>Cycle / criteria</th>
+                              <th style={{ padding: '10px 12px', textAlign: 'left' }}>Status as on date</th>
+                              <th style={{ padding: '10px 12px', textAlign: 'right' }}>Total scores</th>
+                              <th style={{ padding: '10px 12px', textAlign: 'left' }}>Remarks</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {filterByDept(summaryData.internal_report).length === 0 ? (
+                              <tr><td colSpan={6} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No Internal Audit entries recorded for this period.</td></tr>
+                            ) : filterByDept(summaryData.internal_report).map((r, i) => {
+                              const hasInt = isInternalRowEntered(r);
+                              const st = hasInt ? getStatusStyle(r.status) : { bg: '#F3F5FA', color: '#64748b' };
+                              return (
+                                <tr key={r.id || i} style={{ borderBottom: '1px solid #E1E6F2' }}>
+                                  <td style={{ padding: '9px 8px', textAlign: 'center', fontWeight: '700' }}>{r.s_no || i + 1}</td>
+                                  <td style={{ padding: '9px 12px', fontWeight: '700', color: '#14245C' }}>{r.department}</td>
+                                  <td style={{ padding: '9px 12px', color: '#475569' }}>Cycle {r.cycle_no || '—'} · {r.criteria || 'QMS - 9001:2015'}</td>
+                                  <td style={{ padding: '9px 12px' }}>
+                                    <span style={{ padding: '3px 10px', borderRadius: '999px', fontSize: '11.5px', fontWeight: '700', backgroundColor: st.bg, color: st.color }}>
+                                      {hasInt ? (r.status || 'Pending') : '—'}
+                                    </span>
+                                  </td>
+                                  <td style={{ padding: '9px 12px', textAlign: 'right', fontWeight: '800', color: hasInt ? '#14245C' : '#94a3b8' }}>
+                                    {Number(r.total_scores || 0) > 0 ? r.total_scores : '—'}
+                                  </td>
+                                  <td style={{ padding: '9px 12px', color: '#475569' }}>{r.remarks || '—'}</td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    </>
+                  )}
                 </div>
               )}
             </>
