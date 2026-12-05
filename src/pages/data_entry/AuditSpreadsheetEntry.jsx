@@ -30,7 +30,9 @@ const computeReportTotals = (row) => {
       }
     }
   });
-  const pct = count > 0 ? Math.round((sum / (count * 100)) * 100) : 0;
+  const maxVal = parseFloat(row.max_score);
+  const denom = !Number.isNaN(maxVal) && maxVal > 0 ? maxVal : (count * 100);
+  const pct = denom > 0 && sum > 0 ? Math.round((sum / denom) * 100) : 0;
   return { total_score: sum, score_pct: pct };
 };
 
@@ -91,6 +93,7 @@ export default function AuditSpreadsheetEntry({
         sick_bay: '',
         library: '',
         total_score: 0,
+        max_score: getDepartmentMaxScore(m.department) ?? '',
         score_pct: 0,
         remarks: ''
       };
@@ -232,7 +235,12 @@ export default function AuditSpreadsheetEntry({
       let payload = { period_id: Number(editingPeriodId) };
       if (activeTopic === 'non_academic_report') {
         url = '/api/audit/non-academic-report';
-        payload.rows = naReportRows;
+        payload.rows = naReportRows.map((r) => ({
+          ...r,
+          max_score: r.max_score !== undefined && r.max_score !== null && String(r.max_score).trim() !== ''
+            ? r.max_score
+            : (getDepartmentMaxScore(r.department) ?? '')
+        }));
       } else if (activeTopic === 'non_academic_schedule') {
         url = '/api/audit/non-academic-schedule';
         payload.rows = naScheduleRows;
@@ -287,6 +295,7 @@ export default function AuditSpreadsheetEntry({
           sick_bay: '',
           library: '',
           total_score: 0,
+          max_score: '',
           score_pct: 0
         }
       ]);
@@ -580,6 +589,7 @@ export default function AuditSpreadsheetEntry({
                       <th key={f.key} style={{ padding: '10px 8px', minWidth: '90px', textAlign: 'center' }}>{f.label}</th>
                     ))}
                     <th style={{ padding: '10px 8px', minWidth: '80px', textAlign: 'right', backgroundColor: '#FFF1DD', color: '#8A4A00' }}>Total</th>
+                    <th style={{ padding: '10px 8px', minWidth: '95px', textAlign: 'center', backgroundColor: '#FFF1DD', color: '#8A4A00' }}>Out Of</th>
                     <th style={{ padding: '10px 8px', minWidth: '80px', textAlign: 'right', backgroundColor: '#FFF1DD', color: '#8A4A00' }}>Score %</th>
                     <th style={{ padding: '10px 10px', minWidth: '160px', textAlign: 'left' }}>Remarks (Optional)</th>
                     <th style={{ padding: '10px 8px', width: '50px' }}>Action</th>
@@ -587,10 +597,12 @@ export default function AuditSpreadsheetEntry({
                 </thead>
                 <tbody>
                   {naReportRows.length === 0 ? (
-                    <tr><td colSpan={17} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No rows yet. Click "+ Add Row" to add departments.</td></tr>
+                    <tr><td colSpan={18} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No rows yet. Click "+ Add Row" to add departments.</td></tr>
                   ) : naReportRows.map((row, idx) => {
-                    const calc = computeReportTotals(row);
-                    const maxScore = getDepartmentMaxScore(row.department);
+                    const effectiveMaxScore = row.max_score !== undefined && row.max_score !== null && String(row.max_score).trim() !== ''
+                      ? row.max_score
+                      : (getDepartmentMaxScore(row.department) ?? '');
+                    const calc = computeReportTotals({ ...row, max_score: effectiveMaxScore });
                     return (
                       <tr key={idx} style={{ borderBottom: '1px solid #E1E6F2' }}>
                         <td style={{ padding: '6px 8px', textAlign: 'center', fontWeight: '700' }}>{idx + 1}</td>
@@ -612,7 +624,17 @@ export default function AuditSpreadsheetEntry({
                           </td>
                         ))}
                         <td style={{ padding: '6px 8px', textAlign: 'right', fontWeight: '800', color: calc.total_score > 0 ? '#14245C' : '#94a3b8', backgroundColor: '#FFFDF5', whiteSpace: 'nowrap' }}>
-                          {calc.total_score > 0 ? (maxScore ? `${calc.total_score} / ${maxScore}` : calc.total_score) : '—'}
+                          {calc.total_score > 0 ? calc.total_score : '—'}
+                        </td>
+                        <td style={{ padding: '6px 6px', backgroundColor: '#FFFDF5' }}>
+                          <input
+                            type="number"
+                            disabled={isClosed}
+                            value={effectiveMaxScore}
+                            onChange={(e) => setNaReportRows((p) => p.map((r, i) => (i === idx ? { ...r, max_score: e.target.value } : r)))}
+                            placeholder="Out of"
+                            style={inputStyle({ textAlign: 'center', fontWeight: '700' })}
+                          />
                         </td>
                         <td style={{ padding: '6px 8px', textAlign: 'right', fontWeight: '800', color: calc.score_pct > 0 ? '#0F6B3A' : '#94a3b8', backgroundColor: '#FFFDF5' }}>
                           {calc.score_pct > 0 ? `${calc.score_pct}%` : '—'}

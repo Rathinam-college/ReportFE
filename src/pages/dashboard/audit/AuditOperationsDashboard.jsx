@@ -15,7 +15,9 @@ const SCORE_COLS = [
   { key: 'library', label: 'Library' }
 ];
 
-const getDepartmentMaxScore = (dept) => {
+const getDepartmentMaxScore = (dept, dbMaxScore = null) => {
+  const n = Number(dbMaxScore);
+  if (!Number.isNaN(n) && n > 0) return n;
   const d = String(dept || '').trim().toLowerCase();
   if (!d) return null;
   if (d.includes('kpm')) return 800;
@@ -472,7 +474,6 @@ export default function AuditOperationsDashboard({
                               let rowTotal = 0;
                               let rowMaxTotal = 0;
                               let rowHasAny = false;
-                              const maxScore = getDepartmentMaxScore(dept.department);
                               return (
                                 <tr key={dept.department || i} style={{ borderBottom: '1px solid #E1E6F2', backgroundColor: i % 2 === 0 ? '#ffffff' : '#F8FAFC' }}>
                                   <td style={{ padding: '9px 8px', textAlign: 'center', fontWeight: '700' }}>{dept.s_no || i + 1}</td>
@@ -481,6 +482,7 @@ export default function AuditOperationsDashboard({
                                     const rec = dept.byPeriod[String(p.id)];
                                     const entered = rec && isReportRowEntered(rec);
                                     const score = entered ? Number(rec.total_score || 0) : 0;
+                                    const maxScore = entered ? getDepartmentMaxScore(dept.department, rec?.max_score) : null;
                                     if (entered) {
                                       rowTotal += score;
                                       if (maxScore) rowMaxTotal += maxScore;
@@ -528,7 +530,7 @@ export default function AuditOperationsDashboard({
                                     const rec = dept.byPeriod[String(p.id)];
                                     if (rec && isReportRowEntered(rec)) {
                                       mSum += Number(rec.total_score || 0);
-                                      const ms = getDepartmentMaxScore(dept.department);
+                                      const ms = getDepartmentMaxScore(dept.department, rec?.max_score);
                                       if (ms) mMaxSum += ms;
                                       mHasAny = true;
                                     }
@@ -574,7 +576,7 @@ export default function AuditOperationsDashboard({
                             <tr><td colSpan={showCategoryScores ? 16 : 6} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No Non-Academic Audit Report entries recorded for this period.</td></tr>
                           ) : filterByDept(summaryData.non_academic_report).map((r, i) => {
                             const hasScore = isReportRowEntered(r);
-                            const maxScore = getDepartmentMaxScore(r.department);
+                            const maxScore = getDepartmentMaxScore(r.department, r.max_score);
                             const pctNum = Number(r.score_pct || 0);
                             const barColor = !hasScore ? '#64748b' : (pctNum >= 90 ? '#0F6B3A' : (pctNum >= 70 ? '#8A4A00' : '#A32626'));
                             const pillBg = !hasScore ? '#F3F5FA' : (pctNum >= 90 ? '#E4F6EC' : (pctNum >= 70 ? '#FFF1DD' : '#FBE3E3'));
