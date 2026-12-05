@@ -898,120 +898,138 @@ export default function CctvOperationsDashboard({
                 </div>
               </div>
 
-              <div style={{ overflowX: 'auto' }}>
-                <div style={{ minWidth: '1040px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                  {/* Day numbers header */}
-                  <div style={{ display: 'grid', gridTemplateColumns: '185px 1fr 110px 95px 85px', alignItems: 'center', gap: '10px', fontSize: '10.5px', fontWeight: '800', color: '#5A6590' }}>
-                    <div>LOCATION</div>
-                    <div style={{ display: 'flex', gap: '4px' }}>
-                      {daily.map((d, di) => (
-                        <div key={`dn-${di}`} style={{ width: '28px', textAlign: 'center', flexShrink: 0 }}>
-                          {d.date ? Number(String(d.date).split('-')[2]) : di + 1}
-                        </div>
-                      ))}
-                    </div>
-                    <div style={{ textAlign: 'center' }}>ONLINE / TOTAL</div>
-                    <div style={{ textAlign: 'center' }}>OFFLINE</div>
-                    <div style={{ textAlign: 'center' }}>UPTIME %</div>
-                  </div>
+              <div style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(330px, 1fr))',
+                gap: '14px'
+              }}>
+                {locs.map((loc, li) => {
+                  const tot = Number(loc.total_cameras || 0);
+                  const latestLoc = latestDay?.locations?.find((x) => x.location_name === loc.location_name);
+                  const latestTot = latestLoc ? Number(latestLoc.total || tot) : tot;
+                  const latestOn = latestLoc ? latestLoc.online : Math.max(0, tot - Number(loc.base_offline || 0));
+                  const latestOff = latestLoc ? latestLoc.offline : Number(loc.base_offline || 0);
+                  const accent = loc.header_color || '#14245C';
 
-                  {locs.map((loc, li) => {
-                    const tot = Number(loc.total_cameras || 0);
-                    const latestLoc = latestDay?.locations?.find((x) => x.location_name === loc.location_name);
-                    const latestOn = latestLoc ? latestLoc.online : Math.max(0, tot - Number(loc.base_offline || 0));
-                    const latestOff = latestLoc ? latestLoc.offline : Number(loc.base_offline || 0);
+                  let locWorkingSumOn = 0;
+                  let locWorkingSumTot = 0;
+                  workingDays.forEach((wd) => {
+                    const dl = (wd.locations || []).find((x) => x.location_name === loc.location_name);
+                    if (dl) {
+                      locWorkingSumOn += Number(dl.online || 0);
+                      locWorkingSumTot += Number(dl.total || 0);
+                    }
+                  });
+                  const locUptime = locWorkingSumTot > 0
+                    ? Number(((locWorkingSumOn / locWorkingSumTot) * 100).toFixed(1))
+                    : (latestTot > 0 ? Number(((latestOn / latestTot) * 100).toFixed(1)) : 100.0);
+                  const upColor = locUptime >= 99 ? '#0F6B3A' : (locUptime >= 97 ? '#8A4A00' : '#A32626');
+                  const upBg = locUptime >= 99 ? '#E4F6EC' : (locUptime >= 97 ? '#FFF1DD' : '#FBE3E3');
 
-                    let locWorkingSumOn = 0;
-                    let locWorkingSumTot = 0;
-                    workingDays.forEach((wd) => {
-                      const dl = (wd.locations || []).find((x) => x.location_name === loc.location_name);
-                      if (dl) {
-                        locWorkingSumOn += Number(dl.online || 0);
-                        locWorkingSumTot += Number(dl.total || 0);
-                      }
-                    });
-                    const locUptime = locWorkingSumTot > 0
-                      ? Number(((locWorkingSumOn / locWorkingSumTot) * 100).toFixed(1))
-                      : (tot > 0 ? Number(((latestOn / tot) * 100).toFixed(1)) : 100.0);
-                    const upColor = locUptime >= 99 ? '#0F6B3A' : (locUptime >= 97 ? '#8A4A00' : '#A32626');
-                    const upBg = locUptime >= 99 ? '#E4F6EC' : (locUptime >= 97 ? '#FFF1DD' : '#FBE3E3');
-
-                    return (
-                      <div
-                        key={loc.id || `hm-${li}`}
-                        style={{
-                          display: 'grid',
-                          gridTemplateColumns: '185px 1fr 110px 95px 85px',
-                          alignItems: 'center',
-                          gap: '10px',
-                          padding: '6px 0',
-                          borderTop: '1px solid #EDF0F8'
-                        }}
-                      >
-                        <div style={{ fontSize: '12.5px', fontWeight: '800', color: '#10183A', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          {loc.location_name}
-                        </div>
-                        <div style={{ display: 'flex', gap: '4px' }}>
-                          {daily.map((d, di) => {
-                            const dayNum = d.date ? Number(String(d.date).split('-')[2]) : di + 1;
-                            const dl = !d.is_holiday
-                              ? (d.locations || []).find((x) => x.location_name === loc.location_name)
-                              : null;
-                            const dOff = dl ? Number(dl.offline || 0) : 0;
-                            const dTot = dl ? Number(dl.total || tot) : tot;
-                            const bg = getHeatmapColor(d.is_holiday, dOff, dTot);
-                            const tip = d.is_holiday
-                              ? `Day ${dayNum} · ${d.holiday_label}`
-                              : `Day ${dayNum} · ${dOff} offline of ${dTot}`;
-                            return (
-                              <div
-                                key={`${li}-${di}`}
-                                title={tip}
-                                aria-label={tip}
-                                style={{
-                                  width: '28px',
-                                  height: '28px',
-                                  borderRadius: '6px',
-                                  backgroundColor: bg,
-                                  flexShrink: 0
-                                }}
-                              />
-                            );
-                          })}
-                        </div>
-                        <div style={{ textAlign: 'center', fontSize: '12.5px', fontWeight: '800', color: '#14245C' }}>
-                          {latestOn} / {tot}
-                        </div>
-                        <div style={{ textAlign: 'center' }}>
-                          <span style={{
-                            display: 'inline-block',
-                            padding: '3px 9px',
-                            borderRadius: '9999px',
-                            fontSize: '11px',
-                            fontWeight: '800',
-                            backgroundColor: latestOff > 0 ? '#FFF1DD' : '#E4F6EC',
-                            color: latestOff > 0 ? '#8A4A00' : '#0F6B3A'
-                          }}>
-                            {latestOff} offline
+                  return (
+                    <div
+                      key={loc.id || `hm-${li}`}
+                      style={{
+                        backgroundColor: '#FAFBFD',
+                        borderRadius: '14px',
+                        border: '1px solid #E1E6F2',
+                        borderTop: `4px solid ${accent}`,
+                        padding: '14px 16px',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '12px'
+                      }}
+                    >
+                      {/* Card Header: Location + Uptime % */}
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                          <span style={{ width: '9px', height: '9px', borderRadius: '50%', backgroundColor: accent, flexShrink: 0 }} />
+                          <span style={{ fontSize: '14px', fontWeight: '800', color: '#10183A', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {loc.location_name}
                           </span>
                         </div>
-                        <div style={{ textAlign: 'center' }}>
-                          <span style={{
-                            display: 'inline-block',
-                            padding: '3px 9px',
-                            borderRadius: '9999px',
-                            fontSize: '11px',
-                            fontWeight: '800',
-                            backgroundColor: upBg,
-                            color: upColor
-                          }}>
-                            {locUptime.toFixed(1)}%
-                          </span>
+                        <span style={{
+                          padding: '3px 9px',
+                          borderRadius: '9999px',
+                          fontSize: '11px',
+                          fontWeight: '800',
+                          backgroundColor: upBg,
+                          color: upColor,
+                          flexShrink: 0
+                        }}>
+                          {locUptime.toFixed(1)}%
+                        </span>
+                      </div>
+
+                      {/* Counts Row: Total / Online / Offline */}
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
+                        <div style={{ backgroundColor: '#FFFFFF', borderRadius: '10px', border: '1px solid #E5EAF4', padding: '7px 10px' }}>
+                          <div style={{ fontSize: '10px', fontWeight: '700', color: '#64748B', textTransform: 'uppercase' }}>Total</div>
+                          <div style={{ fontSize: '15px', fontWeight: '800', color: '#14245C', marginTop: '1px' }}>
+                            {latestTot.toLocaleString('en-IN')}
+                          </div>
+                        </div>
+                        <div style={{ backgroundColor: '#F0FDF4', borderRadius: '10px', border: '1px solid #BBF7D0', padding: '7px 10px' }}>
+                          <div style={{ fontSize: '10px', fontWeight: '700', color: '#15803D', textTransform: 'uppercase' }}>Online</div>
+                          <div style={{ fontSize: '15px', fontWeight: '800', color: '#0F6B3A', marginTop: '1px' }}>
+                            {latestOn.toLocaleString('en-IN')}
+                          </div>
+                        </div>
+                        <div style={{
+                          backgroundColor: latestOff > 0 ? '#FFF7ED' : '#F8FAFC',
+                          borderRadius: '10px',
+                          border: `1px solid ${latestOff > 0 ? '#FED7AA' : '#E5EAF4'}`,
+                          padding: '7px 10px'
+                        }}>
+                          <div style={{ fontSize: '10px', fontWeight: '700', color: latestOff > 0 ? '#9A3412' : '#64748B', textTransform: 'uppercase' }}>Offline</div>
+                          <div style={{ fontSize: '15px', fontWeight: '800', color: latestOff > 0 ? '#A32626' : '#0F6B3A', marginTop: '1px' }}>
+                            {latestOff.toLocaleString('en-IN')}
+                          </div>
                         </div>
                       </div>
-                    );
-                  })}
-                </div>
+
+                      {/* Day-by-Day Heatmap Grid */}
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
+                        {daily.map((d, di) => {
+                          const dayNum = d.date ? Number(String(d.date).split('-')[2]) : di + 1;
+                          const dl = !d.is_holiday
+                            ? (d.locations || []).find((x) => x.location_name === loc.location_name)
+                            : null;
+                          const dOff = dl ? Number(dl.offline || 0) : 0;
+                          const dTot = dl ? Number(dl.total || tot) : tot;
+                          const bg = getHeatmapColor(d.is_holiday, dOff, dTot);
+                          const isDarkBg = !d.is_holiday && dTot > 0 && (dOff / dTot) > 0.05;
+                          const tip = d.is_holiday
+                            ? `Day ${dayNum} · ${d.holiday_label}`
+                            : `Day ${dayNum} · ${dOff} offline of ${dTot}`;
+                          return (
+                            <div
+                              key={`${li}-${di}`}
+                              title={tip}
+                              aria-label={tip}
+                              style={{
+                                width: '27px',
+                                height: '27px',
+                                borderRadius: '6px',
+                                backgroundColor: bg,
+                                color: d.is_holiday ? '#64748B' : (isDarkBg ? '#FFFFFF' : '#14245C'),
+                                fontSize: '10.5px',
+                                fontWeight: '800',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                border: '1px solid rgba(16,24,58,0.06)',
+                                flexShrink: 0
+                              }}
+                            >
+                              {dayNum}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
 
