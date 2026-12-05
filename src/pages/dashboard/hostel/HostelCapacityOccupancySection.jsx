@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { 
   Building2, BedDouble, Users, UserCheck, ShieldCheck, ArrowRight,
-  TrendingUp, Award, CheckCircle2, AlertCircle, Info, Filter, Calendar
+  TrendingUp, Award, CheckCircle2, AlertCircle, Info, Filter, Calendar, Eye, X
 } from 'lucide-react';
 import { formatPeriodLabel } from '../../../utils/formatters';
 
@@ -22,6 +22,7 @@ export default function HostelCapacityOccupancySection({
 
   const isAllMonths = activePeriodId === 'all';
   const [dailyOccupancy, setDailyOccupancy] = useState(null);
+  const [trendModalType, setTrendModalType] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -159,6 +160,17 @@ export default function HostelCapacityOccupancySection({
     });
   }, [periods, allCensusMap]);
 
+  const lastThreeTrend = useMemo(() => {
+    if (!trendData.length) return [];
+    if (!isAllMonths && activePeriodId) {
+      const idx = trendData.findIndex((d) => String(d.id) === String(activePeriodId));
+      if (idx >= 0) {
+        return trendData.slice(Math.max(0, idx - 2), idx + 1);
+      }
+    }
+    return trendData.slice(-3);
+  }, [trendData, isAllMonths, activePeriodId]);
+
   return (
     <section style={{ display: 'flex', flexDirection: 'column', gap: '16px', width: '100%' }}>
       {/* SECTION HEADER BAR - Emerald / Teal visual identity */}
@@ -267,16 +279,40 @@ export default function HostelCapacityOccupancySection({
                 <span style={{ fontSize: '11px', color: '#64748b' }}>Boys Hostel Beds</span>
               </div>
             </div>
-            <span style={{
-              fontSize: '12px',
-              fontWeight: '800',
-              padding: '3px 10px',
-              borderRadius: '9999px',
-              backgroundColor: '#dbeafe',
-              color: '#1d4ed8'
-            }}>
-              {isAllMonths ? '—' : `${boysOccPct}% Occupied`}
-            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <span style={{
+                fontSize: '12px',
+                fontWeight: '800',
+                padding: '3px 10px',
+                borderRadius: '9999px',
+                backgroundColor: '#dbeafe',
+                color: '#1d4ed8'
+              }}>
+                {isAllMonths ? '—' : `${boysOccPct}% Occupied`}
+              </span>
+              {lastThreeTrend.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setTrendModalType('boys')}
+                  title="View last 3 months trend"
+                  aria-label="View Boys Hostel last 3 months trend"
+                  style={{
+                    width: '28px',
+                    height: '28px',
+                    borderRadius: '8px',
+                    border: '1px solid #bfdbfe',
+                    backgroundColor: '#eff6ff',
+                    color: '#2563eb',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer'
+                  }}
+                >
+                  <Eye size={14} />
+                </button>
+              )}
+            </div>
           </div>
 
           {/* Top 3 Core Metrics */}
@@ -350,16 +386,40 @@ export default function HostelCapacityOccupancySection({
                 <span style={{ fontSize: '11px', color: '#64748b' }}>Girls Hostel Beds</span>
               </div>
             </div>
-            <span style={{
-              fontSize: '12px',
-              fontWeight: '800',
-              padding: '3px 10px',
-              borderRadius: '9999px',
-              backgroundColor: '#fce7f3',
-              color: '#be185d'
-            }}>
-              {isAllMonths ? '—' : `${girlsOccPct}% Occupied`}
-            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <span style={{
+                fontSize: '12px',
+                fontWeight: '800',
+                padding: '3px 10px',
+                borderRadius: '9999px',
+                backgroundColor: '#fce7f3',
+                color: '#be185d'
+              }}>
+                {isAllMonths ? '—' : `${girlsOccPct}% Occupied`}
+              </span>
+              {lastThreeTrend.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setTrendModalType('girls')}
+                  title="View last 3 months trend"
+                  aria-label="View Girls Hostel last 3 months trend"
+                  style={{
+                    width: '28px',
+                    height: '28px',
+                    borderRadius: '8px',
+                    border: '1px solid #fbcfe8',
+                    backgroundColor: '#fdf2f8',
+                    color: '#db2777',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer'
+                  }}
+                >
+                  <Eye size={14} />
+                </button>
+              )}
+            </div>
           </div>
 
           {/* Top 3 Core Metrics */}
@@ -431,16 +491,40 @@ export default function HostelCapacityOccupancySection({
                 <span style={{ fontSize: '11px', color: '#64748b' }}>All Beds (Boys & Girls)</span>
               </div>
             </div>
-            <span style={{
-              fontSize: '12px',
-              fontWeight: '800',
-              padding: '3px 10px',
-              borderRadius: '9999px',
-              backgroundColor: '#d1fae5',
-              color: '#047857'
-            }}>
-              {isAllMonths ? '—' : `${totalOccPct}% Occupied`}
-            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <span style={{
+                fontSize: '12px',
+                fontWeight: '800',
+                padding: '3px 10px',
+                borderRadius: '9999px',
+                backgroundColor: '#d1fae5',
+                color: '#047857'
+              }}>
+                {isAllMonths ? '—' : `${totalOccPct}% Occupied`}
+              </span>
+              {lastThreeTrend.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setTrendModalType('combined')}
+                  title="View last 3 months trend"
+                  aria-label="View Combined Overview last 3 months trend"
+                  style={{
+                    width: '28px',
+                    height: '28px',
+                    borderRadius: '8px',
+                    border: '1px solid #a7f3d0',
+                    backgroundColor: '#ecfdf5',
+                    color: '#059669',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer'
+                  }}
+                >
+                  <Eye size={14} />
+                </button>
+              )}
+            </div>
           </div>
 
           {/* Top 3 Core Metrics */}
@@ -933,10 +1017,10 @@ export default function HostelCapacityOccupancySection({
           <div style={{ backgroundColor: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0', padding: '16px 20px', overflowX: 'auto' }}>
             {trendData.length > 0 && (() => {
               const svgW = 860;
-              const svgH = 170;
+              const svgH = 186;
               const padLeft = 45;
               const padRight = 30;
-              const padTop = 20;
+              const padTop = 34;
               const padBottom = 35;
               const chartW = svgW - padLeft - padRight;
               const chartH = svgH - padTop - padBottom;
@@ -990,6 +1074,7 @@ export default function HostelCapacityOccupancySection({
                     const isSelected = activePeriodId && String(pt.id) === String(activePeriodId);
                     return (
                       <g key={pt.id || idx} style={{ cursor: 'pointer' }} onClick={() => onPeriodSelect && onPeriodSelect(pt.id)}>
+                        <title>{`${pt.label}: ${pt.occupied.toLocaleString('en-IN')} / ${pt.capacity.toLocaleString('en-IN')} (${pt.pct}%)`}</title>
                         <circle
                           cx={pt.x}
                           cy={pt.y}
@@ -1000,11 +1085,21 @@ export default function HostelCapacityOccupancySection({
                         />
                         <text
                           x={pt.x}
+                          y={pt.y - 19}
+                          textAnchor="middle"
+                          fontSize="9"
+                          fontWeight="800"
+                          fill="#0f172a"
+                        >
+                          {pt.occupied.toLocaleString('en-IN')}
+                        </text>
+                        <text
+                          x={pt.x}
                           y={pt.y - 8}
                           textAnchor="middle"
-                          fontSize="9.5"
-                          fontWeight="800"
-                          fill="#065f46"
+                          fontSize="8.5"
+                          fontWeight="700"
+                          fill="#059669"
                         >
                           {pt.pct}%
                         </text>
@@ -1027,6 +1122,278 @@ export default function HostelCapacityOccupancySection({
           </div>
         </div>
       </div>
+
+      {/* Last 3 Months Trend Modal */}
+      {trendModalType && lastThreeTrend.length > 0 && (() => {
+        const cfgMap = {
+          boys: { title: 'Boys Hostel', color: '#2563eb', getValue: (d) => d.boys },
+          girls: { title: 'Girls Hostel', color: '#db2777', getValue: (d) => d.girls },
+          combined: { title: 'Combined Overview', color: '#059669', getValue: (d) => d.occupied }
+        };
+        const cfg = cfgMap[trendModalType] || cfgMap.combined;
+        const color = cfg.color;
+        const vals = lastThreeTrend.map((d) => Number(cfg.getValue(d) || 0));
+        const maxV = Math.max(...vals, 1);
+        const minV = Math.min(...vals, 0);
+        const spanV = Math.max(maxV - minV, maxV * 0.2, 1);
+
+        const svgW = 600;
+        const svgH = 200;
+        const padX = 76;
+        const padTop = 48;
+        const padBot = 46;
+        const plotW = svgW - padX * 2;
+        const plotH = svgH - padTop - padBot;
+        const count = lastThreeTrend.length;
+        const baselineY = padTop + plotH;
+
+        const pts = lastThreeTrend.map((d, idx) => {
+          const x = count === 1 ? padX + plotW / 2 : padX + (idx * plotW) / (count - 1);
+          const y = padTop + plotH - ((vals[idx] - minV) / spanV) * plotH;
+          return { x, y, val: vals[idx], label: d.label };
+        });
+
+        let smoothLinePath = '';
+        let smoothAreaPath = '';
+        if (pts.length === 1) {
+          smoothLinePath = `M ${pts[0].x},${pts[0].y}`;
+        } else if (pts.length > 1) {
+          smoothLinePath = `M ${pts[0].x},${pts[0].y}`;
+          for (let i = 1; i < pts.length; i += 1) {
+            const p0 = pts[i - 1];
+            const p1 = pts[i];
+            const dx = (p1.x - p0.x) * 0.45;
+            smoothLinePath += ` C ${p0.x + dx},${p0.y} ${p1.x - dx},${p1.y} ${p1.x},${p1.y}`;
+          }
+          smoothAreaPath = `${smoothLinePath} L ${pts[pts.length - 1].x},${baselineY} L ${pts[0].x},${baselineY} Z`;
+        }
+
+        const gradId = `hostel-trend-grad-${trendModalType}`;
+        const glowId = `hostel-trend-glow-${trendModalType}`;
+
+        return (
+          <div
+            onClick={() => setTrendModalType(null)}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              backgroundColor: 'rgba(15, 23, 42, 0.55)',
+              backdropFilter: 'blur(3px)',
+              zIndex: 1000,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '20px'
+            }}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                width: '100%',
+                maxWidth: '660px',
+                backgroundColor: '#ffffff',
+                borderRadius: '20px',
+                boxShadow: '0 24px 60px rgba(15, 23, 42, 0.25)',
+                overflow: 'hidden',
+                display: 'flex',
+                flexDirection: 'column'
+              }}
+            >
+              {/* Top Accent Strip */}
+              <div style={{ height: '5px', width: '100%', background: `linear-gradient(90deg, ${color}, #14245C)` }} />
+
+              {/* Clean Light Header */}
+              <div style={{
+                padding: '18px 24px 14px',
+                backgroundColor: '#ffffff',
+                borderBottom: '1px solid #EEF2F8',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '12px'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+                  <div style={{
+                    width: '34px',
+                    height: '34px',
+                    borderRadius: '10px',
+                    backgroundColor: `${color}18`,
+                    border: `1.5px solid ${color}40`,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0
+                  }}>
+                    <span style={{ width: '11px', height: '11px', borderRadius: '50%', backgroundColor: color }} />
+                  </div>
+                  <div style={{ minWidth: 0 }}>
+                    <h3 style={{ margin: 0, fontSize: '16px', fontWeight: '800', color: '#14245C', letterSpacing: '-0.01em' }}>
+                      {cfg.title} — Last {lastThreeTrend.length} Months Trend
+                    </h3>
+                    <p style={{ margin: '2px 0 0 0', fontSize: '12px', fontWeight: '600', color: '#64748B' }}>
+                      Comparing {lastThreeTrend.map((d) => d.label).join(' → ')}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setTrendModalType(null)}
+                  aria-label="Close trend modal"
+                  style={{
+                    width: '32px',
+                    height: '32px',
+                    borderRadius: '50%',
+                    border: '1px solid #E2E8F0',
+                    backgroundColor: '#F8FAFC',
+                    color: '#475569',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                    flexShrink: 0
+                  }}
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              {/* Trend Chart Body */}
+              <div style={{ padding: '18px 22px 22px', backgroundColor: '#FAFBFD' }}>
+                <div style={{
+                  borderRadius: '16px',
+                  border: '1px solid #E5EAF4',
+                  background: 'linear-gradient(180deg, #FFFFFF 0%, #F6F8FC 100%)',
+                  boxShadow: '0 4px 18px rgba(20, 36, 92, 0.04)',
+                  padding: '16px 14px 14px'
+                }}>
+                  <svg
+                    viewBox={`0 0 ${svgW} ${svgH}`}
+                    role="img"
+                    aria-label={`${cfg.title} last ${count} months trend chart`}
+                    style={{ width: '100%', height: '200px', display: 'block', overflow: 'visible' }}
+                  >
+                    <defs>
+                      <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor={color} stopOpacity="0.30" />
+                        <stop offset="70%" stopColor={color} stopOpacity="0.08" />
+                        <stop offset="100%" stopColor={color} stopOpacity="0.00" />
+                      </linearGradient>
+                      <filter id={glowId} x="-30%" y="-30%" width="160%" height="160%">
+                        <feDropShadow dx="0" dy="3" stdDeviation="3" floodColor={color} floodOpacity="0.28" />
+                      </filter>
+                    </defs>
+
+                    {[0, 0.5, 1].map((ratio, gi) => {
+                      const gy = padTop + plotH * ratio;
+                      return (
+                        <line
+                          key={gi}
+                          x1={padX - 30}
+                          y1={gy}
+                          x2={svgW - padX + 30}
+                          y2={gy}
+                          stroke={gi === 2 ? '#CBD5E1' : '#E8EDF5'}
+                          strokeDasharray={gi === 2 ? undefined : '4 5'}
+                          strokeWidth="1"
+                        />
+                      );
+                    })}
+
+                    {pts.map((pt, idx) => (
+                      <line
+                        key={`drop-${idx}`}
+                        x1={pt.x}
+                        y1={pt.y}
+                        x2={pt.x}
+                        y2={baselineY}
+                        stroke={idx === pts.length - 1 ? color : '#CBD5E1'}
+                        strokeOpacity={idx === pts.length - 1 ? '0.45' : '0.65'}
+                        strokeDasharray="3 3"
+                        strokeWidth="1.5"
+                      />
+                    ))}
+
+                    {smoothAreaPath && <path d={smoothAreaPath} fill={`url(#${gradId})`} />}
+
+                    {pts.length > 1 && (
+                      <path
+                        d={smoothLinePath}
+                        fill="none"
+                        stroke={color}
+                        strokeWidth="3.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        filter={`url(#${glowId})`}
+                      />
+                    )}
+
+                    {pts.map((pt, idx) => {
+                      const isLatest = idx === pts.length - 1;
+                      const labelText = pt.val.toLocaleString('en-IN');
+                      return (
+                        <g key={idx}>
+                          <title>{`${pt.label}: ${labelText} Beds`}</title>
+                          {isLatest && <circle cx={pt.x} cy={pt.y} r={14} fill={color} opacity="0.14" />}
+                          <circle
+                            cx={pt.x}
+                            cy={pt.y}
+                            r={isLatest ? 7 : 5.5}
+                            fill={isLatest ? color : '#ffffff'}
+                            stroke={color}
+                            strokeWidth="3"
+                          />
+                          <rect
+                            x={pt.x - 42}
+                            y={pt.y - 38}
+                            width="84"
+                            height="24"
+                            rx="12"
+                            fill={isLatest ? '#14245C' : '#FFFFFF'}
+                            stroke={isLatest ? '#14245C' : '#DCE3F0'}
+                            strokeWidth="1.2"
+                          />
+                          <text
+                            x={pt.x}
+                            y={pt.y - 22}
+                            textAnchor="middle"
+                            fill={isLatest ? '#FFFFFF' : '#1E293B'}
+                            fontSize="12"
+                            fontWeight="800"
+                            fontFamily="'Plus Jakarta Sans', sans-serif"
+                          >
+                            {labelText}
+                          </text>
+                          <rect
+                            x={pt.x - 36}
+                            y={baselineY + 12}
+                            width="72"
+                            height="24"
+                            rx="12"
+                            fill={isLatest ? `${color}1A` : '#F1F5F9'}
+                            stroke={isLatest ? `${color}55` : 'transparent'}
+                            strokeWidth="1"
+                          />
+                          <text
+                            x={pt.x}
+                            y={baselineY + 28}
+                            textAnchor="middle"
+                            fill={isLatest ? '#14245C' : '#64748B'}
+                            fontSize="12"
+                            fontWeight={isLatest ? '800' : '700'}
+                            fontFamily="'Plus Jakarta Sans', sans-serif"
+                          >
+                            {pt.label}
+                          </text>
+                        </g>
+                      );
+                    })}
+                  </svg>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </section>
   );
 }
