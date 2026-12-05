@@ -175,7 +175,7 @@ export default function AuditMasterManager() {
           </div>
           <div>
             <h2 style={{ fontSize: '16px', fontWeight: '800', margin: 0 }}>
-              Audit Master Departments &amp; Criteria
+              Non-academic Audit Master Departments &amp; Criteria
             </h2>
             <p style={{ fontSize: '12px', color: '#cbd5e1', margin: '2px 0 0 0' }}>
               Manage Internal Audit &amp; Non-Academic Audit departments, criteria, and default auditees in PostgreSQL

@@ -397,7 +397,7 @@ export default function AuditSpreadsheetEntry({
           </div>
           <div>
             <h2 style={{ fontSize: '17px', fontWeight: '800', margin: 0 }}>
-              Audit Operations — 4-Topic Data Entry
+              Non-academic Audit Operations — 4-Topic Data Entry
             </h2>
             <p style={{ fontSize: '12px', color: '#cbd5e1', margin: '2px 0 0 0' }}>
               Active Period: <strong>{activePeriodObj?.period_label || 'Select Month'}</strong>

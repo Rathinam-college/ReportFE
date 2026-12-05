@@ -21,7 +21,7 @@ export default function SubNav({
     { id: 'food', label: 'Food', icon: Utensils },
     { id: 'hostel', label: 'Hostel', icon: Home },
     { id: 'transport', label: 'Transport', icon: Bus },
-    { id: 'audit', label: 'Audit', icon: ClipboardCheck },
+    { id: 'audit', label: 'Non-academic Audit', icon: ClipboardCheck },
     { id: 'purchase', label: 'Purchase', icon: ShoppingCart },
     { id: 'store', label: 'Store', icon: Package },
     { id: 'asset_audit', label: 'Asset Audit', icon: ClipboardList },

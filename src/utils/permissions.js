@@ -24,7 +24,7 @@ export const DEPARTMENT_PAGES = [
   { id: 'dept_food', deptId: 'food', group: 'Department Modules', name: 'Food Operations', desc: 'Food dashboard, monthly entry & master data', icon: Utensils, color: '#e11d48' },
   { id: 'dept_hostel', deptId: 'hostel', group: 'Department Modules', name: 'Hostel Operations', desc: 'Hostel census, utilities, daily occupancy & budget', icon: Building2, color: '#2563eb' },
   { id: 'dept_transport', deptId: 'transport', group: 'Department Modules', name: 'Transport Operations', desc: 'Transport spreadsheet, vehicle ledger & fleet budgets', icon: Bus, color: '#d97706' },
-  { id: 'dept_audit', deptId: 'audit', group: 'Department Modules', name: 'Audit Operations', desc: 'Non-academic report, schedule, NC tracker & internal audit', icon: ClipboardCheck, color: '#059669' },
+  { id: 'dept_audit', deptId: 'audit', group: 'Department Modules', name: 'Non-academic Audit Operations', desc: 'Non-academic report, schedule, NC tracker & internal audit', icon: ClipboardCheck, color: '#059669' },
   { id: 'dept_purchase', deptId: 'purchase', group: 'Department Modules', name: 'Purchase Operations', desc: 'Purchase operations dashboard, entry & master data', icon: ShoppingCart, color: '#7c3aed' },
   { id: 'dept_store', deptId: 'store', group: 'Department Modules', name: 'Store Operations', desc: 'Store inventory dashboard, entry & master data', icon: Package, color: '#0284c7' },
   { id: 'dept_asset_audit', deptId: 'asset_audit', group: 'Department Modules', name: 'Asset Audit Operations', desc: 'Asset verification dashboard, entry & master data', icon: ClipboardList, color: '#0d9488' },

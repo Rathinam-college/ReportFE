@@ -198,7 +198,7 @@ export default function AuditOperationsDashboard({
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                 <h1 style={{ fontSize: '20px', fontWeight: '800', color: '#14245C', margin: 0, letterSpacing: '-0.02em' }}>
-                  Audit Operations and Compliance Dashboard
+                  Non-academic Audit Operations and Compliance Dashboard
                 </h1>
                 <span style={{
                   fontSize: '11px',
@@ -208,7 +208,7 @@ export default function AuditOperationsDashboard({
                   backgroundColor: '#E4F6EC',
                   color: '#0F6B3A'
                 }}>
-                  Audit and compliance
+                  Non-academic Audit and compliance
                 </span>
               </div>
               <p style={{ fontSize: '12.5px', color: '#64748b', margin: '3px 0 0 0', fontWeight: '500' }}>
