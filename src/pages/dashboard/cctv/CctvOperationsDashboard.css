@@ -1,0 +1,100 @@
+/* Scoped design tokens & layout helpers for CctvOperationsDashboard (UI-only) */
+.cctv-dash-root {
+  --nav: #14245C;
+  --accent: #F5A524;
+  --bg: #F3F5FA;
+  --card: #FFFFFF;
+  --line: #E1E6F2;
+  --ink: #10183A;
+  --muted: #5A6590;
+  --good: #0F6B3A;
+  --good-bg: #E4F6EC;
+  --warn: #8A4A00;
+  --warn-bg: #FFF1DD;
+  --bad: #A32626;
+  --bad-bg: #FBE3E3;
+  --info: #2F4BB8;
+  --info-bg: #EAF0FF;
+  --fx: #5B34B5;
+  --fx-bg: #EFE9FB;
+
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  width: 100%;
+  background-color: var(--bg);
+  padding: 8px 8px 28px 8px;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 13px;
+  color: var(--ink);
+  box-sizing: border-box;
+}
+
+.cctv-dash-root button:focus-visible,
+.cctv-dash-root input:focus-visible,
+.cctv-dash-root select:focus-visible {
+  outline: 2px solid var(--info);
+  outline-offset: 2px;
+}
+
+.cctv-dash-card {
+  background-color: var(--card);
+  border-radius: 22px;
+  border: 1px solid var(--line);
+  padding: 22px 24px;
+  box-shadow: 0 2px 12px rgba(20, 36, 92, 0.04);
+}
+
+.cctv-hero-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.cctv-domain-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+  gap: 18px;
+}
+
+.cctv-chart-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  align-items: stretch;
+}
+
+.cctv-chart-wide {
+  flex: 2 1 520px;
+  min-width: 0;
+}
+
+.cctv-chart-side {
+  flex: 1 1 300px;
+  min-width: 0;
+}
+
+.cctv-heatmap-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.cctv-heatmap-table {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: max-content;
+  min-width: 100%;
+}
+
+@media (max-width: 1060px) {
+  .cctv-domain-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .cctv-chart-wide,
+  .cctv-chart-side {
+    flex: 1 1 100%;
+  }
+}

@@ -2,11 +2,12 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { formatINR } from '../../../utils/formatters';
 import {
   Video, Download, RefreshCw,
-  Search, Camera, Layers
+  Search, Layers, ArrowRight, ArrowLeft,
+  Wifi, ShieldCheck, VideoOff, AlertTriangle
 } from 'lucide-react';
 import { CANONICAL_CCTV_PARAMETERS } from '../../data_entry/CctvSpreadsheetEntry';
-import DashboardRemarksBanner, { extractPeriodRecordRemarks } from '../../../components/common/DashboardRemarksBanner';
 import MonthlyAttachmentsDashboardSection from '../../../components/attachments/MonthlyAttachmentsDashboardSection';
+import './CctvOperationsDashboard.css';
 
 const DOMAIN_COLORS = {
   Projects: { hex: '#2F4BB8', bg: '#EAF0FF' },
@@ -14,11 +15,11 @@ const DOMAIN_COLORS = {
   'Service request': { hex: '#0FA3A3', bg: '#E6F7F7' },
   PPM: { hex: '#18A058', bg: '#E4F6EC' },
   'Quality Issues': { hex: '#7A4DE0', bg: '#EFE9FB' },
-  Expenses: { hex: '#E5A100', bg: '#FFF7E0' },
+  Expenses: { hex: '#F5A524', bg: '#14245C' },
   'Budget Tracking': { hex: '#E8590C', bg: '#FFF0E6' }
 };
 
-function SvgDonut({ segments, size = 132, radius = 48, strokeWidth = 14, centerTop, centerBottom, ariaLabel }) {
+function SvgDonut({ segments, size = 138, radius = 50, strokeWidth = 14, centerTop, centerBottom, ariaLabel }) {
   const circumference = 2 * Math.PI * radius;
   const total = segments.reduce((acc, s) => acc + Math.max(0, Number(s.value) || 0), 0);
   let cumulative = 0;
@@ -73,13 +74,103 @@ function SvgDonut({ segments, size = 132, radius = 48, strokeWidth = 14, centerT
           y={size / 2 + 15}
           textAnchor="middle"
           fill="#5A6590"
-          fontSize="10.5"
-          fontWeight="700"
+          fontSize="10"
+          fontWeight="800"
           fontFamily="'Plus Jakarta Sans', sans-serif"
         >
           {centerBottom}
         </text>
       )}
+    </svg>
+  );
+}
+
+function CctvCameraGlyph({ size = 26, color = '#FFFFFF', style = {} }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden="true" style={{ flexShrink: 0, ...style }}>
+      <path d="M5 10.5L23.5 5.5L26 13.5L9.5 18.5L5 10.5Z" fill={color} />
+      <path d="M24.2 8.5L29 7.2L29.8 11.4L25.5 12.6L24.2 8.5Z" fill={color} opacity="0.88" />
+      <path d="M12.5 17.6V22.5H7V26.5H10V24.5H15V16.8L12.5 17.6Z" fill={color} opacity="0.9" />
+      <circle cx="9.2" cy="13.2" r="1.4" fill="#14245C" />
+    </svg>
+  );
+}
+
+function CardWatermarkCamera({ color = '#FFFFFF', opacity = 0.14 }) {
+  return (
+    <svg
+      width="86"
+      height="78"
+      viewBox="0 0 96 86"
+      fill="none"
+      aria-hidden="true"
+      style={{
+        position: 'absolute',
+        right: '14px',
+        bottom: '8px',
+        pointerEvents: 'none',
+        opacity
+      }}
+    >
+      <path d="M14 29L68 13L76 35L25 51L14 29Z" fill={color} />
+      <path d="M68 18L84 14L88 28L74 32L68 18Z" fill={color} />
+      <ellipse cx="19" cy="40" rx="8" ry="12" transform="rotate(-18 19 40)" fill={color} />
+      <path d="M40 46V64H25V76H33V70H48V44L40 46Z" fill={color} />
+      <rect x="20" y="61" width="12" height="17" rx="3" fill={color} />
+    </svg>
+  );
+}
+
+function CardWatermarkBars() {
+  return (
+    <svg
+      width="88"
+      height="70"
+      viewBox="0 0 88 70"
+      fill="none"
+      aria-hidden="true"
+      style={{
+        position: 'absolute',
+        right: '16px',
+        bottom: '12px',
+        pointerEvents: 'none',
+        opacity: 0.34
+      }}
+    >
+      <rect x="6" y="46" width="10" height="18" rx="4" fill="#22C55E" opacity="0.35" />
+      <rect x="21" y="38" width="10" height="26" rx="4" fill="#22C55E" opacity="0.5" />
+      <rect x="36" y="29" width="10" height="35" rx="4" fill="#22C55E" opacity="0.68" />
+      <rect x="51" y="19" width="10" height="45" rx="4" fill="#22C55E" opacity="0.82" />
+      <rect x="66" y="8" width="10" height="56" rx="4" fill="#16A34A" opacity="0.95" />
+    </svg>
+  );
+}
+
+function CardWatermarkLock() {
+  return (
+    <svg
+      width="74"
+      height="78"
+      viewBox="0 0 74 78"
+      fill="none"
+      aria-hidden="true"
+      style={{
+        position: 'absolute',
+        right: '18px',
+        bottom: '10px',
+        pointerEvents: 'none',
+        opacity: 0.28
+      }}
+    >
+      <path
+        d="M22 33V23C22 14.7 28.7 8 37 8C45.3 8 52 14.7 52 23V33"
+        stroke="#6366F1"
+        strokeWidth="8"
+        strokeLinecap="round"
+      />
+      <rect x="13" y="32" width="48" height="38" rx="10" fill="#818CF8" />
+      <circle cx="37" cy="49" r="4.5" fill="#EEF2FF" />
+      <rect x="34.8" y="51" width="4.4" height="9" rx="2.2" fill="#EEF2FF" />
     </svg>
   );
 }
@@ -111,7 +202,6 @@ export default function CctvOperationsDashboard({
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedSection, setSelectedSection] = useState('ALL');
   const [viewMode, setViewMode] = useState('charts');
-  const [activeMainTab, setActiveMainTab] = useState('camera'); // 'camera' | 'entries'
 
   const [periodAttachments, setPeriodAttachments] = useState([]);
   const [loadingAttachments, setLoadingAttachments] = useState(false);
@@ -124,7 +214,7 @@ export default function CctvOperationsDashboard({
     daily_matrix: [],
     period: null
   });
-  const [showDailyCameraTable, setShowDailyCameraTable] = useState(false);
+  const [showCameraDetailsPage, setShowCameraDetailsPage] = useState(false);
 
   const fetchCameraStatus = () => {
     const qs = activePeriod && activePeriod !== 'all' ? `?period_id=${Number(activePeriod)}` : '';
@@ -307,55 +397,109 @@ export default function CctvOperationsDashboard({
   const spentPercent = approvedBudget > 0 ? ((cumulativeBudgetSpent / approvedBudget) * 100).toFixed(1) : '0.0';
 
   const domainConfigs = [
-    { section: 'Projects', num: '01', title: 'Projects', summary: `${totalProjects} Total` },
-    { section: 'Complaints', num: '02', title: 'Complaints', summary: `${totalComplaints} Tickets · ${tatComplaints}h TAT` },
-    { section: 'Service request', num: '03', title: 'Service requests', summary: `${totalServices} Requests · ${tatServices}h TAT` },
-    { section: 'PPM', num: '04', title: 'PPM', summary: `${ppmCount} Checks` },
-    { section: 'Quality Issues', num: '05', title: 'Quality issues', summary: `${qualityOpen} Open` },
-    { section: 'Expenses', num: '06', title: 'Expenses', summary: formatINR(totalExpenses) },
-    { section: 'Budget Tracking', num: '07', title: 'Budget tracking', summary: `${spentPercent}% Spent` }
+    { section: 'Projects', num: '01', title: 'PROJECTS' },
+    { section: 'Complaints', num: '02', title: 'COMPLAINTS & TAT' },
+    { section: 'Service request', num: '03', title: 'SERVICE REQUESTS & TAT' },
+    { section: 'PPM', num: '04', title: 'PPM · PREVENTIVE MAINTENANCE' },
+    { section: 'Quality Issues', num: '05', title: 'QUALITY ISSUES' },
+    { section: 'Expenses', num: '06', title: 'EXPENSES' },
+    { section: 'Budget Tracking', num: '07', title: 'BUDGET TRACKING' }
   ];
 
   const isAllMonths = !activePeriod || activePeriod === 'all';
   const hasAnyMonthlyEntries = Object.keys(entriesMap).length > 0;
+  const periodDisplayLabel = isAllMonths ? 'All months' : (activePeriodObj?.period_label || 'Selected period');
+
+  // Derived map for displaying merged card row values using existing derived metrics cleanly
+  const derivedRowValues = {
+    projects_completed: completedProjects,
+    projects_in_progress: inProgressProjects,
+    projects_total: totalProjects,
+    complaints_cctv: complaintsCctv,
+    complaints_biometric: complaintsBio,
+    complaints_flapbarrier: complaintsFlap,
+    complaints_total: totalComplaints,
+    repeated_complaints: repeatedComplaints,
+    time_taken_complaints_hrs: complaintsTimeHrs,
+    tat_complaints_hrs: tatComplaints,
+    service_cctv: serviceCctv,
+    service_biometric: serviceBio,
+    service_flapbarrier: serviceFlap,
+    service_total: totalServices,
+    repeated_work: repeatedServices,
+    time_taken_service_hrs: serviceTimeHrs,
+    tat_service_hrs: tatServices,
+    ppm_count: ppmCount,
+    quality_issues_received: qualityReceived,
+    quality_issues_closed: qualityClosed,
+    quality_issues_open: qualityOpen,
+    material_expenses: materialExpenses,
+    labour_expenses: labourExpenses,
+    total_expenses: totalExpenses,
+    approved_budget: approvedBudget,
+    cumulative_budget_spent: cumulativeBudgetSpent,
+    balance: budgetBalance
+  };
+
+  // Preserve unused prop / fetched summary bindings without altering hooks or state
+  void computedMatrix;
+  void attachmentsSummary;
+  void periodAttachments;
+  void loadingAttachments;
+  void setViewMode;
 
   return (
-    <div style={{
-      display: 'flex',
-      flexDirection: 'column',
-      gap: '20px',
-      width: '100%',
-      backgroundColor: '#F3F5FA',
-      padding: '4px 0 24px 0',
-      fontFamily: "'Plus Jakarta Sans', sans-serif",
-      color: '#10183A'
-    }}>
-      {/* STICKY TOP BAR */}
-      <div
+    <div className="cctv-dash-root">
+      {/* ========================================================================= */}
+      {/* STICKY TOP BAR — ALL FILTERS LIVE HERE                                    */}
+      {/* ========================================================================= */}
+      <header
         className="sticky-dashboard-master-header"
         style={{
           position: 'sticky',
           top: 0,
           zIndex: 80,
-          backgroundColor: '#FFFFFF',
-          borderRadius: '18px',
-          border: '1px solid #E1E6F2',
-          padding: '16px 22px',
+          backgroundColor: 'var(--card)',
+          borderRadius: '22px',
+          border: '1px solid var(--line)',
+          padding: '18px 24px',
           boxShadow: '0 4px 18px rgba(20, 36, 92, 0.06)',
           display: 'flex',
           flexDirection: 'column',
-          gap: '12px'
+          gap: '14px'
         }}
       >
-        {/* Row 1: Title + Actions */}
+        {/* Row 1: Icon + Title + Period + Actions */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+            {showCameraDetailsPage && (
+              <button
+                type="button"
+                onClick={() => setShowCameraDetailsPage(false)}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  minHeight: '40px',
+                  padding: '8px 16px',
+                  borderRadius: '10px',
+                  border: '1px solid var(--line)',
+                  backgroundColor: 'var(--bg)',
+                  color: 'var(--nav)',
+                  fontSize: '13px',
+                  fontWeight: '800'
+                }}
+              >
+                <ArrowLeft size={15} />
+                <span>← Back to dashboard</span>
+              </button>
+            )}
             <div style={{
-              width: '42px',
-              height: '42px',
+              width: '44px',
+              height: '44px',
               borderRadius: '12px',
-              backgroundColor: '#14245C',
-              color: '#F5A524',
+              backgroundColor: 'var(--nav)',
+              color: 'var(--accent)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -364,11 +508,13 @@ export default function CctvOperationsDashboard({
               <Video size={20} />
             </div>
             <div>
-              <h1 style={{ fontSize: '19px', fontWeight: '800', color: '#14245C', margin: 0, letterSpacing: '-0.02em' }}>
-                CCTV, Biometric and Surveillance Operations Dashboard
+              <h1 style={{ fontSize: '19px', fontWeight: '800', color: 'var(--nav)', margin: 0, letterSpacing: '-0.02em' }}>
+                {showCameraDetailsPage
+                  ? 'CCTV Camera Details & Offline Tracker'
+                  : 'CCTV, Biometric and Surveillance Operations Dashboard'}
               </h1>
-              <p style={{ fontSize: '12.5px', color: '#5A6590', margin: '2px 0 0 0', fontWeight: '600' }}>
-                Active period: <strong style={{ color: '#14245C' }}>{activePeriodObj?.period_label || 'All months (spreadsheet view)'}</strong>
+              <p style={{ fontSize: '12.5px', color: 'var(--muted)', margin: '2px 0 0 0', fontWeight: '600' }}>
+                Active period: <strong style={{ color: 'var(--nav)' }}>{activePeriodObj?.period_label || 'All months (spreadsheet view)'}</strong>
               </p>
             </div>
           </div>
@@ -382,14 +528,13 @@ export default function CctvOperationsDashboard({
                 alignItems: 'center',
                 gap: '6px',
                 minHeight: '40px',
-                padding: '8px 14px',
+                padding: '8px 16px',
                 borderRadius: '10px',
-                fontSize: '12.5px',
+                fontSize: '13px',
                 fontWeight: '700',
-                backgroundColor: '#FFFFFF',
-                color: '#14245C',
-                border: '1px solid #E1E6F2',
-                cursor: 'pointer'
+                backgroundColor: 'var(--card)',
+                color: 'var(--nav)',
+                border: '1px solid var(--line)'
               }}
             >
               <RefreshCw size={14} />
@@ -404,14 +549,13 @@ export default function CctvOperationsDashboard({
                 alignItems: 'center',
                 gap: '6px',
                 minHeight: '40px',
-                padding: '8px 14px',
+                padding: '8px 16px',
                 borderRadius: '10px',
-                fontSize: '12.5px',
+                fontSize: '13px',
                 fontWeight: '700',
-                backgroundColor: '#FFFFFF',
-                color: '#14245C',
-                border: '1px solid #E1E6F2',
-                cursor: 'pointer'
+                backgroundColor: 'var(--card)',
+                color: 'var(--nav)',
+                border: '1px solid var(--line)'
               }}
             >
               <Download size={14} />
@@ -429,22 +573,21 @@ export default function CctvOperationsDashboard({
           borderTop: '1px solid #EDF0F8',
           paddingTop: '12px'
         }}>
-          <span style={{ fontSize: '11px', fontWeight: '800', color: '#5A6590', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+          <span style={{ fontSize: '11px', fontWeight: '800', color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.06em', marginRight: '2px' }}>
             MONTH
           </span>
           <button
             type="button"
             onClick={() => setActivePeriod('all')}
             style={{
-              minHeight: '34px',
+              minHeight: '38px',
               padding: '6px 14px',
               borderRadius: '9999px',
-              fontSize: '12px',
+              fontSize: '12.5px',
               fontWeight: isAllMonths ? '800' : '600',
-              backgroundColor: isAllMonths ? '#14245C' : '#F3F5FA',
-              color: isAllMonths ? '#FFFFFF' : '#10183A',
-              border: isAllMonths ? '1px solid #14245C' : '1px solid #E1E6F2',
-              cursor: 'pointer'
+              backgroundColor: isAllMonths ? 'var(--nav)' : 'var(--bg)',
+              color: isAllMonths ? '#FFFFFF' : 'var(--ink)',
+              border: isAllMonths ? '1px solid var(--nav)' : '1px solid var(--line)'
             }}
           >
             All months (spreadsheet view)
@@ -462,25 +605,24 @@ export default function CctvOperationsDashboard({
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '7px',
-                  minHeight: '34px',
+                  minHeight: '38px',
                   padding: '5px 13px',
                   borderRadius: '9999px',
-                  fontSize: '12px',
+                  fontSize: '12.5px',
                   fontWeight: isSel ? '800' : '600',
-                  backgroundColor: isSel ? '#14245C' : '#FFFFFF',
-                  color: isSel ? '#FFFFFF' : '#10183A',
-                  border: isSel ? '1px solid #14245C' : '1px solid #E1E6F2',
-                  cursor: 'pointer'
+                  backgroundColor: isSel ? 'var(--nav)' : '#FFFFFF',
+                  color: isSel ? '#FFFFFF' : 'var(--ink)',
+                  border: isSel ? '1px solid var(--nav)' : '1px solid var(--line)'
                 }}
               >
                 <span>{p.period_label || p.label || `Month ${p.id}`}</span>
                 <span style={{
                   fontSize: '10.5px',
                   fontWeight: '800',
-                  padding: '2px 7px',
+                  padding: '2px 8px',
                   borderRadius: '9999px',
-                  backgroundColor: isSel ? '#F5A524' : '#F3F5FA',
-                  color: '#14245C'
+                  backgroundColor: isSel ? 'var(--accent)' : 'var(--bg)',
+                  color: 'var(--nav)'
                 }}>
                   {spend}
                 </span>
@@ -489,8 +631,8 @@ export default function CctvOperationsDashboard({
           })}
         </div>
 
-        {/* Row 3: Monthly entries filters (visible only on Monthly entries tab) */}
-        {activeMainTab === 'entries' && (
+        {/* Row 3: Search, Section, Charts/Tables View (single page) */}
+        {!showCameraDetailsPage && (
           <div style={{
             display: 'flex',
             alignItems: 'center',
@@ -500,8 +642,8 @@ export default function CctvOperationsDashboard({
             borderTop: '1px solid #EDF0F8',
             paddingTop: '12px'
           }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', flex: 1 }}>
-              <div style={{ position: 'relative', minWidth: '220px', flex: '1 1 240px', maxWidth: '320px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+              <div style={{ position: 'relative', width: '240px', maxWidth: '100%' }}>
                 <Search size={14} color="#5A6590" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
                 <input
                   type="text"
@@ -511,13 +653,13 @@ export default function CctvOperationsDashboard({
                   onChange={(e) => setSearchTerm(e.target.value)}
                   style={{
                     width: '100%',
-                    minHeight: '38px',
-                    padding: '7px 12px 7px 34px',
+                    minHeight: '40px',
+                    padding: '8px 12px 8px 34px',
                     borderRadius: '10px',
-                    border: '1px solid #E1E6F2',
-                    backgroundColor: '#F3F5FA',
-                    color: '#10183A',
-                    fontSize: '12.5px',
+                    border: '1px solid var(--line)',
+                    backgroundColor: 'var(--bg)',
+                    color: 'var(--ink)',
+                    fontSize: '13px',
                     fontWeight: '600',
                     boxSizing: 'border-box'
                   }}
@@ -525,7 +667,7 @@ export default function CctvOperationsDashboard({
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ fontSize: '11px', fontWeight: '800', color: '#5A6590', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                <span style={{ fontSize: '11px', fontWeight: '800', color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
                   SECTION
                 </span>
                 <select
@@ -533,13 +675,13 @@ export default function CctvOperationsDashboard({
                   value={selectedSection}
                   onChange={(e) => setSelectedSection(e.target.value)}
                   style={{
-                    minHeight: '38px',
-                    padding: '6px 12px',
+                    minHeight: '40px',
+                    padding: '7px 12px',
                     borderRadius: '10px',
-                    border: '1px solid #E1E6F2',
+                    border: '1px solid var(--line)',
                     backgroundColor: '#FFFFFF',
-                    color: '#10183A',
-                    fontSize: '12.5px',
+                    color: 'var(--ink)',
+                    fontSize: '13px',
                     fontWeight: '700',
                     cursor: 'pointer'
                   }}
@@ -555,511 +697,477 @@ export default function CctvOperationsDashboard({
                 </select>
               </div>
             </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ fontSize: '11px', fontWeight: '800', color: '#5A6590', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                VIEW
-              </span>
-              <div
-                role="group"
-                aria-label="Dashboard view mode"
-                style={{
-                  display: 'inline-flex',
-                  backgroundColor: '#F3F5FA',
-                  border: '1px solid #E1E6F2',
-                  borderRadius: '10px',
-                  padding: '3px',
-                  gap: '2px'
-                }}
-              >
-                {[
-                  { id: 'charts', label: 'Charts' },
-                  { id: 'tables', label: 'Tables' }
-                ].map((opt) => {
-                  const isSel = viewMode === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setViewMode(opt.id)}
-                      style={{
-                        minHeight: '34px',
-                        padding: '6px 14px',
-                        borderRadius: '8px',
-                        border: 'none',
-                        backgroundColor: isSel ? '#14245C' : 'transparent',
-                        color: isSel ? '#FFFFFF' : '#5A6590',
-                        fontSize: '12px',
-                        fontWeight: '800',
-                        cursor: 'pointer'
-                      }}
-                    >
-                      {opt.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
           </div>
         )}
-      </div>
-
-      {/* PAGE TABS (Camera status | Monthly entries) */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-        gap: '6px',
-        padding: '6px',
-        borderRadius: '16px',
-        backgroundColor: '#EEF2F8',
-        border: '1px solid #DCE3F0'
-      }}>
-        {[
-          {
-            id: 'camera',
-            title: 'Camera status',
-            subtitle: 'Online status, offline tracker and 30-day history',
-            icon: Camera
-          },
-          {
-            id: 'entries',
-            title: 'Monthly entries',
-            subtitle: 'Projects, complaints, service, PPM, quality and budget',
-            icon: Layers
-          }
-        ].map((tab) => {
-          const IconComp = tab.icon;
-          const isSel = activeMainTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveMainTab(tab.id)}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '14px',
-                padding: '12px 16px',
-                borderRadius: '12px',
-                border: isSel ? '1px solid #D6DFF0' : '1px solid transparent',
-                backgroundColor: isSel ? '#FFFFFF' : 'transparent',
-                color: isSel ? '#14245C' : '#475569',
-                textAlign: 'left',
-                cursor: 'pointer',
-                boxShadow: isSel ? '0 4px 14px rgba(20, 36, 92, 0.08)' : 'none',
-                transition: 'all 0.18s ease'
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
-                <div style={{
-                  width: '40px',
-                  height: '40px',
-                  borderRadius: '10px',
-                  background: isSel ? 'linear-gradient(135deg, #14245C 0%, #243B8A 100%)' : 'rgba(255, 255, 255, 0.7)',
-                  color: isSel ? '#FFFFFF' : '#64748B',
-                  border: isSel ? 'none' : '1px solid #E2E8F0',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0,
-                  boxShadow: isSel ? '0 3px 8px rgba(20, 36, 92, 0.22)' : 'none'
-                }}>
-                  <IconComp size={19} />
-                </div>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: '14.5px', fontWeight: '800', color: isSel ? '#14245C' : '#475569' }}>
-                    {tab.title}
-                  </div>
-                  <div style={{ fontSize: '12px', color: isSel ? '#5A6590' : '#64748B', fontWeight: '600', marginTop: '2px' }}>
-                    {tab.subtitle}
-                  </div>
-                </div>
-              </div>
-              {isSel && (
-                <span style={{
-                  width: '8px',
-                  height: '8px',
-                  borderRadius: '50%',
-                  backgroundColor: '#F5A524',
-                  boxShadow: '0 0 0 4px rgba(245, 165, 36, 0.2)',
-                  flexShrink: 0
-                }} />
-              )}
-            </button>
-          );
-        })}
-      </div>
+      </header>
 
       {/* ========================================================================= */}
-      {/* TAB 1 · CAMERA STATUS                                                     */}
+      {/* SECTION 1 · CAMERA ONLINE & OFFLINE TOTAL SUMMARY OR DETAILS PAGE         */}
       {/* ========================================================================= */}
-      {activeMainTab === 'camera' && (() => {
+      {(() => {
         const locs = cameraStatusData.locations || [];
-        const totalCams = locs.reduce((a, l) => a + Number(l.total_cameras || 0), 0);
+        const baseTotalCams = locs.reduce((a, l) => a + Number(l.total_cameras || 0), 0);
         const daily = cameraStatusData.daily_matrix || [];
         const workingDays = daily.filter((d) => !d.is_holiday && d.total_status);
-        const latestDay = workingDays.length > 0 ? workingDays[workingDays.length - 1] : null;
-        const latestOnline = latestDay ? latestDay.total_status.online : totalCams;
-        const latestOffline = latestDay ? latestDay.total_status.offline : 0;
-        const avgUptimePct = workingDays.length > 0 && totalCams > 0
-          ? Number(((workingDays.reduce((acc, d) => acc + Number(d.total_status?.online || 0), 0) / (workingDays.length * totalCams)) * 100).toFixed(1))
+        const overrideDays = workingDays.filter((d) => d.has_daily_override);
+        const latestDay = overrideDays.length > 0
+          ? overrideDays[overrideDays.length - 1]
+          : (workingDays.length > 0 ? workingDays[workingDays.length - 1] : null);
+        const totalCams = latestDay ? Number(latestDay.total_status?.total ?? baseTotalCams) : baseTotalCams;
+        const latestOnline = latestDay ? Number(latestDay.total_status?.online ?? totalCams) : totalCams;
+        const latestOffline = latestDay ? Number(latestDay.total_status?.offline ?? 0) : 0;
+        const totalSumAcrossDays = workingDays.reduce((acc, d) => acc + Number(d.total_status?.total || 0), 0);
+        const onlineSumAcrossDays = workingDays.reduce((acc, d) => acc + Number(d.total_status?.online || 0), 0);
+        const avgUptimePct = totalSumAcrossDays > 0
+          ? Number(((onlineSumAcrossDays / totalSumAcrossDays) * 100).toFixed(1))
           : 100.0;
+        const operationalPct = totalCams > 0 ? ((latestOnline / totalCams) * 100).toFixed(1) : '100.0';
 
         const displayedIncidents = isAllMonths && cameraStatusData.all_incidents.length > 0
           ? cameraStatusData.all_incidents
           : cameraStatusData.incidents;
         const resolvedInc = displayedIncidents.filter((x) => !!x.online_back_date).length;
         const ongoingInc = displayedIncidents.length - resolvedInc;
-        const monthsWithIncidents = periods.filter((p) => Number(cameraStatusData.incident_counts_by_period?.[String(p.id)] || 0) > 0);
 
         if (locs.length === 0) {
           return (
-            <div style={{
-              backgroundColor: '#FFFFFF',
-              borderRadius: '18px',
-              border: '2px dashed #E1E6F2',
-              padding: '44px 24px',
-              textAlign: 'center'
-            }}>
-              <h2 style={{ fontSize: '17px', fontWeight: '800', color: '#14245C', margin: '0 0 6px 0' }}>
-                No CCTV Camera Status recorded for this period
-              </h2>
-              <p style={{ fontSize: '13px', color: '#5A6590', margin: '0 0 16px 0' }}>
-                Open Camera Log (Page 2) to configure locations and log offline incidents.
-              </p>
+            <section
+              aria-label="Camera Online and Offline Total Summary"
+              className="cctv-dash-card"
+              style={{
+                borderStyle: 'dashed',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '14px'
+              }}
+            >
+              <div>
+                <h2 style={{ fontSize: '17px', fontWeight: '800', color: 'var(--nav)', margin: '0 0 4px 0' }}>
+                  No CCTV Camera Status recorded for this period
+                </h2>
+                <p style={{ fontSize: '13px', color: 'var(--muted)', margin: 0 }}>
+                  Open Camera Log (Page 2) to update daily camera counts and offline incidents.
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => onOpenDataEntry?.(!isAllMonths ? Number(activePeriod) : null)}
                 style={{
-                  minHeight: '40px',
-                  padding: '8px 18px',
+                  minHeight: '42px',
+                  padding: '8px 20px',
                   borderRadius: '10px',
-                  border: 'none',
-                  backgroundColor: '#14245C',
+                  backgroundColor: 'var(--nav)',
                   color: '#FFFFFF',
                   fontSize: '13px',
-                  fontWeight: '800',
-                  cursor: 'pointer'
+                  fontWeight: '800'
                 }}
               >
                 Update Camera Log
               </button>
-            </div>
+            </section>
           );
         }
 
-        return (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-            {/* Camera Status Header */}
-            <div style={{
-              backgroundColor: '#FFFFFF',
-              borderRadius: '18px',
-              border: '1px solid #E1E6F2',
-              padding: '18px 22px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: '12px'
-            }}>
-              <div>
-                <h2 style={{ fontSize: '17px', fontWeight: '800', color: '#14245C', margin: 0 }}>
-                  CCTV Camera Online Status &amp; Offline Tracker
-                </h2>
-                <p style={{ fontSize: '12.5px', color: '#5A6590', margin: '3px 0 0 0', fontWeight: '600' }}>
-                  {cameraStatusData.period?.period_label || 'Active Month'} · {totalCams.toLocaleString('en-IN')} cameras across {locs.length} locations
-                </p>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                {monthsWithIncidents.map((mp) => (
-                  <button
-                    key={`inc-jump-${mp.id}`}
-                    type="button"
-                    onClick={() => setActivePeriod(String(mp.id))}
-                    style={{
-                      minHeight: '34px',
-                      padding: '5px 12px',
-                      borderRadius: '9999px',
-                      border: '1px solid #FED7AA',
-                      backgroundColor: '#FFF1DD',
-                      color: '#8A4A00',
-                      fontSize: '12px',
-                      fontWeight: '800',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    {mp.period_label} ({cameraStatusData.incident_counts_by_period[String(mp.id)]} incident)
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => setShowDailyCameraTable((s) => !s)}
-                  style={{
-                    minHeight: '40px',
-                    padding: '8px 16px',
-                    borderRadius: '10px',
-                    border: '1px solid #14245C',
-                    backgroundColor: showDailyCameraTable ? '#14245C' : '#FFFFFF',
-                    color: showDailyCameraTable ? '#FFFFFF' : '#14245C',
-                    fontSize: '12.5px',
-                    fontWeight: '800',
-                    cursor: 'pointer'
-                  }}
-                >
-                  {showDailyCameraTable ? 'Hide 30-Day Table' : 'View 30-Day Table'}
-                </button>
-              </div>
-            </div>
-
-            {/* 4 Summary Tiles */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '16px' }}>
-              <div style={{ backgroundColor: '#14245C', color: '#FFFFFF', borderRadius: '18px', padding: '20px', border: '1px solid #14245C' }}>
-                <div style={{ fontSize: '11px', fontWeight: '800', letterSpacing: '0.06em', color: '#CBD5E1', textTransform: 'uppercase' }}>
-                  Monthly camera uptime
-                </div>
-                <div style={{ fontSize: '34px', fontWeight: '800', color: '#F5A524', marginTop: '8px', lineHeight: 1.1 }}>
-                  {avgUptimePct.toFixed(1)}%
-                </div>
-                <div style={{ fontSize: '12px', color: '#E2E8F0', marginTop: '6px', fontWeight: '600' }}>
-                  Across {workingDays.length} working days
-                </div>
-              </div>
-
-              <div style={{ backgroundColor: '#FFFFFF', borderRadius: '18px', padding: '20px', border: '1px solid #E1E6F2' }}>
-                <div style={{ fontSize: '11px', fontWeight: '800', letterSpacing: '0.06em', color: '#5A6590', textTransform: 'uppercase' }}>
-                  Online on latest working day
-                </div>
-                <div style={{ fontSize: '32px', fontWeight: '800', color: '#0F6B3A', marginTop: '8px', lineHeight: 1.1 }}>
-                  {latestOnline.toLocaleString('en-IN')} <span style={{ fontSize: '15px', fontWeight: '700', color: '#5A6590' }}>/ {totalCams.toLocaleString('en-IN')}</span>
-                </div>
-                <div style={{ fontSize: '12px', color: '#5A6590', marginTop: '6px', fontWeight: '600' }}>
-                  Status: All online operational
-                </div>
-              </div>
-
-              <div style={{ backgroundColor: '#FFF1DD', borderRadius: '18px', padding: '20px', border: '1px solid #FED7AA' }}>
-                <div style={{ fontSize: '11px', fontWeight: '800', letterSpacing: '0.06em', color: '#8A4A00', textTransform: 'uppercase' }}>
-                  Offline cameras now
-                </div>
-                <div style={{ fontSize: '32px', fontWeight: '800', color: '#8A4A00', marginTop: '8px', lineHeight: 1.1 }}>
-                  {latestOffline.toLocaleString('en-IN')}
-                </div>
-                <div style={{ fontSize: '12px', color: '#8A4A00', marginTop: '6px', fontWeight: '700' }}>
-                  {latestOffline > 0 ? 'Attention required' : '0 offline on latest day'}
-                </div>
-              </div>
-
-              <div style={{ backgroundColor: '#FFFFFF', borderRadius: '18px', padding: '20px', border: '1px solid #E1E6F2' }}>
-                <div style={{ fontSize: '11px', fontWeight: '800', letterSpacing: '0.06em', color: '#5A6590', textTransform: 'uppercase' }}>
-                  Offline incidents logged
-                </div>
-                <div style={{ fontSize: '32px', fontWeight: '800', color: '#14245C', marginTop: '8px', lineHeight: 1.1 }}>
-                  {displayedIncidents.length}
-                </div>
-                <div style={{ fontSize: '12px', color: '#5A6590', marginTop: '6px', fontWeight: '700' }}>
-                  <span style={{ color: '#0F6B3A' }}>{resolvedInc} resolved</span> · <span style={{ color: ongoingInc > 0 ? '#8A4A00' : '#5A6590' }}>{ongoingInc} still offline</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Location by Day Heatmap Card */}
-            <div style={{
-              backgroundColor: '#FFFFFF',
-              borderRadius: '18px',
-              border: '1px solid #E1E6F2',
-              padding: '20px 22px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '14px'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
+        if (!showCameraDetailsPage) {
+          return (
+            <section aria-label="Camera Online and Offline Total Summary" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              {/* Heading Row */}
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
                 <div>
-                  <h3 style={{ margin: 0, fontSize: '15.5px', fontWeight: '800', color: '#10183A' }}>
-                    Location by day availability heatmap
-                  </h3>
-                  <p style={{ margin: '2px 0 0 0', fontSize: '12px', color: '#5A6590', fontWeight: '600' }}>
-                    Hover any day square for daily offline count
+                  <h2 style={{ fontSize: '18px', fontWeight: '800', color: 'var(--nav)', margin: 0, letterSpacing: '-0.01em' }}>
+                    Camera Online &amp; Offline Total Summary
+                  </h2>
+                  <p style={{ fontSize: '13px', color: 'var(--muted)', margin: '3px 0 0 0', fontWeight: '600' }}>
+                    {cameraStatusData.period?.period_label || periodDisplayLabel} · {locs.length} campus locations monitored
                   </p>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap', fontSize: '11.5px', fontWeight: '700', color: '#5A6590' }}>
+                <button
+                  type="button"
+                  onClick={() => setShowCameraDetailsPage(true)}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    minHeight: '42px',
+                    padding: '9px 20px',
+                    borderRadius: '12px',
+                    backgroundColor: 'var(--nav)',
+                    color: '#FFFFFF',
+                    fontSize: '13px',
+                    fontWeight: '800',
+                    boxShadow: '0 4px 12px rgba(20, 36, 92, 0.2)'
+                  }}
+                >
+                  <span>Details</span>
+                  <ArrowRight size={16} color="#F5A524" />
+                </button>
+              </div>
+
+              {/* Cards Row — Clean Icon Cards matching mockup */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '16px' }}>
+                {/* A. Total Cameras Card */}
+                <div style={{
+                  position: 'relative',
+                  overflow: 'hidden',
+                  background: 'linear-gradient(135deg, #0E1F5C 0%, #152B75 55%, #1E3B96 100%)',
+                  color: '#FFFFFF',
+                  borderRadius: '20px',
+                  padding: '20px 22px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '16px',
+                  boxShadow: '0 8px 24px rgba(20, 36, 92, 0.18)',
+                  minHeight: '122px'
+                }}>
+                  <div style={{
+                    width: '44px',
+                    height: '44px',
+                    borderRadius: '12px',
+                    backgroundColor: 'rgba(59, 130, 246, 0.22)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                    filter: 'drop-shadow(0 0 10px rgba(59, 130, 246, 0.75))',
+                    position: 'relative',
+                    zIndex: 1
+                  }}>
+                    <CctvCameraGlyph size={26} color="#FFFFFF" />
+                  </div>
+                  <div style={{ position: 'relative', zIndex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: '11px', fontWeight: '800', letterSpacing: '0.07em', color: '#E2E8F0', textTransform: 'uppercase' }}>
+                      TOTAL CAMERAS
+                    </div>
+                    <div style={{ fontSize: '34px', fontWeight: '800', color: 'var(--accent)', lineHeight: 1.1, marginTop: '4px' }}>
+                      {totalCams.toLocaleString('en-IN')}
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#CBD5E1', marginTop: '5px', fontWeight: '600' }}>
+                      Across {workingDays.length} working days · {avgUptimePct.toFixed(1)}% uptime
+                    </div>
+                  </div>
+                  <CardWatermarkCamera color="#93C5FD" opacity={0.18} />
+                </div>
+
+                {/* B. Online Cameras Card */}
+                <div style={{
+                  position: 'relative',
+                  overflow: 'hidden',
+                  background: 'linear-gradient(135deg, #EEFBF4 0%, #E3F7EC 100%)',
+                  borderRadius: '20px',
+                  border: '1px solid #C5EDD6',
+                  padding: '20px 22px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  gap: '8px',
+                  minHeight: '122px'
+                }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', position: 'relative', zIndex: 1 }}>
+                    <Wifi size={20} color="#15803D" strokeWidth={2.5} style={{ flexShrink: 0 }} />
+                    <span style={{ fontSize: '11px', fontWeight: '800', letterSpacing: '0.07em', color: 'var(--good)', textTransform: 'uppercase' }}>
+                      ONLINE CAMERAS
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', position: 'relative', zIndex: 1 }}>
+                    <ShieldCheck size={22} color="#16A34A" fill="#DCFCE7" style={{ flexShrink: 0 }} />
+                    <div style={{ fontSize: '30px', fontWeight: '800', color: 'var(--good)', lineHeight: 1.1 }}>
+                      {latestOnline.toLocaleString('en-IN')}{' '}
+                      <span style={{ fontSize: '15px', fontWeight: '700', color: '#1F7A49' }}>/ {totalCams.toLocaleString('en-IN')}</span>
+                    </div>
+                  </div>
+                  <div style={{ fontSize: '12px', fontWeight: '700', color: '#15803D', position: 'relative', zIndex: 1, paddingLeft: '32px' }}>
+                    {operationalPct}% operational
+                  </div>
+                  <CardWatermarkBars />
+                </div>
+
+                {/* C. Offline Cameras Card */}
+                <div style={{
+                  position: 'relative',
+                  overflow: 'hidden',
+                  background: 'linear-gradient(135deg, #FFF7EC 0%, #FFEED6 100%)',
+                  borderRadius: '20px',
+                  border: '1px solid #FAD9AF',
+                  padding: '20px 22px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  gap: '8px',
+                  minHeight: '122px'
+                }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', position: 'relative', zIndex: 1 }}>
+                    <VideoOff size={19} color="#8A4A00" strokeWidth={2.4} style={{ flexShrink: 0 }} />
+                    <span style={{ fontSize: '11px', fontWeight: '800', letterSpacing: '0.07em', color: 'var(--warn)', textTransform: 'uppercase' }}>
+                      OFFLINE CAMERAS
+                    </span>
+                  </div>
+                  <div style={{
+                    fontSize: '32px',
+                    fontWeight: '800',
+                    color: latestOffline > 0 ? 'var(--bad)' : '#9A4A00',
+                    lineHeight: 1.1,
+                    position: 'relative',
+                    zIndex: 1,
+                    paddingLeft: '29px'
+                  }}>
+                    {latestOffline.toLocaleString('en-IN')}
+                  </div>
+                  <div style={{
+                    fontSize: '12px',
+                    fontWeight: '700',
+                    color: latestOffline > 0 ? 'var(--bad)' : '#7C4D12',
+                    position: 'relative',
+                    zIndex: 1,
+                    paddingLeft: '29px'
+                  }}>
+                    {latestOffline.toLocaleString('en-IN')} offline cameras
+                  </div>
+                  <CardWatermarkCamera color="#FDBA74" opacity={0.34} />
+                </div>
+
+                {/* D. Offline Incidents Card */}
+                <div style={{
+                  position: 'relative',
+                  overflow: 'hidden',
+                  background: 'linear-gradient(135deg, #F6F7FF 0%, #ECEEFF 100%)',
+                  borderRadius: '20px',
+                  border: '1px solid #DCE0F5',
+                  padding: '20px 22px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  gap: '8px',
+                  minHeight: '122px'
+                }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '9px', position: 'relative', zIndex: 1 }}>
+                    <span style={{
+                      width: '22px',
+                      height: '22px',
+                      borderRadius: '6px',
+                      backgroundColor: '#EDE9FE',
+                      color: '#5B21B6',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0
+                    }}>
+                      <AlertTriangle size={14} strokeWidth={2.5} />
+                    </span>
+                    <span style={{ fontSize: '11px', fontWeight: '800', letterSpacing: '0.07em', color: '#475569', textTransform: 'uppercase' }}>
+                      OFFLINE INCIDENTS LOGGED
+                    </span>
+                  </div>
+                  <div style={{ fontSize: '32px', fontWeight: '800', color: 'var(--nav)', lineHeight: 1.1, position: 'relative', zIndex: 1 }}>
+                    {displayedIncidents.length}
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', position: 'relative', zIndex: 1 }}>
+                    <span style={{
+                      padding: '3px 9px',
+                      borderRadius: '9999px',
+                      backgroundColor: 'var(--good-bg)',
+                      color: 'var(--good)',
+                      fontSize: '11.5px',
+                      fontWeight: '800'
+                    }}>
+                      {resolvedInc} resolved
+                    </span>
+                    <span style={{
+                      padding: '3px 9px',
+                      borderRadius: '9999px',
+                      backgroundColor: ongoingInc > 0 ? 'var(--warn-bg)' : '#E2E8F0',
+                      color: ongoingInc > 0 ? 'var(--warn)' : '#475569',
+                      fontSize: '11.5px',
+                      fontWeight: '800'
+                    }}>
+                      {ongoingInc} still offline
+                    </span>
+                  </div>
+                  <CardWatermarkLock />
+                </div>
+              </div>
+            </section>
+          );
+        }
+
+        // =========================================================================
+        // SEPARATE CAMERA DETAILS PAGE (opened by "Details →")
+        // =========================================================================
+        return (
+          <section aria-label="CCTV Camera Details Page" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+            {/* 1. Location-by-day availability heatmap card */}
+            <div className="cctv-dash-card" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
+                <div>
+                  <h2 style={{ margin: 0, fontSize: '17px', fontWeight: '800', color: 'var(--nav)' }}>
+                    Location-by-day availability heatmap
+                  </h2>
+                  <p style={{ margin: '3px 0 0 0', fontSize: '12.5px', color: 'var(--muted)', fontWeight: '600' }}>
+                    Hover any day square for daily offline count · {cameraStatusData.period?.period_label || periodDisplayLabel}
+                  </p>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap', fontSize: '12px', fontWeight: '700', color: 'var(--muted)' }}>
                   {[
                     { color: '#CDEFD9', label: 'All online' },
                     { color: '#FFE3BD', label: '<2% offline' },
-                    { color: '#F9B66B', label: '2–5% offline' },
-                    { color: '#E8574A', label: '>5% offline' },
-                    { color: '#E1E6F2', label: 'Sunday/holiday' }
+                    { color: '#F9B66B', label: '2–5%' },
+                    { color: '#E8574A', label: '>5%' },
+                    { color: '#E1E6F2', label: 'Sunday or holiday' }
                   ].map((lg) => (
-                    <span key={lg.label} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                      <span style={{ width: '12px', height: '12px', borderRadius: '3px', backgroundColor: lg.color, border: '1px solid rgba(16,24,58,0.08)' }} />
-                      {lg.label}
+                    <span key={lg.label} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                      <span style={{ width: '13px', height: '13px', borderRadius: '4px', backgroundColor: lg.color, border: '1px solid rgba(16,24,58,0.08)' }} />
+                      <span>{lg.label}</span>
                     </span>
                   ))}
                 </div>
               </div>
 
-              <div style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(330px, 1fr))',
-                gap: '14px'
-              }}>
-                {locs.map((loc, li) => {
-                  const tot = Number(loc.total_cameras || 0);
-                  const latestLoc = latestDay?.locations?.find((x) => x.location_name === loc.location_name);
-                  const latestTot = latestLoc ? Number(latestLoc.total || tot) : tot;
-                  const latestOn = latestLoc ? latestLoc.online : Math.max(0, tot - Number(loc.base_offline || 0));
-                  const latestOff = latestLoc ? latestLoc.offline : Number(loc.base_offline || 0);
-                  const accent = loc.header_color || '#14245C';
+              <div className="cctv-heatmap-scroll">
+                <div className="cctv-heatmap-table">
+                  {locs.map((loc, li) => {
+                    const tot = Number(loc.total_cameras || 0);
+                    const latestLoc = latestDay?.locations?.find((x) => x.location_name === loc.location_name);
+                    const latestTot = latestLoc ? Number(latestLoc.total || tot) : tot;
+                    const latestOn = latestLoc ? latestLoc.online : Math.max(0, tot - Number(loc.base_offline || 0));
+                    const latestOff = latestLoc ? latestLoc.offline : Number(loc.base_offline || 0);
+                    const accent = loc.header_color || '#14245C';
 
-                  let locWorkingSumOn = 0;
-                  let locWorkingSumTot = 0;
-                  workingDays.forEach((wd) => {
-                    const dl = (wd.locations || []).find((x) => x.location_name === loc.location_name);
-                    if (dl) {
-                      locWorkingSumOn += Number(dl.online || 0);
-                      locWorkingSumTot += Number(dl.total || 0);
-                    }
-                  });
-                  const locUptime = locWorkingSumTot > 0
-                    ? Number(((locWorkingSumOn / locWorkingSumTot) * 100).toFixed(1))
-                    : (latestTot > 0 ? Number(((latestOn / latestTot) * 100).toFixed(1)) : 100.0);
-                  const upColor = locUptime >= 99 ? '#0F6B3A' : (locUptime >= 97 ? '#8A4A00' : '#A32626');
-                  const upBg = locUptime >= 99 ? '#E4F6EC' : (locUptime >= 97 ? '#FFF1DD' : '#FBE3E3');
+                    let locWorkingSumOn = 0;
+                    let locWorkingSumTot = 0;
+                    workingDays.forEach((wd) => {
+                      const dl = (wd.locations || []).find((x) => x.location_name === loc.location_name);
+                      if (dl) {
+                        locWorkingSumOn += Number(dl.online || 0);
+                        locWorkingSumTot += Number(dl.total || 0);
+                      }
+                    });
+                    const locUptime = locWorkingSumTot > 0
+                      ? Number(((locWorkingSumOn / locWorkingSumTot) * 100).toFixed(1))
+                      : (latestTot > 0 ? Number(((latestOn / latestTot) * 100).toFixed(1)) : 100.0);
+                    const upColor = locUptime >= 99 ? 'var(--good)' : (locUptime >= 97 ? 'var(--warn)' : 'var(--bad)');
+                    const upBg = locUptime >= 99 ? 'var(--good-bg)' : (locUptime >= 97 ? 'var(--warn-bg)' : 'var(--bad-bg)');
 
-                  return (
-                    <div
-                      key={loc.id || `hm-${li}`}
-                      style={{
-                        backgroundColor: '#FAFBFD',
-                        borderRadius: '14px',
-                        border: '1px solid #E1E6F2',
-                        borderTop: `4px solid ${accent}`,
-                        padding: '14px 16px',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '12px'
-                      }}
-                    >
-                      {/* Card Header: Location + Uptime % */}
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                    return (
+                      <div
+                        key={loc.id || `hm-${li}`}
+                        style={{
+                          display: 'grid',
+                          gridTemplateColumns: '190px 1fr 115px 90px 85px',
+                          alignItems: 'center',
+                          gap: '12px',
+                          padding: '10px 14px',
+                          borderRadius: '14px',
+                          backgroundColor: '#FAFBFD',
+                          border: '1px solid var(--line)'
+                        }}
+                      >
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
                           <span style={{ width: '9px', height: '9px', borderRadius: '50%', backgroundColor: accent, flexShrink: 0 }} />
-                          <span style={{ fontSize: '14px', fontWeight: '800', color: '#10183A', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          <span style={{ fontSize: '13px', fontWeight: '800', color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                             {loc.location_name}
                           </span>
                         </div>
-                        <span style={{
-                          padding: '3px 9px',
-                          borderRadius: '9999px',
-                          fontSize: '11px',
-                          fontWeight: '800',
-                          backgroundColor: upBg,
-                          color: upColor,
-                          flexShrink: 0
-                        }}>
-                          {locUptime.toFixed(1)}%
-                        </span>
-                      </div>
 
-                      {/* Counts Row: Total / Online / Offline */}
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
-                        <div style={{ backgroundColor: '#FFFFFF', borderRadius: '10px', border: '1px solid #E5EAF4', padding: '7px 10px' }}>
-                          <div style={{ fontSize: '10px', fontWeight: '700', color: '#64748B', textTransform: 'uppercase' }}>Total</div>
-                          <div style={{ fontSize: '15px', fontWeight: '800', color: '#14245C', marginTop: '1px' }}>
-                            {latestTot.toLocaleString('en-IN')}
-                          </div>
+                        <div style={{ display: 'flex', flexWrap: 'nowrap', gap: '4px' }}>
+                          {daily.map((d, di) => {
+                            const dayNum = d.date ? Number(String(d.date).split('-')[2]) : di + 1;
+                            const dl = !d.is_holiday
+                              ? (d.locations || []).find((x) => x.location_name === loc.location_name)
+                              : null;
+                            const dOff = dl ? Number(dl.offline || 0) : 0;
+                            const dTot = dl ? Number(dl.total || tot) : tot;
+                            const bg = getHeatmapColor(d.is_holiday, dOff, dTot);
+                            const isDarkBg = !d.is_holiday && dTot > 0 && (dOff / dTot) > 0.05;
+                            const tip = d.is_holiday
+                              ? `Day ${dayNum} · ${d.holiday_label}`
+                              : `Day ${dayNum} · ${dOff} offline of ${dTot}`;
+                            return (
+                              <div
+                                key={`${li}-${di}`}
+                                title={tip}
+                                aria-label={tip}
+                                style={{
+                                  width: '28px',
+                                  height: '28px',
+                                  borderRadius: '7px',
+                                  backgroundColor: bg,
+                                  color: d.is_holiday ? '#5A6590' : (isDarkBg ? '#FFFFFF' : '#14245C'),
+                                  fontSize: '10.5px',
+                                  fontWeight: '800',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  border: '1px solid rgba(16,24,58,0.06)',
+                                  flexShrink: 0
+                                }}
+                              >
+                                {dayNum}
+                              </div>
+                            );
+                          })}
                         </div>
-                        <div style={{ backgroundColor: '#F0FDF4', borderRadius: '10px', border: '1px solid #BBF7D0', padding: '7px 10px' }}>
-                          <div style={{ fontSize: '10px', fontWeight: '700', color: '#15803D', textTransform: 'uppercase' }}>Online</div>
-                          <div style={{ fontSize: '15px', fontWeight: '800', color: '#0F6B3A', marginTop: '1px' }}>
-                            {latestOn.toLocaleString('en-IN')}
-                          </div>
-                        </div>
-                        <div style={{
-                          backgroundColor: latestOff > 0 ? '#FFF7ED' : '#F8FAFC',
-                          borderRadius: '10px',
-                          border: `1px solid ${latestOff > 0 ? '#FED7AA' : '#E5EAF4'}`,
-                          padding: '7px 10px'
-                        }}>
-                          <div style={{ fontSize: '10px', fontWeight: '700', color: latestOff > 0 ? '#9A3412' : '#64748B', textTransform: 'uppercase' }}>Offline</div>
-                          <div style={{ fontSize: '15px', fontWeight: '800', color: latestOff > 0 ? '#A32626' : '#0F6B3A', marginTop: '1px' }}>
-                            {latestOff.toLocaleString('en-IN')}
-                          </div>
-                        </div>
-                      </div>
 
-                      {/* Day-by-Day Heatmap Grid */}
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
-                        {daily.map((d, di) => {
-                          const dayNum = d.date ? Number(String(d.date).split('-')[2]) : di + 1;
-                          const dl = !d.is_holiday
-                            ? (d.locations || []).find((x) => x.location_name === loc.location_name)
-                            : null;
-                          const dOff = dl ? Number(dl.offline || 0) : 0;
-                          const dTot = dl ? Number(dl.total || tot) : tot;
-                          const bg = getHeatmapColor(d.is_holiday, dOff, dTot);
-                          const isDarkBg = !d.is_holiday && dTot > 0 && (dOff / dTot) > 0.05;
-                          const tip = d.is_holiday
-                            ? `Day ${dayNum} · ${d.holiday_label}`
-                            : `Day ${dayNum} · ${dOff} offline of ${dTot}`;
-                          return (
-                            <div
-                              key={`${li}-${di}`}
-                              title={tip}
-                              aria-label={tip}
-                              style={{
-                                width: '27px',
-                                height: '27px',
-                                borderRadius: '6px',
-                                backgroundColor: bg,
-                                color: d.is_holiday ? '#64748B' : (isDarkBg ? '#FFFFFF' : '#14245C'),
-                                fontSize: '10.5px',
-                                fontWeight: '800',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                border: '1px solid rgba(16,24,58,0.06)',
-                                flexShrink: 0
-                              }}
-                            >
-                              {dayNum}
-                            </div>
-                          );
-                        })}
+                        <div style={{ textAlign: 'right', fontSize: '12.5px', fontWeight: '800', color: 'var(--nav)' }}>
+                          {latestOn.toLocaleString('en-IN')} / {latestTot.toLocaleString('en-IN')}
+                        </div>
+
+                        <div style={{ textAlign: 'center' }}>
+                          <span style={{
+                            display: 'inline-block',
+                            padding: '3px 10px',
+                            borderRadius: '9999px',
+                            fontSize: '11.5px',
+                            fontWeight: '800',
+                            backgroundColor: latestOff > 0 ? 'var(--bad-bg)' : 'var(--good-bg)',
+                            color: latestOff > 0 ? 'var(--bad)' : 'var(--good)'
+                          }}>
+                            {latestOff} off
+                          </span>
+                        </div>
+
+                        <div style={{ textAlign: 'right' }}>
+                          <span style={{
+                            display: 'inline-block',
+                            padding: '3px 10px',
+                            borderRadius: '9999px',
+                            fontSize: '11.5px',
+                            fontWeight: '800',
+                            backgroundColor: upBg,
+                            color: upColor
+                          }}>
+                            {locUptime.toFixed(1)}%
+                          </span>
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
             </div>
 
-            {/* Offline Camera Incident and Remark History */}
-            <div style={{
-              backgroundColor: '#FFFFFF',
-              borderRadius: '18px',
-              border: '1px solid #E1E6F2',
-              overflow: 'hidden'
-            }}>
-              <div style={{ padding: '14px 20px', backgroundColor: '#F8FAFC', borderBottom: '1px solid #E1E6F2', fontSize: '14px', fontWeight: '800', color: '#14245C' }}>
-                Offline Camera Incident and Remark History ({displayedIncidents.length})
+            {/* 2. Offline camera incident and remark history table */}
+            <div style={{ backgroundColor: 'var(--card)', borderRadius: '22px', border: '1px solid var(--line)', overflow: 'hidden' }}>
+              <div style={{ padding: '18px 24px', backgroundColor: '#F8FAFC', borderBottom: '1px solid var(--line)', fontSize: '15px', fontWeight: '800', color: 'var(--nav)' }}>
+                Offline camera incident and remark history ({displayedIncidents.length})
               </div>
               <div style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px', minWidth: '720px' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', minWidth: '760px' }}>
                   <thead>
-                    <tr style={{ backgroundColor: '#14245C', color: '#FFFFFF' }}>
-                      <th style={{ padding: '11px 14px', textAlign: 'left' }}>Location</th>
-                      <th style={{ padding: '11px 12px', textAlign: 'center' }}>Offline From</th>
-                      <th style={{ padding: '11px 12px', textAlign: 'center' }}>Back Online</th>
-                      <th style={{ padding: '11px 12px', textAlign: 'center' }}>Offline Qty</th>
-                      <th style={{ padding: '11px 12px', textAlign: 'center' }}>Downtime</th>
-                      <th style={{ padding: '11px 14px', textAlign: 'left' }}>Remark</th>
-                      <th style={{ padding: '11px 12px', textAlign: 'center' }}>Status</th>
+                    <tr style={{ backgroundColor: 'var(--nav)', color: '#FFFFFF' }}>
+                      <th style={{ padding: '12px 16px', textAlign: 'left' }}>Location</th>
+                      <th style={{ padding: '12px 12px', textAlign: 'center' }}>Offline From</th>
+                      <th style={{ padding: '12px 12px', textAlign: 'center' }}>Back Online</th>
+                      <th style={{ padding: '12px 12px', textAlign: 'center' }}>Offline Qty</th>
+                      <th style={{ padding: '12px 12px', textAlign: 'center' }}>Downtime</th>
+                      <th style={{ padding: '12px 16px', textAlign: 'left' }}>Remark</th>
+                      <th style={{ padding: '12px 14px', textAlign: 'center' }}>Status</th>
                     </tr>
                   </thead>
                   <tbody>
                     {displayedIncidents.length === 0 ? (
                       <tr>
-                        <td colSpan={7} style={{ padding: '24px', textAlign: 'center', color: '#0F6B3A', fontWeight: '700' }}>
+                        <td colSpan={7} style={{ padding: '26px', textAlign: 'center', color: 'var(--good)', fontWeight: '700' }}>
                           All {totalCams} cameras online — no offline incidents logged.
                         </td>
                       </tr>
@@ -1069,34 +1177,34 @@ export default function CctvOperationsDashboard({
                         <tr
                           key={inc.id || idx}
                           style={{
-                            borderBottom: '1px solid #E1E6F2',
+                            borderBottom: '1px solid var(--line)',
                             backgroundColor: isResolved ? '#FFFFFF' : '#FFFBEB'
                           }}
                         >
-                          <td style={{ padding: '10px 14px', fontWeight: '800', color: '#10183A' }}>
+                          <td style={{ padding: '11px 16px', fontWeight: '800', color: 'var(--ink)' }}>
                             {inc.location_name}
                             {inc.period_label && isAllMonths && (
-                              <span style={{ marginLeft: '6px', fontSize: '10.5px', fontWeight: '700', color: '#2F4BB8', backgroundColor: '#EAF0FF', padding: '2px 7px', borderRadius: '9999px' }}>
+                              <span style={{ marginLeft: '6px', fontSize: '10.5px', fontWeight: '700', color: 'var(--info)', backgroundColor: 'var(--info-bg)', padding: '2px 7px', borderRadius: '9999px' }}>
                                 {inc.period_label}
                               </span>
                             )}
                           </td>
-                          <td style={{ padding: '10px 12px', textAlign: 'center', fontWeight: '600' }}>{inc.offline_from}</td>
-                          <td style={{ padding: '10px 12px', textAlign: 'center', fontWeight: '600' }}>{inc.online_back_date || '—'}</td>
-                          <td style={{ padding: '10px 12px', textAlign: 'center', fontWeight: '800', color: '#A32626' }}>{inc.offline_count}</td>
-                          <td style={{ padding: '10px 12px', textAlign: 'center', fontWeight: '700' }}>
+                          <td style={{ padding: '11px 12px', textAlign: 'center', fontWeight: '600' }}>{inc.offline_from}</td>
+                          <td style={{ padding: '11px 12px', textAlign: 'center', fontWeight: '600' }}>{inc.online_back_date || '—'}</td>
+                          <td style={{ padding: '11px 12px', textAlign: 'center', fontWeight: '800', color: 'var(--bad)' }}>{inc.offline_count}</td>
+                          <td style={{ padding: '11px 12px', textAlign: 'center', fontWeight: '700' }}>
                             {inc.days_offline !== null && inc.days_offline !== undefined ? `${inc.days_offline} d` : 'Ongoing'}
                           </td>
-                          <td style={{ padding: '10px 14px', color: '#10183A' }}>{inc.remark || '—'}</td>
-                          <td style={{ padding: '10px 12px', textAlign: 'center' }}>
+                          <td style={{ padding: '11px 16px', color: 'var(--ink)' }}>{inc.remark || '—'}</td>
+                          <td style={{ padding: '11px 14px', textAlign: 'center' }}>
                             <span style={{
                               display: 'inline-block',
                               padding: '3px 10px',
                               borderRadius: '9999px',
-                              fontSize: '11px',
+                              fontSize: '11.5px',
                               fontWeight: '800',
-                              backgroundColor: isResolved ? '#E4F6EC' : '#FFF1DD',
-                              color: isResolved ? '#0F6B3A' : '#8A4A00'
+                              backgroundColor: isResolved ? 'var(--good-bg)' : 'var(--warn-bg)',
+                              color: isResolved ? 'var(--good)' : 'var(--warn)'
                             }}>
                               {isResolved ? 'Resolved' : 'Still offline'}
                             </span>
@@ -1107,28 +1215,55 @@ export default function CctvOperationsDashboard({
                   </tbody>
                 </table>
               </div>
+            </div>
 
-              {/* Expandable 30-Day Daily Matrix */}
-              {showDailyCameraTable && daily.length > 0 && (
-                <div style={{ overflowX: 'auto', borderTop: '2px solid #E1E6F2', maxHeight: '520px', overflowY: 'auto' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11.5px', minWidth: '1080px' }}>
+            {/* 3. 30-day daily matrix */}
+            <div style={{ backgroundColor: 'var(--card)', borderRadius: '22px', border: '1px solid var(--line)', overflow: 'hidden' }}>
+              <div style={{ padding: '18px 24px', backgroundColor: '#F8FAFC', borderBottom: '1px solid var(--line)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '15px', fontWeight: '800', color: 'var(--nav)' }}>
+                    30-day daily matrix
+                  </h3>
+                  <p style={{ margin: '2px 0 0 0', fontSize: '12px', color: 'var(--muted)', fontWeight: '600' }}>
+                    {daily.length} days · Total, online and offline counts by campus location
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onOpenDataEntry?.(!isAllMonths ? Number(activePeriod) : null)}
+                  style={{
+                    minHeight: '40px',
+                    padding: '8px 16px',
+                    borderRadius: '10px',
+                    backgroundColor: 'var(--accent)',
+                    color: 'var(--nav)',
+                    fontSize: '12.5px',
+                    fontWeight: '800'
+                  }}
+                >
+                  Open Data Entry
+                </button>
+              </div>
+              {daily.length > 0 && (
+                <div style={{ overflowX: 'auto', maxHeight: '560px', overflowY: 'auto' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', minWidth: '1080px' }}>
                     <thead style={{ position: 'sticky', top: 0, zIndex: 5 }}>
                       <tr>
-                        <th rowSpan={2} style={{ padding: '8px', backgroundColor: '#14245C', color: '#FFFFFF', border: '1px solid #2F4BB8' }}>DATE</th>
+                        <th rowSpan={2} style={{ padding: '9px', backgroundColor: '#14245C', color: '#FFFFFF', border: '1px solid #2F4BB8' }}>DATE</th>
                         {locs.map((loc, li) => (
-                          <th key={li} colSpan={3} style={{ padding: '7px 8px', backgroundColor: loc.header_color || '#14245C', color: '#FFFFFF', border: '1px solid rgba(255,255,255,0.2)', textAlign: 'center' }}>
+                          <th key={li} colSpan={3} style={{ padding: '8px', backgroundColor: loc.header_color || '#14245C', color: '#FFFFFF', border: '1px solid rgba(255,255,255,0.2)', textAlign: 'center' }}>
                             {loc.location_name}
                           </th>
                         ))}
-                        <th rowSpan={2} style={{ padding: '8px', backgroundColor: '#C2304F', color: '#FFFFFF', border: '1px solid rgba(255,255,255,0.2)' }}>TOTAL STATUS</th>
-                        <th rowSpan={2} style={{ padding: '8px', backgroundColor: '#14245C', color: '#FFFFFF', border: '1px solid rgba(255,255,255,0.2)', minWidth: '170px' }}>REMARKS</th>
+                        <th rowSpan={2} style={{ padding: '9px', backgroundColor: '#C2304F', color: '#FFFFFF', border: '1px solid rgba(255,255,255,0.2)' }}>TOTAL STATUS</th>
+                        <th rowSpan={2} style={{ padding: '9px', backgroundColor: '#14245C', color: '#FFFFFF', border: '1px solid rgba(255,255,255,0.2)', minWidth: '170px' }}>REMARKS</th>
                       </tr>
                       <tr style={{ backgroundColor: '#EAF0FF', color: '#14245C' }}>
                         {locs.map((_, li) => (
                           <React.Fragment key={li}>
-                            <th style={{ padding: '4px', border: '1px solid #CBD5E1' }}>total</th>
-                            <th style={{ padding: '4px', border: '1px solid #CBD5E1' }}>online</th>
-                            <th style={{ padding: '4px', border: '1px solid #CBD5E1' }}>offline</th>
+                            <th style={{ padding: '5px', border: '1px solid #CBD5E1' }}>total</th>
+                            <th style={{ padding: '5px', border: '1px solid #CBD5E1' }}>online</th>
+                            <th style={{ padding: '5px', border: '1px solid #CBD5E1' }}>offline</th>
                           </React.Fragment>
                         ))}
                       </tr>
@@ -1138,44 +1273,46 @@ export default function CctvOperationsDashboard({
                         if (day.is_holiday) {
                           return (
                             <tr key={di} style={{ backgroundColor: '#E1E6F2', fontWeight: '700', color: '#5A6590' }}>
-                              <td style={{ padding: '5px 8px', border: '1px solid #CBD5E1', textAlign: 'center' }}>{day.date}</td>
-                              <td colSpan={locs.length * 3} style={{ padding: '5px 8px', border: '1px solid #CBD5E1', textAlign: 'center' }}>{day.holiday_label}</td>
-                              <td style={{ padding: '5px 8px', border: '1px solid #CBD5E1', textAlign: 'center' }}>—</td>
-                              <td style={{ padding: '5px 8px', border: '1px solid #CBD5E1', textAlign: 'center' }}>—</td>
+                              <td style={{ padding: '6px 8px', border: '1px solid #CBD5E1', textAlign: 'center' }}>{day.date}</td>
+                              <td colSpan={locs.length * 3} style={{ padding: '6px 8px', border: '1px solid #CBD5E1', textAlign: 'center' }}>{day.holiday_label}</td>
+                              <td style={{ padding: '6px 8px', border: '1px solid #CBD5E1', textAlign: 'center' }}>—</td>
+                              <td style={{ padding: '6px 8px', border: '1px solid #CBD5E1', textAlign: 'center' }}>—</td>
                             </tr>
                           );
                         }
                         const ts = day.total_status || { total: 0, online: 0, offline: 0 };
                         const hasOff = Number(ts.offline || 0) > 0;
+                        const allRemarks = [
+                          ...(day.incidents || []).map((x) => `${x.location_name} (${x.offline_count} off)${x.remark ? `: ${x.remark}` : ''}`),
+                          ...(day.daily_remarks || [])
+                        ];
                         return (
                           <tr key={di} style={{ backgroundColor: hasOff ? '#FFFBEB' : '#FFFFFF' }}>
-                            <td style={{ padding: '5px 8px', border: '1px solid #E1E6F2', textAlign: 'center', fontWeight: '700' }}>{day.date}</td>
+                            <td style={{ padding: '6px 8px', border: '1px solid #E1E6F2', textAlign: 'center', fontWeight: '700' }}>{day.date}</td>
                             {locs.map((loc, li) => {
                               const dl = (day.locations || []).find((x) => x.location_name === loc.location_name) || { total: 0, online: 0, offline: 0 };
                               return (
                                 <React.Fragment key={li}>
-                                  <td style={{ padding: '5px', border: '1px solid #E1E6F2', textAlign: 'center' }}>{dl.total}</td>
-                                  <td style={{ padding: '5px', border: '1px solid #E1E6F2', textAlign: 'center', color: '#0F6B3A', fontWeight: '700' }}>{dl.online}</td>
-                                  <td style={{ padding: '5px', border: '1px solid #E1E6F2', textAlign: 'center', fontWeight: dl.offline > 0 ? '800' : '500', color: dl.offline > 0 ? '#A32626' : '#5A6590', backgroundColor: dl.offline > 0 ? '#FBE3E3' : 'transparent' }}>{dl.offline}</td>
+                                  <td style={{ padding: '6px', border: '1px solid #E1E6F2', textAlign: 'center' }}>{dl.total}</td>
+                                  <td style={{ padding: '6px', border: '1px solid #E1E6F2', textAlign: 'center', color: 'var(--good)', fontWeight: '700' }}>{dl.online}</td>
+                                  <td style={{ padding: '6px', border: '1px solid #E1E6F2', textAlign: 'center', fontWeight: dl.offline > 0 ? '800' : '500', color: dl.offline > 0 ? 'var(--bad)' : '#5A6590', backgroundColor: dl.offline > 0 ? 'var(--bad-bg)' : 'transparent' }}>{dl.offline}</td>
                                 </React.Fragment>
                               );
                             })}
-                            <td style={{ padding: '5px 8px', border: '1px solid #E1E6F2', textAlign: 'center' }}>
+                            <td style={{ padding: '6px 8px', border: '1px solid #E1E6F2', textAlign: 'center' }}>
                               <span style={{
                                 display: 'inline-block',
-                                padding: '2px 9px',
+                                padding: '2px 10px',
                                 borderRadius: '9999px',
                                 fontWeight: '800',
-                                backgroundColor: hasOff ? '#FFF1DD' : '#E4F6EC',
-                                color: hasOff ? '#8A4A00' : '#0F6B3A'
+                                backgroundColor: hasOff ? 'var(--warn-bg)' : 'var(--good-bg)',
+                                color: hasOff ? 'var(--warn)' : 'var(--good)'
                               }}>
                                 {ts.online}/{ts.total} · {ts.offline} off
                               </span>
                             </td>
-                            <td style={{ padding: '5px 8px', border: '1px solid #E1E6F2', textAlign: 'left', color: '#8A4A00', fontWeight: '600' }}>
-                              {(day.incidents || []).length > 0
-                                ? day.incidents.map((x) => `${x.location_name} (${x.offline_count} off)${x.remark ? `: ${x.remark}` : ''}`).join(' | ')
-                                : '—'}
+                            <td style={{ padding: '6px 10px', border: '1px solid #E1E6F2', textAlign: 'left', color: 'var(--warn)', fontWeight: '600' }}>
+                              {allRemarks.length > 0 ? allRemarks.join(' | ') : '—'}
                             </td>
                           </tr>
                         );
@@ -1185,153 +1322,324 @@ export default function CctvOperationsDashboard({
                 </div>
               )}
             </div>
-          </div>
+          </section>
         );
       })()}
 
       {/* ========================================================================= */}
-      {/* TAB 2 · MONTHLY ENTRIES                                                   */}
+      {/* SECTION 2 · MONTHLY ENTRIES, OPERATIONS & EXPENSES (MERGED 7 CARDS)       */}
       {/* ========================================================================= */}
-      {activeMainTab === 'entries' && (
-        !loadingEntries && !hasAnyMonthlyEntries ? (
-          <div style={{
-            backgroundColor: '#FFFFFF',
-            borderRadius: '18px',
-            border: '2px dashed #E1E6F2',
-            padding: '44px 24px',
-            textAlign: 'center'
-          }}>
-            <h2 style={{ fontSize: '17px', fontWeight: '800', color: '#14245C', margin: '0 0 6px 0' }}>
-              No monthly CCTV entries recorded for this period
-            </h2>
-            <p style={{ fontSize: '13px', color: '#5A6590', margin: '0 0 16px 0' }}>
-              Open Data Entry to enter Projects, Complaints, Service requests, PPM, Quality Issues, and Budget values.
-            </p>
-            <button
-              type="button"
-              onClick={() => onOpenDataEntry?.(!isAllMonths ? Number(activePeriod) : null)}
-              style={{
-                minHeight: '40px',
-                padding: '8px 18px',
+      {!showCameraDetailsPage && (
+        <section aria-label="Monthly Entries, Operations and Expenses" style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <div style={{
+                width: '38px',
+                height: '38px',
                 borderRadius: '10px',
-                border: 'none',
-                backgroundColor: '#14245C',
-                color: '#FFFFFF',
-                fontSize: '13px',
-                fontWeight: '800',
-                cursor: 'pointer'
-              }}
-            >
-              Open data entry
-            </button>
-          </div>
-        ) : (
-          <>
-            {/* 6 KPI CARDS */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '16px' }}>
-              {/* 1. Projects */}
-              <div style={{ backgroundColor: '#FFFFFF', borderRadius: '18px', border: '1px solid #E1E6F2', borderTop: '5px solid #2F4BB8', padding: '18px 20px' }}>
-                <div style={{ fontSize: '11px', fontWeight: '800', letterSpacing: '0.07em', textTransform: 'uppercase', color: '#2F4BB8' }}>Projects</div>
-                <div style={{ fontSize: '26px', fontWeight: '800', color: '#10183A', margin: '6px 0 12px 0' }}>{totalProjects} Total</div>
-                {[
-                  { label: 'Completed', value: completedProjects },
-                  { label: 'In progress', value: inProgressProjects },
-                  { label: 'Total', value: totalProjects }
-                ].map((r) => (
-                  <div key={r.label} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderTop: '1px solid #EDF0F8', fontSize: '12.5px' }}>
-                    <span style={{ color: '#5A6590', fontWeight: '600' }}>{r.label}</span>
-                    <strong style={{ color: '#10183A', fontWeight: '800' }}>{r.value}</strong>
-                  </div>
-                ))}
+                backgroundColor: 'var(--nav)',
+                color: 'var(--accent)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0
+              }}>
+                <Layers size={18} />
               </div>
-
-              {/* 2. Complaints & TAT */}
-              <div style={{ backgroundColor: '#FFFFFF', borderRadius: '18px', border: '1px solid #E1E6F2', borderTop: '5px solid #C2304F', padding: '18px 20px' }}>
-                <div style={{ fontSize: '11px', fontWeight: '800', letterSpacing: '0.07em', textTransform: 'uppercase', color: '#C2304F' }}>Complaints &amp; TAT</div>
-                <div style={{ fontSize: '26px', fontWeight: '800', color: '#10183A', margin: '6px 0 12px 0' }}>{totalComplaints} Tickets</div>
-                {[
-                  { label: 'CCTV / Biometric / Flapbarrier', value: `${complaintsCctv} / ${complaintsBio} / ${complaintsFlap}` },
-                  { label: 'Repeated complaints', value: repeatedComplaints },
-                  { label: 'Time taken (Hrs)', value: complaintsTimeHrs.toFixed(1) },
-                  { label: 'Avg TAT (Hrs)', value: `${tatComplaints.toFixed(1)} h` }
-                ].map((r) => (
-                  <div key={r.label} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderTop: '1px solid #EDF0F8', fontSize: '12.5px' }}>
-                    <span style={{ color: '#5A6590', fontWeight: '600' }}>{r.label}</span>
-                    <strong style={{ color: '#10183A', fontWeight: '800' }}>{r.value}</strong>
-                  </div>
-                ))}
-              </div>
-
-              {/* 3. Service Requests & TAT */}
-              <div style={{ backgroundColor: '#FFFFFF', borderRadius: '18px', border: '1px solid #E1E6F2', borderTop: '5px solid #0FA3A3', padding: '18px 20px' }}>
-                <div style={{ fontSize: '11px', fontWeight: '800', letterSpacing: '0.07em', textTransform: 'uppercase', color: '#0FA3A3' }}>Service Requests &amp; TAT</div>
-                <div style={{ fontSize: '26px', fontWeight: '800', color: '#10183A', margin: '6px 0 12px 0' }}>{totalServices} Requests</div>
-                {[
-                  { label: 'CCTV / Biometric / Flapbarrier', value: `${serviceCctv} / ${serviceBio} / ${serviceFlap}` },
-                  { label: 'Repeated work', value: repeatedServices },
-                  { label: 'Time taken (Hrs)', value: serviceTimeHrs.toFixed(1) },
-                  { label: 'Avg TAT (Hrs)', value: `${tatServices.toFixed(1)} h` }
-                ].map((r) => (
-                  <div key={r.label} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderTop: '1px solid #EDF0F8', fontSize: '12.5px' }}>
-                    <span style={{ color: '#5A6590', fontWeight: '600' }}>{r.label}</span>
-                    <strong style={{ color: '#10183A', fontWeight: '800' }}>{r.value}</strong>
-                  </div>
-                ))}
-              </div>
-
-              {/* 4. PPM */}
-              <div style={{ backgroundColor: '#FFFFFF', borderRadius: '18px', border: '1px solid #E1E6F2', borderTop: '5px solid #18A058', padding: '18px 20px' }}>
-                <div style={{ fontSize: '11px', fontWeight: '800', letterSpacing: '0.07em', textTransform: 'uppercase', color: '#18A058' }}>PPM</div>
-                <div style={{ fontSize: '26px', fontWeight: '800', color: '#10183A', margin: '6px 0 12px 0' }}>{ppmCount} Checks</div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderTop: '1px solid #EDF0F8', fontSize: '12.5px' }}>
-                  <span style={{ color: '#5A6590', fontWeight: '600' }}>Preventive maintenance count</span>
-                  <strong style={{ color: '#10183A', fontWeight: '800' }}>{ppmCount}</strong>
-                </div>
-              </div>
-
-              {/* 5. Quality Issues */}
-              <div style={{ backgroundColor: '#FFFFFF', borderRadius: '18px', border: '1px solid #E1E6F2', borderTop: '5px solid #7A4DE0', padding: '18px 20px' }}>
-                <div style={{ fontSize: '11px', fontWeight: '800', letterSpacing: '0.07em', textTransform: 'uppercase', color: '#7A4DE0' }}>Quality Issues</div>
-                <div style={{ fontSize: '26px', fontWeight: '800', color: '#10183A', margin: '6px 0 12px 0' }}>{qualityOpen} Open</div>
-                {[
-                  { label: 'Received', value: qualityReceived },
-                  { label: 'Closed', value: qualityClosed },
-                  { label: 'Open (Received − Closed)', value: qualityOpen }
-                ].map((r) => (
-                  <div key={r.label} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderTop: '1px solid #EDF0F8', fontSize: '12.5px' }}>
-                    <span style={{ color: '#5A6590', fontWeight: '600' }}>{r.label}</span>
-                    <strong style={{ color: '#10183A', fontWeight: '800' }}>{r.value}</strong>
-                  </div>
-                ))}
-              </div>
-
-              {/* 6. Expenses & Budget (Navy Card) */}
-              <div style={{ backgroundColor: '#14245C', color: '#FFFFFF', borderRadius: '18px', border: '1px solid #14245C', borderTop: '5px solid #E8590C', padding: '18px 20px' }}>
-                <div style={{ fontSize: '11px', fontWeight: '800', letterSpacing: '0.07em', textTransform: 'uppercase', color: '#F5A524' }}>Expenses &amp; Budget</div>
-                <div style={{ fontSize: '26px', fontWeight: '800', color: '#F5A524', margin: '6px 0 12px 0' }}>{formatINR(totalExpenses)}</div>
-                {[
-                  { label: 'Material', value: formatINR(materialExpenses) },
-                  { label: 'Labour', value: formatINR(labourExpenses) },
-                  { label: 'Approved budget', value: formatINR(approvedBudget) },
-                  { label: 'Cumulative spent', value: formatINR(cumulativeBudgetSpent) },
-                  { label: 'Balance', value: formatINR(budgetBalance) }
-                ].map((r) => (
-                  <div key={r.label} style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 0', borderTop: '1px solid rgba(255,255,255,0.12)', fontSize: '12px' }}>
-                    <span style={{ color: '#CBD5E1', fontWeight: '600' }}>{r.label}</span>
-                    <strong style={{ color: '#FFFFFF', fontWeight: '800' }}>{r.value}</strong>
-                  </div>
-                ))}
+              <div>
+                <h2 style={{ fontSize: '18px', fontWeight: '800', color: 'var(--nav)', margin: 0, letterSpacing: '-0.01em' }}>
+                  Monthly Entries, Operations &amp; Expenses
+                </h2>
+                <p style={{ fontSize: '13px', color: 'var(--muted)', margin: '2px 0 0 0', fontWeight: '600' }}>
+                  {activePeriodObj?.period_label || 'Latest / All Months'} · {selectedSection === 'ALL' ? 'All 7 operational sections' : selectedSection}
+                </p>
               </div>
             </div>
 
-            {viewMode === 'charts' ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-                {/* Monthly Spend and Trend Stacked Column Chart */}
-                <div style={{ backgroundColor: '#FFFFFF', borderRadius: '18px', border: '1px solid #E1E6F2', padding: '20px 22px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '14px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              <span style={{
+                padding: '6px 13px',
+                borderRadius: '9999px',
+                backgroundColor: 'var(--info-bg)',
+                color: 'var(--info)',
+                fontSize: '12px',
+                fontWeight: '800'
+              }}>
+                {filteredParameters.length} metrics shown
+              </span>
+            </div>
+          </div>
+
+          {!loadingEntries && !hasAnyMonthlyEntries ? (
+            <div className="cctv-dash-card" style={{ borderStyle: 'dashed', textAlign: 'center', padding: '44px 24px' }}>
+              <h3 style={{ fontSize: '17px', fontWeight: '800', color: 'var(--nav)', margin: '0 0 6px 0' }}>
+                No monthly CCTV entries recorded for this period
+              </h3>
+              <p style={{ fontSize: '13px', color: 'var(--muted)', margin: '0 0 18px 0' }}>
+                Open Data Entry to enter Projects, Complaints, Service requests, PPM, Quality Issues, and Budget values.
+              </p>
+              <button
+                type="button"
+                onClick={() => onOpenDataEntry?.(!isAllMonths ? Number(activePeriod) : null)}
+                style={{
+                  minHeight: '42px',
+                  padding: '8px 20px',
+                  borderRadius: '10px',
+                  backgroundColor: 'var(--nav)',
+                  color: '#FFFFFF',
+                  fontSize: '13px',
+                  fontWeight: '800'
+                }}
+              >
+                Open data entry
+              </button>
+            </div>
+          ) : (
+            <div className="cctv-domain-grid">
+              {domainConfigs.map((dom) => {
+                const domainParams = filteredParameters.filter((p) => p.section === dom.section);
+                if (domainParams.length === 0) return null;
+                const isExpensesCard = dom.section === 'Expenses';
+                const theme = DOMAIN_COLORS[dom.section] || { hex: '#14245C', bg: '#F3F5FA' };
+
+                let headlineText = '';
+                let headlineUnit = '';
+                let barSegments = null;
+                let statusPill = null;
+
+                if (dom.section === 'Projects') {
+                  headlineText = `${totalProjects} Total`;
+                  headlineUnit = 'Projects';
+                  barSegments = [
+                    { label: 'Completed', val: completedProjects, color: '#18A058' },
+                    { label: 'In Progress', val: inProgressProjects, color: '#2F4BB8' }
+                  ];
+                } else if (dom.section === 'Complaints') {
+                  headlineText = `${totalComplaints} Tickets · ${tatComplaints.toFixed(1)} h TAT`;
+                  barSegments = [
+                    { label: 'CCTV', val: complaintsCctv, color: '#C2304F' },
+                    { label: 'Biometric', val: complaintsBio, color: '#2F4BB8' },
+                    { label: 'Flapbarrier', val: complaintsFlap, color: '#E5A100' }
+                  ];
+                } else if (dom.section === 'Service request') {
+                  headlineText = `${totalServices} Requests · ${tatServices.toFixed(1)} h TAT`;
+                  barSegments = [
+                    { label: 'CCTV', val: serviceCctv, color: '#0FA3A3' },
+                    { label: 'Biometric', val: serviceBio, color: '#2F4BB8' },
+                    { label: 'Flapbarrier', val: serviceFlap, color: '#18A058' }
+                  ];
+                } else if (dom.section === 'PPM') {
+                  headlineText = `${ppmCount} Checks`;
+                } else if (dom.section === 'Quality Issues') {
+                  headlineText = `${qualityOpen} Open`;
+                  statusPill = qualityOpen === 0
+                    ? { text: 'No open quality issues', color: '#0F6B3A', bg: '#E4F6EC' }
+                    : { text: `${qualityOpen} open quality issues`, color: '#8A4A00', bg: '#FFF1DD' };
+                } else if (dom.section === 'Expenses') {
+                  headlineText = formatINR(totalExpenses);
+                  barSegments = [
+                    { label: 'Material', val: materialExpenses, color: '#38BDF8' },
+                    { label: 'Labour', val: labourExpenses, color: '#F5A524' }
+                  ];
+                } else if (dom.section === 'Budget Tracking') {
+                  headlineText = `${spentPercent}% Spent`;
+                  const balPos = Math.max(0, budgetBalance);
+                  barSegments = [
+                    { label: 'Spent', val: Math.max(0, cumulativeBudgetSpent), color: '#E8590C' },
+                    { label: 'Balance', val: balPos, color: '#18A058' }
+                  ];
+                }
+
+                const barTotal = barSegments ? barSegments.reduce((a, s) => a + Math.max(0, Number(s.val) || 0), 0) : 0;
+
+                return (
+                  <div
+                    key={dom.section}
+                    style={{
+                      backgroundColor: isExpensesCard ? '#14245C' : '#FFFFFF',
+                      color: isExpensesCard ? '#FFFFFF' : '#10183A',
+                      borderRadius: '22px',
+                      border: isExpensesCard ? '1px solid #14245C' : '1px solid var(--line)',
+                      borderTop: `6px solid ${theme.hex}`,
+                      padding: '22px 24px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '14px',
+                      boxShadow: isExpensesCard ? '0 8px 24px rgba(20, 36, 92, 0.16)' : '0 2px 10px rgba(20, 36, 92, 0.04)'
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
+                      <span style={{
+                        fontSize: '11px',
+                        fontWeight: '800',
+                        letterSpacing: '0.07em',
+                        textTransform: 'uppercase',
+                        color: isExpensesCard ? '#F5A524' : theme.hex
+                      }}>
+                        {dom.num} · {dom.title}
+                      </span>
+                      {statusPill && (
+                        <span style={{
+                          padding: '3px 10px',
+                          borderRadius: '9999px',
+                          backgroundColor: statusPill.bg,
+                          color: statusPill.color,
+                          fontSize: '11.5px',
+                          fontWeight: '800'
+                        }}>
+                          {statusPill.text}
+                        </span>
+                      )}
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', flexWrap: 'wrap' }}>
+                      <div style={{
+                        fontSize: '30px',
+                        fontWeight: '800',
+                        lineHeight: 1.15,
+                        color: isExpensesCard ? '#F5A524' : '#10183A'
+                      }}>
+                        {headlineText}
+                      </div>
+                      {headlineUnit && (
+                        <span style={{ fontSize: '12.5px', fontWeight: '700', color: isExpensesCard ? '#CBD5E1' : 'var(--muted)' }}>
+                          {headlineUnit}
+                        </span>
+                      )}
+                    </div>
+
+                    {barSegments && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                        <div style={{
+                          height: '12px',
+                          borderRadius: '9999px',
+                          backgroundColor: isExpensesCard ? 'rgba(255,255,255,0.14)' : '#EDF0F8',
+                          overflow: 'hidden',
+                          display: 'flex'
+                        }}>
+                          {barTotal > 0 && barSegments.map((seg) => {
+                            const w = (Math.max(0, Number(seg.val) || 0) / barTotal) * 100;
+                            if (w <= 0) return null;
+                            return (
+                              <div
+                                key={seg.label}
+                                title={`${seg.label}: ${seg.val}`}
+                                style={{ width: `${w}%`, height: '100%', backgroundColor: seg.color }}
+                              />
+                            );
+                          })}
+                        </div>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', fontSize: '11.5px', fontWeight: '700', color: isExpensesCard ? '#CBD5E1' : 'var(--muted)' }}>
+                          {barSegments.map((seg) => (
+                            <span key={`leg-${seg.label}`} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                              <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: seg.color }} />
+                              <span>{seg.label}</span>
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Metric Rows */}
+                    <div style={{ display: 'flex', flexDirection: 'column', marginTop: '2px' }}>
+                      {domainParams.map((param) => {
+                        const isFx = !!param.formula;
+                        const rowRaw = derivedRowValues[param.param_key] !== undefined
+                          ? derivedRowValues[param.param_key]
+                          : activeEntry[param.param_key];
+                        const displayVal = formatCellValue(rowRaw, param);
+                        const isBalanceRow = param.param_key === 'balance';
+                        return (
+                          <div
+                            key={param.param_key}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              gap: '10px',
+                              padding: '8px 0',
+                              borderTop: isExpensesCard ? '1px solid rgba(255,255,255,0.12)' : '1px solid #EDF0F8',
+                              fontSize: '13px'
+                            }}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '7px', flexWrap: 'wrap', minWidth: 0 }}>
+                              <span style={{
+                                color: isExpensesCard ? '#E2E8F0' : (param.is_bold || isFx ? '#10183A' : '#475569'),
+                                fontWeight: param.is_bold || isFx ? '700' : '600'
+                              }}>
+                                {param.param_name}
+                              </span>
+                              <span style={{
+                                fontSize: '11px',
+                                fontWeight: '600',
+                                color: isExpensesCard ? '#94A3B8' : 'var(--muted)'
+                              }}>
+                                ({param.unit || 'Nos'})
+                              </span>
+                              {isFx && (
+                                <span style={{
+                                  fontSize: '10.5px',
+                                  fontWeight: '800',
+                                  padding: '1px 7px',
+                                  borderRadius: '6px',
+                                  backgroundColor: isExpensesCard ? 'rgba(239, 233, 251, 0.18)' : 'var(--fx-bg)',
+                                  color: isExpensesCard ? '#E9D5FF' : 'var(--fx)'
+                                }}>
+                                  fx
+                                </span>
+                              )}
+                              {isBalanceRow && (
+                                <span style={{
+                                  fontSize: '11px',
+                                  fontWeight: '800',
+                                  padding: '2px 8px',
+                                  borderRadius: '9999px',
+                                  backgroundColor: 'var(--warn-bg)',
+                                  color: 'var(--warn)'
+                                }}>
+                                  {spentPercent}% spent
+                                </span>
+                              )}
+                            </div>
+
+                            <strong style={{
+                              fontSize: '14px',
+                              fontWeight: '800',
+                              color: isExpensesCard ? '#FFFFFF' : (isBalanceRow ? 'var(--good)' : '#10183A'),
+                              whiteSpace: 'nowrap'
+                            }}>
+                              {displayVal}
+                            </strong>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* ========================================================================= */}
+      {/* SECTION 3 · CHARTS / TABLES (DRIVEN BY viewMode)                          */}
+      {/* ========================================================================= */}
+      {!showCameraDetailsPage && hasAnyMonthlyEntries && (
+        <section aria-label="Analytics Charts and Data Tables">
+          {viewMode === 'charts' ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+              {/* Row A: Monthly spend and trend + Budget tracking donut */}
+              <div className="cctv-chart-row">
+                <div className="cctv-dash-card cctv-chart-wide" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
                     <div>
-                      <h2 style={{ fontSize: '16px', fontWeight: '800', color: '#10183A', margin: 0 }}>Monthly spend and trend</h2>
-                      <p style={{ fontSize: '12px', color: '#5A6590', margin: '2px 0 0 0', fontWeight: '600' }}>Material vs Labour stacked expenditure across billing periods</p>
+                      <h3 style={{ fontSize: '16px', fontWeight: '800', color: 'var(--ink)', margin: 0 }}>
+                        Monthly spend and trend
+                      </h3>
+                      <p style={{ fontSize: '12.5px', color: 'var(--muted)', margin: '2px 0 0 0', fontWeight: '600' }}>
+                        Material vs Labour stacked expenditure across billing periods
+                      </p>
                     </div>
                     <div style={{ display: 'flex', gap: '14px', fontSize: '12px', fontWeight: '700' }}>
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
@@ -1342,6 +1650,7 @@ export default function CctvOperationsDashboard({
                       </span>
                     </div>
                   </div>
+
                   {(() => {
                     const trendData = periods.map((p) => {
                       const e = entriesMap[p.id] || {};
@@ -1362,14 +1671,14 @@ export default function CctvOperationsDashboard({
                         <div
                           role="img"
                           aria-label="Monthly spend stacked column chart showing Material and Labour expenses per period"
-                          style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-around', gap: '14px', minWidth: '560px', height: '210px', paddingTop: '24px', borderBottom: '2px solid #E1E6F2' }}
+                          style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-around', gap: '14px', minWidth: '500px', height: '215px', paddingTop: '24px', borderBottom: '2px solid var(--line)' }}
                         >
                           {trendData.map((d) => {
-                            const matH = d.mat > 0 ? Math.max(6, Math.round((d.mat / maxSpend) * 145)) : 0;
-                            const labH = d.lab > 0 ? Math.max(6, Math.round((d.lab / maxSpend) * 145)) : 0;
+                            const matH = d.mat > 0 ? Math.max(6, Math.round((d.mat / maxSpend) * 150)) : 0;
+                            const labH = d.lab > 0 ? Math.max(6, Math.round((d.lab / maxSpend) * 150)) : 0;
                             return (
-                              <div key={d.id} style={{ flex: '1 1 0', maxWidth: '76px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
-                                <span style={{ fontSize: '11px', fontWeight: '800', color: '#10183A', whiteSpace: 'nowrap' }}>{formatINR(d.tot)}</span>
+                              <div key={d.id} style={{ flex: '1 1 0', maxWidth: '80px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
+                                <span style={{ fontSize: '11.5px', fontWeight: '800', color: 'var(--ink)', whiteSpace: 'nowrap' }}>{formatINR(d.tot)}</span>
                                 <div style={{
                                   width: '44px',
                                   display: 'flex',
@@ -1386,9 +1695,9 @@ export default function CctvOperationsDashboard({
                             );
                           })}
                         </div>
-                        <div style={{ display: 'flex', justifyContent: 'space-around', gap: '14px', minWidth: '560px', paddingTop: '8px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-around', gap: '14px', minWidth: '500px', paddingTop: '8px' }}>
                           {trendData.map((d) => (
-                            <div key={`lbl-${d.id}`} style={{ flex: '1 1 0', maxWidth: '76px', textAlign: 'center', fontSize: '11.5px', fontWeight: d.isSelected ? '800' : '600', color: d.isSelected ? '#2F4BB8' : '#5A6590' }}>
+                            <div key={`lbl-${d.id}`} style={{ flex: '1 1 0', maxWidth: '80px', textAlign: 'center', fontSize: '12px', fontWeight: d.isSelected ? '800' : '600', color: d.isSelected ? '#2F4BB8' : 'var(--muted)' }}>
                               {d.label}
                             </div>
                           ))}
@@ -1398,276 +1707,235 @@ export default function CctvOperationsDashboard({
                   })()}
                 </div>
 
-                {/* 7 Domain Cards */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))', gap: '16px' }}>
-                  {domainConfigs.map((dom) => {
-                    const domainParams = filteredParameters.filter((p) => p.section === dom.section);
-                    if (domainParams.length === 0) return null;
-                    const theme = DOMAIN_COLORS[dom.section] || { hex: '#14245C', bg: '#F3F5FA' };
+                {/* Right: Budget tracking donut card */}
+                <div className="cctv-dash-card cctv-chart-side" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '14px' }}>
+                  <div>
+                    <h3 style={{ fontSize: '16px', fontWeight: '800', color: 'var(--ink)', margin: 0 }}>
+                      Budget tracking
+                    </h3>
+                    <p style={{ fontSize: '12.5px', color: 'var(--muted)', margin: '2px 0 0 0', fontWeight: '600' }}>
+                      Spent vs Remaining balance
+                    </p>
+                  </div>
 
-                    return (
-                      <div key={dom.section} style={{ backgroundColor: '#FFFFFF', borderRadius: '18px', border: '1px solid #E1E6F2', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-                        <div style={{
-                          padding: '14px 18px',
-                          backgroundColor: theme.bg,
-                          borderLeft: `6px solid ${theme.hex}`,
-                          borderBottom: '1px solid #E1E6F2',
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center'
-                        }}>
-                          <div style={{ fontSize: '14.5px', fontWeight: '800', color: '#10183A' }}>
-                            {dom.num} · {dom.title}
-                          </div>
-                          <span style={{ fontSize: '12px', fontWeight: '800', color: theme.hex }}>{dom.summary}</span>
-                        </div>
+                  <div style={{ display: 'flex', justifyContent: 'center', padding: '4px 0' }}>
+                    <SvgDonut
+                      size={150}
+                      radius={54}
+                      strokeWidth={15}
+                      centerTop={`${spentPercent}%`}
+                      centerBottom="SPENT"
+                      ariaLabel={`Budget utilization: ${spentPercent}% spent of ${formatINR(approvedBudget)}`}
+                      segments={[
+                        { label: 'Spent', value: Math.max(0, cumulativeBudgetSpent), color: '#E8590C' },
+                        { label: 'Balance', value: Math.max(0, budgetBalance), color: '#E1E6F2' }
+                      ]}
+                    />
+                  </div>
 
-                        <div style={{ padding: '18px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                          {dom.section === 'Projects' && (
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '18px', flexWrap: 'wrap' }}>
-                              <SvgDonut
-                                centerTop={String(totalProjects)}
-                                centerBottom="Projects"
-                                ariaLabel={`Projects donut: ${completedProjects} completed, ${inProgressProjects} in progress`}
-                                segments={[
-                                  { label: 'Completed', value: completedProjects, color: '#18A058' },
-                                  { label: 'In progress', value: inProgressProjects, color: '#2F4BB8' }
-                                ]}
-                              />
-                              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', flex: 1 }}>
-                                <div style={{ padding: '10px', borderRadius: '10px', backgroundColor: '#E4F6EC' }}>
-                                  <div style={{ fontSize: '11px', fontWeight: '700', color: '#0F6B3A' }}>Completed</div>
-                                  <div style={{ fontSize: '20px', fontWeight: '800', color: '#0F6B3A' }}>{completedProjects}</div>
-                                </div>
-                                <div style={{ padding: '10px', borderRadius: '10px', backgroundColor: '#EAF0FF' }}>
-                                  <div style={{ fontSize: '11px', fontWeight: '700', color: '#2F4BB8' }}>In Progress</div>
-                                  <div style={{ fontSize: '20px', fontWeight: '800', color: '#2F4BB8' }}>{inProgressProjects}</div>
-                                </div>
-                              </div>
-                            </div>
-                          )}
-
-                          {dom.section === 'Expenses' && (
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '18px', flexWrap: 'wrap' }}>
-                              <SvgDonut
-                                centerTop={formatINR(totalExpenses)}
-                                centerBottom="Total"
-                                ariaLabel={`Expenses donut: Material ${formatINR(materialExpenses)}, Labour ${formatINR(labourExpenses)}`}
-                                segments={[
-                                  { label: 'Material', value: materialExpenses, color: '#14245C' },
-                                  { label: 'Labour', value: labourExpenses, color: '#E5A100' }
-                                ]}
-                              />
-                              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', flex: 1 }}>
-                                <div style={{ padding: '10px', borderRadius: '10px', backgroundColor: '#F3F5FA' }}>
-                                  <div style={{ fontSize: '11px', fontWeight: '700', color: '#5A6590' }}>Material</div>
-                                  <div style={{ fontSize: '16px', fontWeight: '800', color: '#14245C' }}>{formatINR(materialExpenses)}</div>
-                                </div>
-                                <div style={{ padding: '10px', borderRadius: '10px', backgroundColor: '#FFF7E0' }}>
-                                  <div style={{ fontSize: '11px', fontWeight: '700', color: '#8A4A00' }}>Labour</div>
-                                  <div style={{ fontSize: '16px', fontWeight: '800', color: '#8A4A00' }}>{formatINR(labourExpenses)}</div>
-                                </div>
-                              </div>
-                            </div>
-                          )}
-
-                          {(dom.section === 'Complaints' || dom.section === 'Service request') && (() => {
-                            const items = dom.section === 'Complaints'
-                              ? [
-                                  { label: 'CCTV', val: complaintsCctv, color: '#C2304F' },
-                                  { label: 'Biometric', val: complaintsBio, color: '#2F4BB8' },
-                                  { label: 'Flapbarrier', val: complaintsFlap, color: '#E5A100' }
-                                ]
-                              : [
-                                  { label: 'CCTV', val: serviceCctv, color: '#0FA3A3' },
-                                  { label: 'Biometric', val: serviceBio, color: '#2F4BB8' },
-                                  { label: 'Flapbarrier', val: serviceFlap, color: '#18A058' }
-                                ];
-                            const maxV = Math.max(...items.map((x) => x.val), 1);
-                            return (
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                                {items.map((it) => (
-                                  <div key={it.label} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontWeight: '700' }}>
-                                      <span>{it.label}</span>
-                                      <strong>{it.val}</strong>
-                                    </div>
-                                    <div style={{ height: '9px', borderRadius: '9999px', backgroundColor: '#EDF0F8', overflow: 'hidden' }}>
-                                      <div style={{ width: `${Math.round((it.val / maxV) * 100)}%`, height: '100%', backgroundColor: it.color, borderRadius: '9999px' }} />
-                                    </div>
-                                  </div>
-                                ))}
-                              </div>
-                            );
-                          })()}
-
-                          {dom.section === 'PPM' && (() => {
-                            const ppmRows = periods.map((p) => ({
-                              label: p.period_label || p.label,
-                              val: Number((entriesMap[p.id] || {}).ppm_count || 0)
-                            }));
-                            const maxP = Math.max(...ppmRows.map((x) => x.val), 1);
-                            return (
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                                {ppmRows.map((pr) => (
-                                  <div key={pr.label} style={{ display: 'grid', gridTemplateColumns: '110px 1fr 48px', alignItems: 'center', gap: '10px', fontSize: '12px' }}>
-                                    <span style={{ fontWeight: '700', color: '#5A6590' }}>{pr.label}</span>
-                                    <div style={{ height: '9px', borderRadius: '9999px', backgroundColor: '#EDF0F8', overflow: 'hidden' }}>
-                                      <div style={{ width: `${Math.round((pr.val / maxP) * 100)}%`, height: '100%', backgroundColor: '#18A058', borderRadius: '9999px' }} />
-                                    </div>
-                                    <strong style={{ textAlign: 'right', color: '#10183A' }}>{pr.val}</strong>
-                                  </div>
-                                ))}
-                              </div>
-                            );
-                          })()}
-
-                          {dom.section === 'Quality Issues' && (() => {
-                            const pct = qualityReceived > 0 ? Math.round((qualityClosed / qualityReceived) * 100) : 100;
-                            return (
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', fontWeight: '700' }}>
-                                  <span>Closed vs Received</span>
-                                  <span>{qualityClosed} / {qualityReceived} ({pct}%)</span>
-                                </div>
-                                <div style={{ height: '12px', borderRadius: '9999px', backgroundColor: '#EDF0F8', overflow: 'hidden' }}>
-                                  <div style={{ width: `${Math.min(100, pct)}%`, height: '100%', backgroundColor: '#7A4DE0', borderRadius: '9999px' }} />
-                                </div>
-                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
-                                  <div style={{ padding: '8px', borderRadius: '8px', backgroundColor: '#F3F5FA', textAlign: 'center' }}><div style={{ fontSize: '11px', color: '#5A6590' }}>Received</div><strong>{qualityReceived}</strong></div>
-                                  <div style={{ padding: '8px', borderRadius: '8px', backgroundColor: '#E4F6EC', textAlign: 'center' }}><div style={{ fontSize: '11px', color: '#0F6B3A' }}>Closed</div><strong>{qualityClosed}</strong></div>
-                                  <div style={{ padding: '8px', borderRadius: '8px', backgroundColor: '#FFF1DD', textAlign: 'center' }}><div style={{ fontSize: '11px', color: '#8A4A00' }}>Open</div><strong>{qualityOpen}</strong></div>
-                                </div>
-                              </div>
-                            );
-                          })()}
-
-                          {dom.section === 'Budget Tracking' && (
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', fontWeight: '700' }}>
-                                <span>Spent vs Approved</span>
-                                <span>{formatINR(cumulativeBudgetSpent)} / {formatINR(approvedBudget)} ({spentPercent}%)</span>
-                              </div>
-                              <div style={{ height: '12px', borderRadius: '9999px', backgroundColor: '#EDF0F8', overflow: 'hidden' }}>
-                                <div style={{ width: `${Math.min(100, Number(spentPercent) || 0)}%`, height: '100%', backgroundColor: '#E8590C', borderRadius: '9999px' }} />
-                              </div>
-                              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
-                                <div style={{ padding: '8px', borderRadius: '8px', backgroundColor: '#F3F5FA', textAlign: 'center' }}><div style={{ fontSize: '11px', color: '#5A6590' }}>Approved</div><strong>{formatINR(approvedBudget)}</strong></div>
-                                <div style={{ padding: '8px', borderRadius: '8px', backgroundColor: '#FFF0E6', textAlign: 'center' }}><div style={{ fontSize: '11px', color: '#E8590C' }}>Spent</div><strong>{formatINR(cumulativeBudgetSpent)}</strong></div>
-                                <div style={{ padding: '8px', borderRadius: '8px', backgroundColor: '#E4F6EC', textAlign: 'center' }}><div style={{ fontSize: '11px', color: '#0F6B3A' }}>Balance</div><strong>{formatINR(budgetBalance)}</strong></div>
-                              </div>
-                            </div>
-                          )}
-                        </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    {[
+                      { label: 'Approved', val: formatINR(approvedBudget), col: 'var(--ink)' },
+                      { label: 'Spent', val: formatINR(cumulativeBudgetSpent), col: '#E8590C' },
+                      { label: 'Balance', val: formatINR(budgetBalance), col: 'var(--good)' }
+                    ].map((row) => (
+                      <div key={row.label} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 0', borderTop: '1px solid #EDF0F8', fontSize: '13px' }}>
+                        <span style={{ color: 'var(--muted)', fontWeight: '600' }}>{row.label}</span>
+                        <strong style={{ color: row.col, fontWeight: '800' }}>{row.val}</strong>
                       </div>
-                    );
-                  })}
+                    ))}
+                  </div>
                 </div>
               </div>
-            ) : (
-              /* TABLES VIEW */
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                {domainConfigs.map((dom) => {
-                  const domainParams = filteredParameters.filter((p) => p.section === dom.section);
-                  if (domainParams.length === 0) return null;
-                  return (
-                    <div key={`tbl-${dom.section}`} style={{ backgroundColor: '#FFFFFF', borderRadius: '18px', border: '1px solid #E1E6F2', overflow: 'hidden' }}>
-                      <div style={{ padding: '14px 20px', backgroundColor: '#F8FAFC', borderBottom: '1px solid #E1E6F2' }}>
-                        <h2 style={{ fontSize: '15.5px', fontWeight: '800', color: '#14245C', margin: 0 }}>
-                          {dom.num} · {dom.title}
-                        </h2>
+
+              {/* Row B: PPM checks by month + Expenses Material vs Labour donut */}
+              <div className="cctv-chart-row">
+                <div className="cctv-dash-card cctv-chart-wide" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                  <div>
+                    <h3 style={{ fontSize: '16px', fontWeight: '800', color: 'var(--ink)', margin: 0 }}>
+                      PPM checks by month
+                    </h3>
+                    <p style={{ fontSize: '12.5px', color: 'var(--muted)', margin: '2px 0 0 0', fontWeight: '600' }}>
+                      Preventive maintenance completion per billing period
+                    </p>
+                  </div>
+
+                  {(() => {
+                    const ppmRows = periods.map((p) => ({
+                      id: p.id,
+                      label: p.period_label || p.label,
+                      val: Number((entriesMap[p.id] || {}).ppm_count || 0),
+                      isSelected: String(activePeriod) === String(p.id)
+                    }));
+                    const maxP = Math.max(...ppmRows.map((x) => x.val), 1);
+                    return (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                        {ppmRows.map((pr) => (
+                          <div key={pr.id || pr.label} style={{ display: 'grid', gridTemplateColumns: '125px 1fr 56px', alignItems: 'center', gap: '12px', fontSize: '13px' }}>
+                            <span style={{ fontWeight: pr.isSelected ? '800' : '600', color: pr.isSelected ? '#14245C' : 'var(--muted)' }}>
+                              {pr.label}
+                            </span>
+                            <div style={{ height: '12px', borderRadius: '9999px', backgroundColor: '#EDF0F8', overflow: 'hidden' }}>
+                              <div
+                                role="img"
+                                aria-label={`${pr.label}: ${pr.val} PPM checks`}
+                                style={{
+                                  width: `${Math.round((pr.val / maxP) * 100)}%`,
+                                  height: '100%',
+                                  backgroundColor: pr.isSelected ? '#18A058' : '#8AD5AC',
+                                  borderRadius: '9999px'
+                                }}
+                              />
+                            </div>
+                            <strong style={{ textAlign: 'right', color: pr.isSelected ? '#18A058' : 'var(--ink)', fontWeight: '800' }}>{pr.val}</strong>
+                          </div>
+                        ))}
                       </div>
-                      <div style={{ overflowX: 'auto' }}>
-                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px', minWidth: '820px' }}>
-                          <thead>
-                            <tr style={{ backgroundColor: '#14245C', color: '#FFFFFF' }}>
-                              <th style={{ padding: '11px 10px', width: '60px', textAlign: 'center' }}>S.No</th>
-                              <th style={{ padding: '11px 14px', textAlign: 'left', minWidth: '220px' }}>Parameter</th>
-                              <th style={{ padding: '11px 10px', width: '80px', textAlign: 'center' }}>Unit</th>
-                              {periods.map((p) => {
-                                const isCurrent = String(activePeriod) === String(p.id);
-                                return (
-                                  <th key={p.id} style={{ padding: '11px 12px', textAlign: 'right', backgroundColor: isCurrent ? '#2F4BB8' : '#14245C' }}>
-                                    {p.period_label || p.label}
-                                  </th>
-                                );
-                              })}
-                              <th style={{ padding: '11px 14px', textAlign: 'right', backgroundColor: '#10183A', color: '#F5A524' }}>
-                                Total / Latest
-                              </th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {domainParams.map((param, idx) => {
-                              const isFx = !!param.formula;
-                              const cumVal = getParamCumulative(param.param_key);
+                    );
+                  })()}
+                </div>
+
+                {/* Right: Expenses Material vs Labour donut card */}
+                <div className="cctv-dash-card cctv-chart-side" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '14px' }}>
+                  <div>
+                    <h3 style={{ fontSize: '16px', fontWeight: '800', color: 'var(--ink)', margin: 0 }}>
+                      Expenses: Material vs Labour
+                    </h3>
+                    <p style={{ fontSize: '12.5px', color: 'var(--muted)', margin: '2px 0 0 0', fontWeight: '600' }}>
+                      Cost split for {periodDisplayLabel}
+                    </p>
+                  </div>
+
+                  <div style={{ display: 'flex', justifyContent: 'center', padding: '4px 0' }}>
+                    <SvgDonut
+                      size={150}
+                      radius={54}
+                      strokeWidth={15}
+                      centerTop={formatINR(totalExpenses)}
+                      centerBottom="TOTAL"
+                      ariaLabel={`Expenses donut: Material ${formatINR(materialExpenses)}, Labour ${formatINR(labourExpenses)}`}
+                      segments={[
+                        { label: 'Material', value: materialExpenses, color: '#14245C' },
+                        { label: 'Labour', value: labourExpenses, color: '#F5A524' }
+                      ]}
+                    />
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                    <div style={{ padding: '10px 12px', borderRadius: '12px', backgroundColor: '#F3F5FA' }}>
+                      <div style={{ fontSize: '11.5px', fontWeight: '700', color: 'var(--muted)' }}>Material</div>
+                      <div style={{ fontSize: '15px', fontWeight: '800', color: 'var(--nav)', marginTop: '2px' }}>{formatINR(materialExpenses)}</div>
+                    </div>
+                    <div style={{ padding: '10px 12px', borderRadius: '12px', backgroundColor: 'var(--warn-bg)' }}>
+                      <div style={{ fontSize: '11.5px', fontWeight: '700', color: 'var(--warn)' }}>Labour</div>
+                      <div style={{ fontSize: '15px', fontWeight: '800', color: 'var(--warn)', marginTop: '2px' }}>{formatINR(labourExpenses)}</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : (
+            /* TABLES VIEW */
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+              {domainConfigs.map((dom) => {
+                const domainParams = filteredParameters.filter((p) => p.section === dom.section);
+                if (domainParams.length === 0) return null;
+                return (
+                  <div key={`tbl-${dom.section}`} style={{ backgroundColor: 'var(--card)', borderRadius: '22px', border: '1px solid var(--line)', overflow: 'hidden' }}>
+                    <div style={{ padding: '16px 22px', backgroundColor: '#F8FAFC', borderBottom: '1px solid var(--line)' }}>
+                      <h3 style={{ fontSize: '15.5px', fontWeight: '800', color: 'var(--nav)', margin: 0 }}>
+                        {dom.num} · {dom.title}
+                      </h3>
+                    </div>
+                    <div style={{ overflowX: 'auto' }}>
+                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', minWidth: '820px' }}>
+                        <thead>
+                          <tr style={{ backgroundColor: 'var(--nav)', color: '#FFFFFF' }}>
+                            <th style={{ padding: '12px 10px', width: '60px', textAlign: 'center' }}>S.No</th>
+                            <th style={{ padding: '12px 14px', textAlign: 'left', minWidth: '220px' }}>Parameter</th>
+                            <th style={{ padding: '12px 10px', width: '80px', textAlign: 'center' }}>Unit</th>
+                            {periods.map((p) => {
+                              const isCurrent = String(activePeriod) === String(p.id);
                               return (
-                                <tr key={param.param_key || idx} style={{ borderBottom: '1px solid #E1E6F2', backgroundColor: isFx ? '#EAF0FF' : (idx % 2 === 0 ? '#FFFFFF' : '#F8FAFC') }}>
-                                  <td style={{ padding: '9px 10px', textAlign: 'center', fontWeight: '700', color: '#5A6590' }}>{param.s_no || '—'}</td>
-                                  <td style={{ padding: '9px 14px', fontWeight: param.is_bold || isFx ? '800' : '600', color: '#10183A' }}>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
-                                      <span>{param.param_name}</span>
-                                      {isFx && (
-                                        <span style={{ fontSize: '10px', fontWeight: '800', padding: '1px 6px', borderRadius: '5px', backgroundColor: '#EFE9FB', color: '#5B34B5' }}>
-                                          fx
-                                        </span>
-                                      )}
-                                    </div>
-                                  </td>
-                                  <td style={{ padding: '9px 10px', textAlign: 'center', color: '#5A6590', fontWeight: '600' }}>{param.unit || '—'}</td>
-                                  {periods.map((p) => {
-                                    const isCurrent = String(activePeriod) === String(p.id);
-                                    const raw = (entriesMap[p.id] || {})[param.param_key];
-                                    const formatted = formatCellValue(raw, param);
-                                    return (
-                                      <td
-                                        key={`${p.id}-${param.param_key}`}
-                                        style={{
-                                          padding: '9px 12px',
-                                          textAlign: 'right',
-                                          fontWeight: formatted === '—' ? '400' : '700',
-                                          color: formatted === '—' ? '#8A94B8' : '#10183A',
-                                          backgroundColor: isCurrent ? 'rgba(47, 75, 184, 0.08)' : 'transparent'
-                                        }}
-                                      >
-                                        {formatted}
-                                      </td>
-                                    );
-                                  })}
-                                  <td style={{ padding: '9px 14px', textAlign: 'right', fontWeight: '800', color: '#14245C', backgroundColor: '#F3F5FA' }}>
-                                    {formatCellValue(cumVal, param)}
-                                  </td>
-                                </tr>
+                                <th key={p.id} style={{ padding: '12px 12px', textAlign: 'right', backgroundColor: isCurrent ? '#2F4BB8' : '#14245C' }}>
+                                  {p.period_label || p.label}
+                                </th>
                               );
                             })}
-                          </tbody>
-                        </table>
-                      </div>
+                            <th style={{ padding: '12px 14px', textAlign: 'right', backgroundColor: '#10183A', color: '#F5A524' }}>
+                              Total / Latest
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {domainParams.map((param, idx) => {
+                            const isFx = !!param.formula;
+                            const cumVal = getParamCumulative(param.param_key);
+                            return (
+                              <tr key={param.param_key || idx} style={{ borderBottom: '1px solid var(--line)', backgroundColor: isFx ? 'var(--info-bg)' : (idx % 2 === 0 ? '#FFFFFF' : '#F8FAFC') }}>
+                                <td style={{ padding: '10px 10px', textAlign: 'center', fontWeight: '700', color: 'var(--muted)' }}>{param.s_no || '—'}</td>
+                                <td style={{ padding: '10px 14px', fontWeight: param.is_bold || isFx ? '800' : '600', color: 'var(--ink)' }}>
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
+                                    <span>{param.param_name}</span>
+                                    {isFx && (
+                                      <span style={{ fontSize: '10.5px', fontWeight: '800', padding: '1px 7px', borderRadius: '6px', backgroundColor: 'var(--fx-bg)', color: 'var(--fx)' }}>
+                                        fx
+                                      </span>
+                                    )}
+                                  </div>
+                                </td>
+                                <td style={{ padding: '10px 10px', textAlign: 'center', color: 'var(--muted)', fontWeight: '600' }}>{param.unit || '—'}</td>
+                                {periods.map((p) => {
+                                  const isCurrent = String(activePeriod) === String(p.id);
+                                  const raw = (entriesMap[p.id] || {})[param.param_key];
+                                  const formatted = formatCellValue(raw, param);
+                                  return (
+                                    <td
+                                      key={`${p.id}-${param.param_key}`}
+                                      style={{
+                                        padding: '10px 12px',
+                                        textAlign: 'right',
+                                        fontWeight: formatted === '—' ? '400' : '700',
+                                        color: formatted === '—' ? '#8A94B8' : 'var(--ink)',
+                                        backgroundColor: isCurrent ? 'rgba(47, 75, 184, 0.08)' : 'transparent'
+                                      }}
+                                    >
+                                      {formatted}
+                                    </td>
+                                  );
+                                })}
+                                <td style={{ padding: '10px 14px', textAlign: 'right', fontWeight: '800', color: 'var(--nav)', backgroundColor: '#F3F5FA' }}>
+                                  {formatCellValue(cumVal, param)}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
                     </div>
-                  );
-                })}
-              </div>
-            )}
-          </>
-        )
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
       )}
 
       {/* ========================================================================= */}
-      {/* BOTTOM SECTIONS (SHOWN ON BOTH TABS)                                      */}
+      {/* SECTION 4 · ATTACHMENTS (HIDDEN IN CAMERA DETAILS SUB-PAGE)               */}
       {/* ========================================================================= */}
-      <MonthlyAttachmentsDashboardSection
-        module="cctv"
-        periodId={isAllMonths ? 'all' : (activePeriodObj?.id || activePeriod)}
-        periodLabel={isAllMonths ? 'All Months' : (activePeriodObj?.period_label || 'Selected Month')}
-        periods={periods}
-        currentUser={null}
-        onRefresh={() => { fetchPeriodAttachments(); onRefreshAttachments?.(); }}
-      />
-
-      <DashboardRemarksBanner
-        title="CCTV Operational Remarks & Notes"
-        remarks={extractPeriodRecordRemarks(entriesMap, periods, activePeriod)}
-      />
+      {!showCameraDetailsPage && (
+        <section aria-label="Attached Files and Presentations" style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+          <MonthlyAttachmentsDashboardSection
+            module="cctv"
+            periodId={isAllMonths ? 'all' : (activePeriodObj?.id || activePeriod)}
+            periodLabel={isAllMonths ? 'All Months' : (activePeriodObj?.period_label || 'Selected Month')}
+            periods={periods}
+            currentUser={null}
+            onRefresh={() => { fetchPeriodAttachments(); onRefreshAttachments?.(); }}
+          />
+        </section>
+      )}
     </div>
   );
 }
