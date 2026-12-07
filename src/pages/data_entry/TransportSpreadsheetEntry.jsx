@@ -77,7 +77,7 @@ export const DEFAULT_BRANCH_BUDGETS = {
       { param: 'Transport Employees Cost', amount: 10984952, color: '#075985', bg: '#e0f2fe' },
       { param: 'Others 26-27', amount: 390250, color: '#065f46', bg: '#d1fae5' },
       { param: 'Total Expenses', amount: 40330187, color: '#854d0e', bg: '#fef08a', isTotal: true },
-      { param: 'EMI', amount: 0, color: '#64748b', bg: '#f8fafc', isBlank: true }
+      { param: 'EMI', amount: 0, color: '#64748b', bg: '#f8fafc' }
     ]
   },
   all: {
@@ -97,7 +97,7 @@ export const DEFAULT_BRANCH_BUDGETS = {
       { param: 'Transport Employees Cost', amount: 10984952, color: '#075985', bg: '#e0f2fe' },
       { param: 'Others 26-27', amount: 390250, color: '#065f46', bg: '#d1fae5' },
       { param: 'Total Expenses', amount: 40330187, color: '#854d0e', bg: '#fef08a', isTotal: true },
-      { param: 'EMI', amount: 0, color: '#64748b', bg: '#f8fafc', isBlank: true }
+      { param: 'EMI', amount: 0, color: '#64748b', bg: '#f8fafc' }
     ]
   },
   RPS: {
@@ -115,7 +115,7 @@ export const DEFAULT_BRANCH_BUDGETS = {
       { param: 'Others', amount: 519081, color: '#047857', bg: '#ecfdf5' },
       { param: 'Transport Employees Cost', amount: 5993043, color: '#0369a1', bg: '#f0f9ff' },
       { param: 'Total Expenses', amount: 14107491, color: '#854d0e', bg: '#fef08a', isTotal: true },
-      { param: 'EMI', amount: 0, color: '#64748b', bg: '#f8fafc', isBlank: true }
+      { param: 'EMI', amount: 0, color: '#64748b', bg: '#f8fafc' }
     ]
   },
   KPM: {
@@ -133,7 +133,7 @@ export const DEFAULT_BRANCH_BUDGETS = {
       { param: 'Others', amount: 280000, color: '#047857', bg: '#ecfdf5' },
       { param: 'Transport Employees Cost', amount: 1430000, color: '#0369a1', bg: '#f0f9ff' },
       { param: 'Total Expenses', amount: 4000000, color: '#854d0e', bg: '#fef08a', isTotal: true },
-      { param: 'EMI', amount: 0, color: '#64748b', bg: '#f8fafc', isBlank: true }
+      { param: 'EMI', amount: 0, color: '#64748b', bg: '#f8fafc' }
     ]
   },
   Common: {
@@ -151,7 +151,7 @@ export const DEFAULT_BRANCH_BUDGETS = {
       { param: 'Others', amount: 75000, color: '#047857', bg: '#ecfdf5' },
       { param: 'Transport Employees Cost', amount: 2970945, color: '#0369a1', bg: '#f0f9ff' },
       { param: 'Total Expenses', amount: 5552143, color: '#854d0e', bg: '#fef08a', isTotal: true },
-      { param: 'EMI', amount: 0, color: '#64748b', bg: '#f8fafc', isBlank: true }
+      { param: 'EMI', amount: 0, color: '#64748b', bg: '#f8fafc' }
     ]
   }
 };
@@ -420,6 +420,7 @@ export default function TransportSpreadsheetEntry({
         const draftAmt = draftVal !== undefined ? Number(draftVal) : item.amount;
         return {
           ...item,
+          isBlank: item.param === 'EMI' ? false : item.isBlank,
           amount: isNaN(draftAmt) ? 0 : draftAmt
         };
       });
@@ -489,6 +490,7 @@ export default function TransportSpreadsheetEntry({
         const draftAmt = draftVal !== undefined ? Number(draftVal) : item.amount;
         return {
           ...item,
+          isBlank: item.param === 'EMI' ? false : item.isBlank,
           amount: isNaN(draftAmt) ? 0 : draftAmt
         };
       });
@@ -738,6 +740,7 @@ export default function TransportSpreadsheetEntry({
       let totRepair = 0;
       let totOther = 0;
       let totEmp = 0;
+      let totEmi = 0;
       let totFeeDemand = 0;
       let totFeeDiscount = 0;
       let totFeePaid = 0;
@@ -768,6 +771,7 @@ export default function TransportSpreadsheetEntry({
         totRepair += num(m.repair_maintenance_cost);
         totOther += num(m.other_cost);
         totEmp += num(m.employee_cost);
+        totEmi += num(m.emi_cost);
         totFeeDemand += num(m.fee_demand);
         totFeeDiscount += num(m.fee_discount);
         totFeePaid += num(m.fee_collected);
@@ -785,7 +789,7 @@ export default function TransportSpreadsheetEntry({
         totIncidents += num(m.incidents_count);
       });
 
-      const totExpenses = totFuelExp + totFc + totStatutory + totRepair + totOther + totEmp;
+      const totExpenses = totFuelExp + totFc + totStatutory + totRepair + totOther + totEmp + totEmi;
       const totCumIncome = totFeePaid + totRpsBilling + totStaffDeduction + totAddKmsRps + totAddKmsOthers + totCabBilling;
       const totBal = (totApprovedBudget || 32500000) - totCumulativeBudgetSpent;
       const totFeeUnpaid = Math.max(0, totFeeDemand - totFeeDiscount - totFeePaid);
@@ -808,6 +812,7 @@ export default function TransportSpreadsheetEntry({
         cctv_replacement: 0,
         employee_cost: totEmp,
         parking_fastag: 0,
+        emi_cost: totEmi,
         total_expenses: totExpenses,
         students_count_income: totPassengers,
         staff_count_income: 0,
@@ -867,9 +872,10 @@ export default function TransportSpreadsheetEntry({
     const cctv_replacement = g('cctv_replacement');
     const employee_cost = g('employee_cost');
     const parking_fastag = g('parking_fastag');
+    const emi_cost = g('emi_cost');
     
-    // Formula: Total Expenses = Fuel + FC + Statutory + Repair + Others + CCTV replacement + Employees Cost + Parking & Fastag
-    const total_expenses = fuel_expenses + fc_cost + statutory_cost + repair_maintenance_cost + other_cost + cctv_replacement + employee_cost + parking_fastag;
+    // Formula: Total Expenses = Fuel + FC + Statutory + Repair + Others + CCTV replacement + Employees Cost + Parking & Fastag + EMI
+    const total_expenses = fuel_expenses + fc_cost + statutory_cost + repair_maintenance_cost + other_cost + cctv_replacement + employee_cost + parking_fastag + emi_cost;
 
     // Section 3: Revenue, Deductions & Income
     const students_count_income = g('students_count_income');
@@ -940,6 +946,7 @@ export default function TransportSpreadsheetEntry({
       repair_maintenance_cost,
       other_cost,
       employee_cost,
+      emi_cost,
       total_expenses,
       students_count_income,
       staff_count_income,
@@ -2392,7 +2399,7 @@ export default function TransportSpreadsheetEntry({
                 <tbody>
                   {activeBranchBudget.lineItems.map((item, idx) => {
                     const isTotalRow = item.isTotal;
-                    const isBlankRow = item.isBlank || item.param === 'EMI';
+                    const isBlankRow = Boolean(item.isBlank) && item.param !== 'EMI';
                     const draftVal = budgetEditDraft[item.param];
 
                     const pLower = (item.param || '').toLowerCase();
@@ -2405,6 +2412,7 @@ export default function TransportSpreadsheetEntry({
                     else if (pLower.includes('cctv')) spentVal = num(activeMetrics.cctv_replacement);
                     else if (pLower.includes('parking') || pLower.includes('fastag')) spentVal = num(activeMetrics.parking_fastag);
                     else if (pLower.includes('employee')) spentVal = num(activeMetrics.employee_cost);
+                    else if (pLower.includes('emi')) spentVal = num(activeMetrics.emi_cost);
                     else if (pLower.includes('other')) spentVal = num(activeMetrics.other_cost);
 
                     const sanctionedNum = isTotalRow
@@ -2759,7 +2767,7 @@ export default function TransportSpreadsheetEntry({
                         <tbody>
                           {(bBudget?.lineItems || []).map((item, idx) => {
                             const isTotalRow = item.isTotal;
-                            const isBlankRow = item.isBlank || item.param === 'EMI';
+                            const isBlankRow = Boolean(item.isBlank) && item.param !== 'EMI';
                             const draftVal = bDraft[item.param];
 
                             return (

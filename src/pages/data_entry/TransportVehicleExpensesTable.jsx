@@ -194,7 +194,8 @@ export default function TransportVehicleExpensesTable({
       const park = num(field === 'parking_fastag' ? value : row.parking_fastag);
       const emp = num(field === 'employee_cost' ? value : row.employee_cost);
       const oth = num(field === 'other_cost' ? value : row.other_cost);
-      row.total_expenses = fuel + fc + stat + rep + cctv + park + emp + oth;
+      const emi = num(field === 'emi_cost' ? value : row.emi_cost);
+      row.total_expenses = fuel + fc + stat + rep + cctv + park + emp + oth + emi;
 
       // Live recalculate mileage
       const diesel = num(field === 'diesel_litres' ? value : row.diesel_litres);
@@ -227,6 +228,7 @@ export default function TransportVehicleExpensesTable({
       parking_fastag: 0,
       employee_cost: 0,
       other_cost: 0,
+      emi_cost: 0,
       total_expenses: 0,
       diesel_litres: 0,
       km_run: 0,
@@ -295,6 +297,7 @@ export default function TransportVehicleExpensesTable({
           parking_fastag: num(v.parking_fastag),
           employee_cost: num(v.employee_cost),
           other_cost: num(v.other_cost),
+          emi_cost: num(v.emi_cost),
           diesel_litres: num(v.diesel_litres),
           km_run: num(v.km_run)
         }))
@@ -340,7 +343,7 @@ export default function TransportVehicleExpensesTable({
       'Vehicle', 'Branch', 'Make', 'Model', 
       'Fuel expenses', 'FC 2026-2027', 'Vehicle Statutory', 
       'Vehicle Repair & Maintenance', 'CCTV Replacement', 'Vehicle Parking & Fastag Recharge', 
-      'Transport Employees Cost', 'Others 26-27', 'Total Expenses', 
+      'Transport Employees Cost', 'Others 26-27', 'EMI', 'Total Expenses', 
       'Diesel cons (L)', 'KM run', 'Mileage (km/L)', 'Remarks'
     ];
 
@@ -357,6 +360,7 @@ export default function TransportVehicleExpensesTable({
       num(v.parking_fastag),
       num(v.employee_cost),
       num(v.other_cost),
+      num(v.emi_cost),
       num(v.total_expenses),
       num(v.diesel_litres),
       num(v.km_run),
@@ -409,7 +413,7 @@ export default function TransportVehicleExpensesTable({
 
   // Live Totals calculation for yellow row
   const totals = useMemo(() => {
-    let fuel = 0, fc = 0, statutory = 0, repair = 0, cctv = 0, parking = 0, employee = 0, others = 0;
+    let fuel = 0, fc = 0, statutory = 0, repair = 0, cctv = 0, parking = 0, employee = 0, others = 0, emi = 0;
     let totalExp = 0, diesel = 0, km = 0;
 
     filteredVehicles.forEach(v => {
@@ -421,6 +425,7 @@ export default function TransportVehicleExpensesTable({
       parking += num(v.parking_fastag);
       employee += num(v.employee_cost);
       others += num(v.other_cost);
+      emi += num(v.emi_cost);
       totalExp += num(v.total_expenses);
       diesel += num(v.diesel_litres);
       km += num(v.km_run);
@@ -430,7 +435,7 @@ export default function TransportVehicleExpensesTable({
 
     return {
       count: filteredVehicles.length,
-      fuel, fc, statutory, repair, cctv, parking, employee, others,
+      fuel, fc, statutory, repair, cctv, parking, employee, others, emi,
       totalExp, diesel, km, avgMileage
     };
   }, [filteredVehicles]);
@@ -927,6 +932,7 @@ export default function TransportVehicleExpensesTable({
               { key: 'parking_fastag', label: 'Vehicle Parking & Fastag Recharge', format: 'inr' },
               { key: 'employee_cost', label: 'Transport Employees Cost', format: 'inr' },
               { key: 'other_cost', label: 'Others 26-27', format: 'inr' },
+              { key: 'emi_cost', label: 'EMI', format: 'inr' },
               { key: 'total_expenses', label: 'Total Expenses', isTotal: true, format: 'inr' },
               ...(!hideFuelMileage ? [
                 { key: 'diesel_litres', label: 'Diesel cons', format: 'litres' },
@@ -1150,6 +1156,9 @@ export default function TransportVehicleExpensesTable({
               </th>
               <th style={{ backgroundColor: '#14245C', color: '#ffffff', border: '1px solid rgba(255,255,255,0.14)', padding: '8px 10px', minWidth: '90px' }}>
                 Others 26-27
+              </th>
+              <th style={{ backgroundColor: '#14245C', color: '#ffffff', border: '1px solid rgba(255,255,255,0.14)', padding: '8px 10px', minWidth: '90px' }}>
+                EMI
               </th>
               {/* Highlighted Summary Columns (Navy + Gold) */}
               <th style={{ backgroundColor: '#1e3a8a', color: '#F5A524', border: '1px solid rgba(255,255,255,0.14)', padding: '8px 10px', minWidth: '105px', fontWeight: '800' }}>
@@ -1479,6 +1488,27 @@ export default function TransportVehicleExpensesTable({
                       )}
                     </td>
 
+                    {/* 10b. EMI */}
+                    <td style={{ border: '1px solid #e2e8f0', padding: '4px 6px', textAlign: 'right' }}>
+                      {canEdit ? (
+                        <input
+                          type="number"
+                          value={row.emi_cost || ''}
+                          onChange={(e) => handleCellChange(idx, 'emi_cost', e.target.value)}
+                          style={{
+                            width: '100%',
+                            border: 'none',
+                            backgroundColor: 'transparent',
+                            textAlign: 'right',
+                            outline: 'none',
+                            fontSize: '11.5px'
+                          }}
+                        />
+                      ) : (
+                        <span>{num(row.emi_cost) > 0 ? num(row.emi_cost).toLocaleString() : '—'}</span>
+                      )}
+                    </td>
+
                     {/* 11. Total Expenses (Auto-calculated) */}
                     <td style={{
                       backgroundColor: '#fef9c3', // Soft yellow
@@ -1676,6 +1706,11 @@ export default function TransportVehicleExpensesTable({
               {/* Others Total */}
               <td style={{ border: '1px solid #eab308', padding: '6px 8px', textAlign: 'right' }}>
                 {totals.others > 0 ? totals.others.toLocaleString() : '—'}
+              </td>
+
+              {/* EMI Total */}
+              <td style={{ border: '1px solid #eab308', padding: '6px 8px', textAlign: 'right' }}>
+                {totals.emi > 0 ? totals.emi.toLocaleString() : '—'}
               </td>
 
               {/* Total Expenses Grand Total */}

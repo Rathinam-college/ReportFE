@@ -23,6 +23,7 @@ export default function HostelCapacityOccupancySection({
   const isAllMonths = activePeriodId === 'all';
   const [dailyOccupancy, setDailyOccupancy] = useState(null);
   const [trendModalType, setTrendModalType] = useState(null);
+  const [occupancyTrendView, setOccupancyTrendView] = useState('split'); // 'split' | 'boys' | 'girls' | 'combined'
 
   useEffect(() => {
     let active = true;
@@ -145,8 +146,12 @@ export default function HostelCapacityOccupancySection({
       const cap = num(c.bed_capacity_total, num(c.bed_capacity_boys, 0) + num(c.bed_capacity_girls, 0));
       const occ = num(c.total_occupied, num(c.students_total, 0) + num(c.staff_total, 0));
       const pct = cap > 0 ? (occ / cap) * 100 : (occ > 0 ? 100 : 0);
+      const bCap = num(c.bed_capacity_boys, 0);
+      const gCap = num(c.bed_capacity_girls, 0);
       const bOcc = num(c.total_occupied_boys, num(c.students_boys, 0) + num(c.staff_boys, 0));
       const gOcc = num(c.total_occupied_girls, num(c.students_girls, 0) + num(c.staff_girls, 0));
+      const bPct = bCap > 0 ? (bOcc / bCap) * 100 : (bOcc > 0 ? 100 : 0);
+      const gPct = gCap > 0 ? (gOcc / gCap) * 100 : (gOcc > 0 ? 100 : 0);
       return {
         id: p.id,
         label: formatPeriodLabel(p),
@@ -155,7 +160,11 @@ export default function HostelCapacityOccupancySection({
         occupied: occ,
         pct: Number(pct.toFixed(1)),
         boys: bOcc,
-        girls: gOcc
+        girls: gOcc,
+        boysCap: bCap,
+        girlsCap: gCap,
+        boysPct: Number(bPct.toFixed(1)),
+        girlsPct: Number(gPct.toFixed(1))
       };
     });
   }, [periods, allCensusMap]);
@@ -1003,115 +1012,240 @@ export default function HostelCapacityOccupancySection({
           </div>
         </div>
 
-        {/* MONTHLY OCCUPANCY TRENDS CHART (SVG Line / Area across 13 cycles) */}
+        {/* MONTHLY OCCUPANCY TRENDS CHART (Boys & Girls Split / Single / Combined) */}
         <div style={{ marginTop: '8px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-            <span style={{ fontSize: '12.5px', fontWeight: '800', color: '#334155' }}>
-              Monthly Occupancy Trend (Sep'25 – Sep'26)
-            </span>
-            <span style={{ fontSize: '11px', color: '#64748b' }}>
-              Highest: <strong style={{ color: '#047857' }}>95.5% (Sep'26)</strong> • Average: <strong>88.4%</strong>
-            </span>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', marginBottom: '10px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: '13px', fontWeight: '800', color: '#14245C' }}>
+                Monthly Occupancy Trend {trendData.length > 0 ? `(${trendData[0].label} – ${trendData[trendData.length - 1].label})` : ''}
+              </span>
+              {occupancyTrendView === 'split' && (
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', fontSize: '11.5px', fontWeight: '700' }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', color: '#1d4ed8' }}>
+                    <span style={{ width: '9px', height: '9px', borderRadius: '50%', backgroundColor: '#2563eb' }} />
+                    Boys
+                  </span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', color: '#be185d' }}>
+                    <span style={{ width: '9px', height: '9px', borderRadius: '50%', backgroundColor: '#db2777' }} />
+                    Girls
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '4px',
+              padding: '3px',
+              borderRadius: '10px',
+              backgroundColor: '#F1F5F9',
+              border: '1px solid #E2E8F0'
+            }}>
+              {[
+                { id: 'split', label: 'Boys & Girls' },
+                { id: 'boys', label: 'Boys' },
+                { id: 'girls', label: 'Girls' },
+                { id: 'combined', label: 'Combined' }
+              ].map((opt) => {
+                const isAct = occupancyTrendView === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setOccupancyTrendView(opt.id)}
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: '7px',
+                      border: 'none',
+                      backgroundColor: isAct ? '#FFFFFF' : 'transparent',
+                      color: isAct ? '#14245C' : '#64748B',
+                      fontSize: '11px',
+                      fontWeight: '800',
+                      cursor: 'pointer',
+                      boxShadow: isAct ? '0 1px 4px rgba(15, 23, 42, 0.08)' : 'none'
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          <div style={{ backgroundColor: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0', padding: '16px 20px', overflowX: 'auto' }}>
+          <div style={{
+            background: 'linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%)',
+            borderRadius: '14px',
+            border: '1px solid #E2E8F0',
+            padding: '16px 20px',
+            overflowX: 'auto'
+          }}>
             {trendData.length > 0 && (() => {
-              const svgW = 860;
-              const svgH = 186;
-              const padLeft = 45;
-              const padRight = 30;
-              const padTop = 34;
-              const padBottom = 35;
+              const svgW = 880;
+              const svgH = 225;
+              const padLeft = 52;
+              const padRight = 32;
+              const padTop = 36;
+              const padBottom = 36;
               const chartW = svgW - padLeft - padRight;
               const chartH = svgH - padTop - padBottom;
+              const baselineY = padTop + chartH;
 
-              const minPct = 60;
-              const maxPct = 100;
+              const buildSmooth = (pts) => {
+                if (pts.length === 0) return { line: '', area: '' };
+                if (pts.length === 1) return { line: `M ${pts[0].x},${pts[0].y}`, area: '' };
+                let line = `M ${pts[0].x},${pts[0].y}`;
+                for (let i = 1; i < pts.length; i += 1) {
+                  const p0 = pts[i - 1];
+                  const p1 = pts[i];
+                  const dx = (p1.x - p0.x) * 0.42;
+                  line += ` C ${p0.x + dx},${p0.y} ${p1.x - dx},${p1.y} ${p1.x},${p1.y}`;
+                }
+                const area = `${line} L ${pts[pts.length - 1].x},${baselineY} L ${pts[0].x},${baselineY} Z`;
+                return { line, area };
+              };
 
-              const points = trendData.map((d, i) => {
+              if (occupancyTrendView === 'combined') {
+                const minPct = 60;
+                const maxPct = 100;
+                const points = trendData.map((d, i) => {
+                  const x = padLeft + (i / Math.max(1, trendData.length - 1)) * chartW;
+                  const normY = Math.max(0, Math.min(1, (d.pct - minPct) / (maxPct - minPct)));
+                  const y = padTop + chartH - normY * chartH;
+                  return { ...d, x, y };
+                });
+                const { line, area } = buildSmooth(points);
+
+                return (
+                  <svg viewBox={`0 0 ${svgW} ${svgH}`} style={{ width: '100%', height: 'auto', display: 'block', minWidth: '680px' }}>
+                    <defs>
+                      <linearGradient id="hostelOccGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#10b981" stopOpacity="0.32" />
+                        <stop offset="100%" stopColor="#10b981" stopOpacity="0.02" />
+                      </linearGradient>
+                    </defs>
+                    {[60, 70, 80, 90, 100].map(val => {
+                      const y = padTop + chartH - ((val - minPct) / (maxPct - minPct)) * chartH;
+                      return (
+                        <g key={val}>
+                          <line x1={padLeft} y1={y} x2={svgW - padRight} y2={y} stroke="#E2E8F0" strokeDasharray="3 4" />
+                          <text x={padLeft - 8} y={y + 4} textAnchor="end" fontSize="10" fill="#94a3b8" fontWeight="600">
+                            {val}%
+                          </text>
+                        </g>
+                      );
+                    })}
+                    {area && <path d={area} fill="url(#hostelOccGrad)" />}
+                    {line && <path d={line} fill="none" stroke="#059669" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />}
+                    {points.map((pt, idx) => {
+                      const isSelected = activePeriodId && String(pt.id) === String(activePeriodId);
+                      return (
+                        <g key={pt.id || idx} style={{ cursor: 'pointer' }} onClick={() => onPeriodSelect && onPeriodSelect(pt.id)}>
+                          <title>{`${pt.label}: ${pt.occupied.toLocaleString('en-IN')} / ${pt.capacity.toLocaleString('en-IN')} (${pt.pct}%)`}</title>
+                          <circle cx={pt.x} cy={pt.y} r={isSelected ? 6 : 4} fill={isSelected ? '#047857' : '#ffffff'} stroke="#059669" strokeWidth={isSelected ? 3 : 2} />
+                          <text x={pt.x} y={pt.y - 19} textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#0f172a">
+                            {pt.occupied.toLocaleString('en-IN')}
+                          </text>
+                          <text x={pt.x} y={pt.y - 8} textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#059669">
+                            {pt.pct}%
+                          </text>
+                          <text x={pt.x} y={svgH - 10} textAnchor="middle" fontSize="10" fontWeight={isSelected ? '800' : '600'} fill={isSelected ? '#047857' : '#64748b'}>
+                            {pt.label}
+                          </text>
+                        </g>
+                      );
+                    })}
+                  </svg>
+                );
+              }
+
+              // Split (Boys & Girls) or Single (Boys / Girls) Count-Based Smooth Chart
+              const showBoys = occupancyTrendView === 'split' || occupancyTrendView === 'boys';
+              const showGirls = occupancyTrendView === 'split' || occupancyTrendView === 'girls';
+              const allVals = [
+                ...(showBoys ? trendData.map((d) => d.boys) : []),
+                ...(showGirls ? trendData.map((d) => d.girls) : [])
+              ];
+              const maxVal = Math.max(...allVals, 100);
+              const minVal = occupancyTrendView === 'split' ? 0 : Math.max(0, Math.floor(Math.min(...allVals, 0) * 0.85));
+              const spanVal = Math.max(maxVal * 1.12 - minVal, 100);
+
+              const boysPts = trendData.map((d, i) => {
                 const x = padLeft + (i / Math.max(1, trendData.length - 1)) * chartW;
-                const normY = (d.pct - minPct) / (maxPct - minPct);
-                const y = padTop + chartH - normY * chartH;
-                return { ...d, x, y };
+                const y = padTop + chartH - ((d.boys - minVal) / spanVal) * chartH;
+                return { ...d, x, y, val: d.boys, pctVal: d.boysPct };
+              });
+              const girlsPts = trendData.map((d, i) => {
+                const x = padLeft + (i / Math.max(1, trendData.length - 1)) * chartW;
+                const y = padTop + chartH - ((d.girls - minVal) / spanVal) * chartH;
+                return { ...d, x, y, val: d.girls, pctVal: d.girlsPct };
               });
 
-              const polyPoints = [
-                `${padLeft},${padTop + chartH}`,
-                ...points.map(p => `${p.x},${p.y}`),
-                `${padLeft + chartW},${padTop + chartH}`
-              ].join(' ');
-
-              const linePoints = points.map(p => `${p.x},${p.y}`).join(' ');
+              const boysPaths = buildSmooth(boysPts);
+              const girlsPaths = buildSmooth(girlsPts);
 
               return (
-                <svg viewBox={`0 0 ${svgW} ${svgH}`} style={{ width: '100%', height: 'auto', display: 'block' }}>
-                  {/* Y gridlines */}
-                  {[60, 70, 80, 90, 100].map(val => {
-                    const y = padTop + chartH - ((val - minPct) / (maxPct - minPct)) * chartH;
+                <svg viewBox={`0 0 ${svgW} ${svgH}`} style={{ width: '100%', height: 'auto', display: 'block', minWidth: '680px' }}>
+                  <defs>
+                    <linearGradient id="hostelBoysGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#2563eb" stopOpacity="0.22" />
+                      <stop offset="100%" stopColor="#2563eb" stopOpacity="0.01" />
+                    </linearGradient>
+                    <linearGradient id="hostelGirlsGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#db2777" stopOpacity="0.22" />
+                      <stop offset="100%" stopColor="#db2777" stopOpacity="0.01" />
+                    </linearGradient>
+                  </defs>
+
+                  {[0, 0.25, 0.5, 0.75, 1].map((ratio, gi) => {
+                    const y = padTop + chartH * ratio;
+                    const tick = Math.round(minVal + (1 - ratio) * spanVal);
                     return (
-                      <g key={val}>
-                        <line x1={padLeft} y1={y} x2={svgW - padRight} y2={y} stroke="#e2e8f0" strokeDasharray="3 3" />
+                      <g key={gi}>
+                        <line x1={padLeft} y1={y} x2={svgW - padRight} y2={y} stroke={gi === 4 ? '#CBD5E1' : '#E2E8F0'} strokeDasharray={gi === 4 ? undefined : '3 4'} />
                         <text x={padLeft - 8} y={y + 4} textAnchor="end" fontSize="10" fill="#94a3b8" fontWeight="600">
-                          {val}%
+                          {tick.toLocaleString('en-IN')}
                         </text>
                       </g>
                     );
                   })}
 
-                  {/* Gradient Fill */}
-                  <defs>
-                    <linearGradient id="hostelOccGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#10b981" stopOpacity="0.35" />
-                      <stop offset="100%" stopColor="#10b981" stopOpacity="0.02" />
-                    </linearGradient>
-                  </defs>
+                  {showBoys && boysPaths.area && <path d={boysPaths.area} fill="url(#hostelBoysGrad)" />}
+                  {showGirls && girlsPaths.area && <path d={girlsPaths.area} fill="url(#hostelGirlsGrad)" />}
 
-                  <polygon points={polyPoints} fill="url(#hostelOccGrad)" />
-                  <polyline points={linePoints} fill="none" stroke="#059669" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+                  {showBoys && boysPaths.line && (
+                    <path d={boysPaths.line} fill="none" stroke="#2563eb" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+                  )}
+                  {showGirls && girlsPaths.line && (
+                    <path d={girlsPaths.line} fill="none" stroke="#db2777" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+                  )}
 
-                  {/* Points and Labels */}
-                  {points.map((pt, idx) => {
-                    const isSelected = activePeriodId && String(pt.id) === String(activePeriodId);
+                  {trendData.map((d, idx) => {
+                    const isSelected = activePeriodId && String(d.id) === String(activePeriodId);
+                    const bPt = boysPts[idx];
+                    const gPt = girlsPts[idx];
                     return (
-                      <g key={pt.id || idx} style={{ cursor: 'pointer' }} onClick={() => onPeriodSelect && onPeriodSelect(pt.id)}>
-                        <title>{`${pt.label}: ${pt.occupied.toLocaleString('en-IN')} / ${pt.capacity.toLocaleString('en-IN')} (${pt.pct}%)`}</title>
-                        <circle
-                          cx={pt.x}
-                          cy={pt.y}
-                          r={isSelected ? 6 : 4}
-                          fill={isSelected ? '#047857' : '#ffffff'}
-                          stroke="#059669"
-                          strokeWidth={isSelected ? 3 : 2}
-                        />
-                        <text
-                          x={pt.x}
-                          y={pt.y - 19}
-                          textAnchor="middle"
-                          fontSize="9"
-                          fontWeight="800"
-                          fill="#0f172a"
-                        >
-                          {pt.occupied.toLocaleString('en-IN')}
-                        </text>
-                        <text
-                          x={pt.x}
-                          y={pt.y - 8}
-                          textAnchor="middle"
-                          fontSize="8.5"
-                          fontWeight="700"
-                          fill="#059669"
-                        >
-                          {pt.pct}%
-                        </text>
-                        <text
-                          x={pt.x}
-                          y={svgH - padBottom + 16}
-                          textAnchor="middle"
-                          fontSize="10"
-                          fontWeight={isSelected ? '800' : '600'}
-                          fill={isSelected ? '#047857' : '#64748b'}
-                        >
-                          {pt.label}
+                      <g key={d.id || idx} style={{ cursor: 'pointer' }} onClick={() => onPeriodSelect && onPeriodSelect(d.id)}>
+                        {showBoys && (
+                          <g>
+                            <title>{`${d.label} Boys: ${bPt.val.toLocaleString('en-IN')} (${bPt.pctVal}%)`}</title>
+                            <circle cx={bPt.x} cy={bPt.y} r={isSelected ? 5.5 : 3.8} fill={isSelected ? '#1d4ed8' : '#ffffff'} stroke="#2563eb" strokeWidth={isSelected ? 3 : 2} />
+                            <text x={bPt.x} y={bPt.y - 10} textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#1e3a8a">
+                              {bPt.val.toLocaleString('en-IN')}
+                            </text>
+                          </g>
+                        )}
+                        {showGirls && (
+                          <g>
+                            <title>{`${d.label} Girls: ${gPt.val.toLocaleString('en-IN')} (${gPt.pctVal}%)`}</title>
+                            <circle cx={gPt.x} cy={gPt.y} r={isSelected ? 5.5 : 3.8} fill={isSelected ? '#be185d' : '#ffffff'} stroke="#db2777" strokeWidth={isSelected ? 3 : 2} />
+                            <text x={gPt.x} y={gPt.y - 10} textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#9d174d">
+                              {gPt.val.toLocaleString('en-IN')}
+                            </text>
+                          </g>
+                        )}
+                        <text x={bPt.x} y={svgH - 10} textAnchor="middle" fontSize="10" fontWeight={isSelected ? '800' : '600'} fill={isSelected ? '#14245C' : '#64748b'}>
+                          {d.label}
                         </text>
                       </g>
                     );
