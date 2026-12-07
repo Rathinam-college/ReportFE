@@ -45,6 +45,8 @@ export default function PurchaseSpreadsheetEntry({
   const isClosed = !!activePeriodObj?.is_closed;
 
   const [activePage, setActivePage] = useState(1);
+  const [activeTeam, setActiveTeam] = useState('A'); // 'A' | 'B' | 'all'
+  const isReadOnly = isClosed || activeTeam === 'all';
   const [rows, setRows] = useState([]);
   const [summary2Rows, setSummary2Rows] = useState([]);
   const [previousPeriod, setPreviousPeriod] = useState(null);
@@ -55,7 +57,7 @@ export default function PurchaseSpreadsheetEntry({
   const [copying, setCopying] = useState(false);
   const [statusMsg, setStatusMsg] = useState(null);
 
-  const loadCurrentPage = useCallback(async (pid, pageNum = activePage) => {
+  const loadCurrentPage = useCallback(async (pid, pageNum = activePage, team = activeTeam) => {
     if (!pid) {
       if (pageNum === 1) setRows(DEFAULT_SUMMARY1_ROWS);
       else setSummary2Rows([]);
@@ -67,8 +69,8 @@ export default function PurchaseSpreadsheetEntry({
     setLoading(true);
     try {
       const url = pageNum === 1
-        ? `/api/purchase/summary1?period_id=${pid}&page_no=1`
-        : `/api/purchase/summary2?period_id=${pid}`;
+        ? `/api/purchase/summary1?period_id=${pid}&page_no=1&team=${team}`
+        : `/api/purchase/summary2?period_id=${pid}&team=${team}`;
       const res = await fetch(url);
       if (!res.ok) throw new Error(`Failed to load Purchase Summary ${pageNum}`);
       const data = await res.json();
@@ -86,28 +88,28 @@ export default function PurchaseSpreadsheetEntry({
     } finally {
       setLoading(false);
     }
-  }, [activePage]);
+  }, [activePage, activeTeam]);
 
   useEffect(() => {
     if (editingPeriodId) {
-      loadCurrentPage(editingPeriodId, activePage);
+      loadCurrentPage(editingPeriodId, activePage, activeTeam);
     } else if (periods.length > 0) {
       setEditingPeriodId?.(periods[periods.length - 1].id);
     }
-  }, [editingPeriodId, activePage, periods, loadCurrentPage, setEditingPeriodId]);
+  }, [editingPeriodId, activePage, activeTeam, periods, loadCurrentPage, setEditingPeriodId]);
 
   const handleCellChange = (idx, field, value) => {
-    if (isClosed) return;
+    if (isReadOnly) return;
     setRows((prev) => applyPrPendingFormula(prev.map((r, i) => (i === idx ? { ...r, [field]: value } : r))));
   };
 
   const handleSummary2Change = (idx, field, value) => {
-    if (isClosed) return;
+    if (isReadOnly) return;
     setSummary2Rows((prev) => prev.map((r, i) => (i === idx ? { ...r, [field]: value } : r)));
   };
 
   const handleAddRow = () => {
-    if (isClosed) return;
+    if (isReadOnly) return;
     if (activePage === 1) {
       setRows((prev) => [
         ...prev,
@@ -122,7 +124,7 @@ export default function PurchaseSpreadsheetEntry({
   };
 
   const handleDeleteRow = (idx) => {
-    if (isClosed) return;
+    if (isReadOnly) return;
     if (activePage === 1) {
       setRows((prev) => prev.filter((_, i) => i !== idx));
     } else {
@@ -131,7 +133,7 @@ export default function PurchaseSpreadsheetEntry({
   };
 
   const handleSave = async () => {
-    if (!editingPeriodId || isClosed) return;
+    if (!editingPeriodId || isReadOnly) return;
     setSaving(true);
     setStatusMsg(null);
     try {
@@ -142,6 +144,7 @@ export default function PurchaseSpreadsheetEntry({
           body: JSON.stringify({
             period_id: Number(editingPeriodId),
             page_no: 1,
+            team: activeTeam,
             summary_name: 'Summary 1',
             rows: rows.map((r) => ({
               s_no: String(r.s_no ?? ''),
@@ -161,6 +164,7 @@ export default function PurchaseSpreadsheetEntry({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             period_id: Number(editingPeriodId),
+            team: activeTeam,
             rows: summary2Rows.map((r) => ({
               sl: String(r.sl ?? ''),
               department: String(r.department ?? ''),
@@ -175,7 +179,7 @@ export default function PurchaseSpreadsheetEntry({
       }
       setStatusMsg({
         type: 'success',
-        text: `Saved Page ${activePage} (Summary ${activePage}) for ${activePeriodObj?.period_label || 'selected month'}.`,
+        text: `Saved Team ${activeTeam} Page ${activePage} (Summary ${activePage}) for ${activePeriodObj?.period_label || 'selected month'}.`,
       });
       fetchData?.('purchase');
     } catch (err) {
@@ -186,7 +190,7 @@ export default function PurchaseSpreadsheetEntry({
   };
 
   const handleCopyLastMonth = async () => {
-    if (!editingPeriodId || isClosed || !previousPeriod) return;
+    if (!editingPeriodId || isReadOnly || !previousPeriod) return;
     setCopying(true);
     setStatusMsg(null);
     try {
@@ -196,7 +200,7 @@ export default function PurchaseSpreadsheetEntry({
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ period_id: Number(editingPeriodId), page_no: activePage }),
+        body: JSON.stringify({ period_id: Number(editingPeriodId), page_no: activePage, team: activeTeam }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || 'Copy failed');
@@ -207,7 +211,7 @@ export default function PurchaseSpreadsheetEntry({
       }
       setStatusMsg({
         type: 'success',
-        text: `Loaded Summary ${activePage} values from Last Month (${previousPeriod.period_label}).`,
+        text: `Loaded Team ${activeTeam} Summary ${activePage} values from Last Month (${previousPeriod.period_label}).`,
       });
     } catch (err) {
       setStatusMsg({ type: 'error', text: err.message || 'Could not load last month values' });
@@ -277,7 +281,17 @@ export default function PurchaseSpreadsheetEntry({
             </h2>
             <p style={{ fontSize: '12px', color: '#cbd5e1', margin: '2px 0 0 0' }}>
               Active Month: <strong style={{ color: '#F5A524' }}>{activePeriodObj?.period_label || 'Select Month'}</strong>
-              {isClosed ? ' · Locked' : ' · Editable'}
+              {' · '}
+              <strong style={{ color: '#93C5FD' }}>
+                {activeTeam === 'all' ? 'Total (Team A + B)' : `Team ${activeTeam}`}
+              </strong>
+              {' · '}
+              <span style={{ fontFamily: 'monospace', fontSize: '11px', color: '#E2E8F0' }}>
+                {activeTeam === 'all'
+                  ? 'Combined Table (Team A + Team B)'
+                  : `Table: purchase_summary${activePage}_team_${activeTeam.toLowerCase()}`}
+              </span>
+              {isClosed ? ' · Locked' : (activeTeam === 'all' ? ' · Combined Read-Only' : ' · Editable')}
             </p>
           </div>
         </div>
@@ -332,7 +346,7 @@ export default function PurchaseSpreadsheetEntry({
             </button>
           )}
 
-          {previousPeriod && !isClosed && (
+          {previousPeriod && !isReadOnly && (
             <button
               type="button"
               onClick={handleCopyLastMonth}
@@ -360,7 +374,7 @@ export default function PurchaseSpreadsheetEntry({
           <button
             type="button"
             onClick={handleSave}
-            disabled={saving || isClosed || !editingPeriodId}
+            disabled={saving || isReadOnly || !editingPeriodId}
             style={{
               display: 'inline-flex',
               alignItems: 'center',
@@ -368,15 +382,21 @@ export default function PurchaseSpreadsheetEntry({
               padding: '8px 16px',
               borderRadius: '8px',
               border: 'none',
-              backgroundColor: isClosed ? '#64748b' : '#F5A524',
+              backgroundColor: isReadOnly ? '#64748b' : '#F5A524',
               color: '#14245C',
               fontSize: '12.5px',
               fontWeight: '800',
-              cursor: isClosed ? 'not-allowed' : (saving ? 'wait' : 'pointer')
+              cursor: isReadOnly ? 'not-allowed' : (saving ? 'wait' : 'pointer')
             }}
           >
-            {isClosed ? <Lock size={14} /> : <Save size={14} />}
-            <span>{isClosed ? 'Locked' : (saving ? 'Saving...' : `Save Summary ${activePage}`)}</span>
+            {isReadOnly ? <Lock size={14} /> : <Save size={14} />}
+            <span>
+              {isClosed
+                ? 'Locked'
+                : activeTeam === 'all'
+                  ? 'Total (Read-Only)'
+                  : (saving ? 'Saving...' : `Save Team ${activeTeam}`)}
+            </span>
           </button>
         </div>
       </div>
@@ -425,28 +445,82 @@ export default function PurchaseSpreadsheetEntry({
           })}
         </div>
 
-        <button
-          type="button"
-          onClick={() => loadCurrentPage(editingPeriodId, activePage)}
-          disabled={loading}
-          style={{
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          {/* Team A | Team B | Total (Dashboard) Switcher */}
+          <div style={{
             display: 'inline-flex',
             alignItems: 'center',
-            gap: '6px',
-            padding: '7px 12px',
-            borderRadius: '8px',
-            border: '1px solid #E1E6F2',
-            backgroundColor: '#ffffff',
-            color: '#14245C',
-            fontSize: '12px',
-            fontWeight: '700',
-            cursor: 'pointer'
-          }}
-        >
+            gap: '4px',
+            padding: '4px',
+            borderRadius: '10px',
+            backgroundColor: '#F1F5F9',
+            border: '1px solid #E1E6F2'
+          }}>
+            {[
+              { id: 'A', label: 'Team A' },
+              { id: 'B', label: 'Team B' },
+              { id: 'all', label: 'Total (Dashboard)' }
+            ].map((t) => {
+              const isAct = activeTeam === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => { setStatusMsg(null); setActiveTeam(t.id); }}
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: '7px',
+                    border: 'none',
+                    backgroundColor: isAct ? (t.id === 'all' ? '#047857' : '#14245C') : 'transparent',
+                    color: isAct ? '#ffffff' : '#475569',
+                    fontSize: '12px',
+                    fontWeight: '800',
+                    cursor: 'pointer'
+                  }}
+                >
+                  {t.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => loadCurrentPage(editingPeriodId, activePage, activeTeam)}
+            disabled={loading}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '7px 12px',
+              borderRadius: '8px',
+              border: '1px solid #E1E6F2',
+              backgroundColor: '#ffffff',
+              color: '#14245C',
+              fontSize: '12px',
+              fontWeight: '700',
+              cursor: 'pointer'
+            }}
+          >
           <RefreshCw size={13} />
-          <span>{loading ? 'Refreshing...' : 'Refresh'}</span>
-        </button>
+            <span>{loading ? 'Refreshing...' : 'Refresh'}</span>
+          </button>
+        </div>
       </div>
+
+      {activeTeam === 'all' && (
+        <div style={{
+          padding: '10px 16px',
+          borderRadius: '12px',
+          backgroundColor: '#ECFDF5',
+          border: '1px solid #A7F3D0',
+          color: '#065F46',
+          fontSize: '12.5px',
+          fontWeight: '700'
+        }}>
+          Viewing combined Total (Team A + Team B) — this aggregated total is displayed on the Purchase Dashboard. Switch to Team A or Team B to edit values.
+        </div>
+      )}
 
       {/* Last Month Info Banner */}
       {previousPeriod && (
@@ -516,7 +590,7 @@ export default function PurchaseSpreadsheetEntry({
                 Monthly PR, PO released, pending items, quality rejection &amp; value summary
               </p>
             </div>
-            {!isClosed && (
+            {!isReadOnly && (
               <button
                 type="button"
                 onClick={handleAddRow}
@@ -561,10 +635,10 @@ export default function PurchaseSpreadsheetEntry({
                   <th style={{ padding: '11px 12px', textAlign: 'center', width: '105px', fontWeight: '800', borderRight: '1px solid #cbd5e1' }}>
                     UOM
                   </th>
-                  <th style={{ padding: '11px 14px', textAlign: 'left', width: '210px', fontWeight: '800', borderRight: isClosed ? 'none' : '1px solid #cbd5e1' }}>
+                  <th style={{ padding: '11px 14px', textAlign: 'left', width: '210px', fontWeight: '800', borderRight: isReadOnly ? 'none' : '1px solid #cbd5e1' }}>
                     Remarks
                   </th>
-                  {!isClosed && (
+                  {!isReadOnly && (
                     <th style={{ padding: '11px 10px', textAlign: 'center', width: '64px', fontWeight: '800' }}>
                       Del
                     </th>
@@ -574,7 +648,7 @@ export default function PurchaseSpreadsheetEntry({
               <tbody>
                 {loading && rows.length === 0 ? (
                   <tr>
-                    <td colSpan={previousPeriod ? (isClosed ? 6 : 7) : (isClosed ? 5 : 6)} style={{ padding: '32px', textAlign: 'center', color: '#64748b' }}>
+                    <td colSpan={previousPeriod ? (isReadOnly ? 6 : 7) : (isReadOnly ? 5 : 6)} style={{ padding: '32px', textAlign: 'center', color: '#64748b' }}>
                       Loading Summary 1 entries...
                     </td>
                   </tr>
@@ -592,7 +666,7 @@ export default function PurchaseSpreadsheetEntry({
                         <input
                           type="text"
                           value={row.s_no ?? ''}
-                          disabled={isClosed}
+                          disabled={isReadOnly}
                           onChange={(e) => handleCellChange(idx, 's_no', e.target.value)}
                           style={{
                             width: '100%',
@@ -602,7 +676,7 @@ export default function PurchaseSpreadsheetEntry({
                             border: '1px solid #E2E8F0',
                             fontSize: '12.5px',
                             fontWeight: '700',
-                            backgroundColor: isClosed ? '#F1F5F9' : '#ffffff',
+                            backgroundColor: isReadOnly ? '#F1F5F9' : '#ffffff',
                             color: '#0f172a',
                             boxSizing: 'border-box'
                           }}
@@ -612,7 +686,7 @@ export default function PurchaseSpreadsheetEntry({
                         <input
                           type="text"
                           value={row.description ?? ''}
-                          disabled={isClosed}
+                          disabled={isReadOnly}
                           onChange={(e) => handleCellChange(idx, 'description', e.target.value)}
                           style={{
                             width: '100%',
@@ -621,7 +695,7 @@ export default function PurchaseSpreadsheetEntry({
                             border: '1px solid #E2E8F0',
                             fontSize: '12.5px',
                             fontWeight: '600',
-                            backgroundColor: isClosed ? '#F1F5F9' : '#ffffff',
+                            backgroundColor: isReadOnly ? '#F1F5F9' : '#ffffff',
                             color: '#0f172a',
                             boxSizing: 'border-box'
                           }}
@@ -669,7 +743,7 @@ export default function PurchaseSpreadsheetEntry({
                           <input
                             type="text"
                             value={row.qty_value ?? ''}
-                            disabled={isClosed}
+                            disabled={isReadOnly}
                             onChange={(e) => handleCellChange(idx, 'qty_value', e.target.value)}
                             style={{
                               width: '100%',
@@ -679,7 +753,7 @@ export default function PurchaseSpreadsheetEntry({
                               border: '1px solid #CBD5E1',
                               fontSize: '13px',
                               fontWeight: '800',
-                              backgroundColor: isClosed ? '#F1F5F9' : '#ffffff',
+                              backgroundColor: isReadOnly ? '#F1F5F9' : '#ffffff',
                               color: '#14245C',
                               boxSizing: 'border-box'
                             }}
@@ -690,7 +764,7 @@ export default function PurchaseSpreadsheetEntry({
                         <input
                           type="text"
                           value={row.uom ?? ''}
-                          disabled={isClosed}
+                          disabled={isReadOnly}
                           onChange={(e) => handleCellChange(idx, 'uom', e.target.value)}
                           style={{
                             width: '100%',
@@ -700,17 +774,17 @@ export default function PurchaseSpreadsheetEntry({
                             border: '1px solid #E2E8F0',
                             fontSize: '12.5px',
                             fontWeight: '700',
-                            backgroundColor: isClosed ? '#F1F5F9' : '#ffffff',
+                            backgroundColor: isReadOnly ? '#F1F5F9' : '#ffffff',
                             color: '#334155',
                             boxSizing: 'border-box'
                           }}
                         />
                       </td>
-                      <td style={{ padding: '7px 10px', borderRight: isClosed ? 'none' : '1px solid #E2E8F0' }}>
+                      <td style={{ padding: '7px 10px', borderRight: isReadOnly ? 'none' : '1px solid #E2E8F0' }}>
                         <input
                           type="text"
                           value={row.remarks ?? ''}
-                          disabled={isClosed}
+                          disabled={isReadOnly}
                           placeholder="Remarks..."
                           onChange={(e) => handleCellChange(idx, 'remarks', e.target.value)}
                           style={{
@@ -720,13 +794,13 @@ export default function PurchaseSpreadsheetEntry({
                             border: '1px solid #E2E8F0',
                             fontSize: '12.5px',
                             fontWeight: '600',
-                            backgroundColor: isClosed ? '#F1F5F9' : '#ffffff',
+                            backgroundColor: isReadOnly ? '#F1F5F9' : '#ffffff',
                             color: '#0f172a',
                             boxSizing: 'border-box'
                           }}
                         />
                       </td>
-                      {!isClosed && (
+                      {!isReadOnly && (
                         <td style={{ padding: '7px 8px', textAlign: 'center' }}>
                           <button
                             type="button"
@@ -784,7 +858,7 @@ export default function PurchaseSpreadsheetEntry({
                 41 departments · Grand Total PO Count: <strong>{summary2Totals.poCount}</strong> · Grand Total Value: <strong>{summary2Totals.poVal.toFixed(2)} Lakh</strong>
               </p>
             </div>
-            {!isClosed && (
+            {!isReadOnly && (
               <button
                 type="button"
                 onClick={handleAddRow}
@@ -826,10 +900,10 @@ export default function PurchaseSpreadsheetEntry({
                   <th style={{ padding: '11px 12px', textAlign: 'center', width: '140px', fontWeight: '800', borderRight: '1px solid #cbd5e1' }}>
                     PO Count
                   </th>
-                  <th style={{ padding: '11px 12px', textAlign: 'center', width: '160px', fontWeight: '800', borderRight: isClosed ? 'none' : '1px solid #cbd5e1' }}>
+                  <th style={{ padding: '11px 12px', textAlign: 'center', width: '160px', fontWeight: '800', borderRight: isReadOnly ? 'none' : '1px solid #cbd5e1' }}>
                     PO Value in Lakh
                   </th>
-                  {!isClosed && (
+                  {!isReadOnly && (
                     <th style={{ padding: '11px 10px', textAlign: 'center', width: '64px', fontWeight: '800' }}>
                       Del
                     </th>
@@ -839,7 +913,7 @@ export default function PurchaseSpreadsheetEntry({
               <tbody>
                 {loading && summary2Rows.length === 0 ? (
                   <tr>
-                    <td colSpan={previousPeriod ? (isClosed ? 5 : 6) : (isClosed ? 4 : 5)} style={{ padding: '32px', textAlign: 'center', color: '#64748b' }}>
+                    <td colSpan={previousPeriod ? (isReadOnly ? 5 : 6) : (isReadOnly ? 4 : 5)} style={{ padding: '32px', textAlign: 'center', color: '#64748b' }}>
                       Loading Summary 2 entries...
                     </td>
                   </tr>
@@ -857,7 +931,7 @@ export default function PurchaseSpreadsheetEntry({
                         <input
                           type="text"
                           value={row.sl ?? ''}
-                          disabled={isClosed}
+                          disabled={isReadOnly}
                           onChange={(e) => handleSummary2Change(idx, 'sl', e.target.value)}
                           style={{
                             width: '100%',
@@ -867,7 +941,7 @@ export default function PurchaseSpreadsheetEntry({
                             border: '1px solid #E2E8F0',
                             fontSize: '12.5px',
                             fontWeight: '700',
-                            backgroundColor: isClosed ? '#F1F5F9' : '#ffffff',
+                            backgroundColor: isReadOnly ? '#F1F5F9' : '#ffffff',
                             color: '#0f172a',
                             boxSizing: 'border-box'
                           }}
@@ -877,7 +951,7 @@ export default function PurchaseSpreadsheetEntry({
                         <input
                           type="text"
                           value={row.department ?? ''}
-                          disabled={isClosed}
+                          disabled={isReadOnly}
                           onChange={(e) => handleSummary2Change(idx, 'department', e.target.value)}
                           style={{
                             width: '100%',
@@ -886,7 +960,7 @@ export default function PurchaseSpreadsheetEntry({
                             border: '1px solid #E2E8F0',
                             fontSize: '12.5px',
                             fontWeight: '600',
-                            backgroundColor: isClosed ? '#F1F5F9' : '#ffffff',
+                            backgroundColor: isReadOnly ? '#F1F5F9' : '#ffffff',
                             color: '#0f172a',
                             boxSizing: 'border-box'
                           }}
@@ -910,7 +984,7 @@ export default function PurchaseSpreadsheetEntry({
                           type="number"
                           step="1"
                           value={row.po_count ?? 0}
-                          disabled={isClosed}
+                          disabled={isReadOnly}
                           onChange={(e) => handleSummary2Change(idx, 'po_count', e.target.value)}
                           style={{
                             width: '100%',
@@ -920,18 +994,18 @@ export default function PurchaseSpreadsheetEntry({
                             border: '1px solid #CBD5E1',
                             fontSize: '13px',
                             fontWeight: '800',
-                            backgroundColor: Number(row.po_count) > 0 ? '#FEF2F2' : (isClosed ? '#F1F5F9' : '#ffffff'),
+                            backgroundColor: Number(row.po_count) > 0 ? '#FEF2F2' : (isReadOnly ? '#F1F5F9' : '#ffffff'),
                             color: '#14245C',
                             boxSizing: 'border-box'
                           }}
                         />
                       </td>
-                      <td style={{ padding: '6px 8px', borderRight: isClosed ? 'none' : '1px solid #E2E8F0', textAlign: 'center' }}>
+                      <td style={{ padding: '6px 8px', borderRight: isReadOnly ? 'none' : '1px solid #E2E8F0', textAlign: 'center' }}>
                         <input
                           type="number"
                           step="0.01"
                           value={row.po_value_lakh ?? 0}
-                          disabled={isClosed}
+                          disabled={isReadOnly}
                           onChange={(e) => handleSummary2Change(idx, 'po_value_lakh', e.target.value)}
                           style={{
                             width: '100%',
@@ -941,13 +1015,13 @@ export default function PurchaseSpreadsheetEntry({
                             border: '1px solid #CBD5E1',
                             fontSize: '13px',
                             fontWeight: '800',
-                            backgroundColor: Number(row.po_value_lakh) > 0 ? '#FFF7ED' : (isClosed ? '#F1F5F9' : '#ffffff'),
+                            backgroundColor: Number(row.po_value_lakh) > 0 ? '#FFF7ED' : (isReadOnly ? '#F1F5F9' : '#ffffff'),
                             color: '#14245C',
                             boxSizing: 'border-box'
                           }}
                         />
                       </td>
-                      {!isClosed && (
+                      {!isReadOnly && (
                         <td style={{ padding: '6px 8px', textAlign: 'center' }}>
                           <button
                             type="button"
@@ -986,10 +1060,10 @@ export default function PurchaseSpreadsheetEntry({
                   <td style={{ padding: '11px 12px', textAlign: 'center', borderRight: '1px solid #cbd5e1', fontSize: '14px' }}>
                     {summary2Totals.poCount}
                   </td>
-                  <td style={{ padding: '11px 12px', textAlign: 'center', borderRight: isClosed ? 'none' : '1px solid #cbd5e1', fontSize: '14px' }}>
+                  <td style={{ padding: '11px 12px', textAlign: 'center', borderRight: isReadOnly ? 'none' : '1px solid #cbd5e1', fontSize: '14px' }}>
                     {summary2Totals.poVal.toFixed(2)}
                   </td>
-                  {!isClosed && <td />}
+                  {!isReadOnly && <td />}
                 </tr>
               </tfoot>
             </table>

@@ -1082,10 +1082,10 @@ export default function HostelCapacityOccupancySection({
           }}>
             {trendData.length > 0 && (() => {
               const svgW = 880;
-              const svgH = 225;
+              const svgH = 232;
               const padLeft = 52;
               const padRight = 32;
-              const padTop = 36;
+              const padTop = 40;
               const padBottom = 36;
               const chartW = svgW - padLeft - padRight;
               const chartH = svgH - padTop - padBottom;
@@ -1230,8 +1230,11 @@ export default function HostelCapacityOccupancySection({
                           <g>
                             <title>{`${d.label} Boys: ${bPt.val.toLocaleString('en-IN')} (${bPt.pctVal}%)`}</title>
                             <circle cx={bPt.x} cy={bPt.y} r={isSelected ? 5.5 : 3.8} fill={isSelected ? '#1d4ed8' : '#ffffff'} stroke="#2563eb" strokeWidth={isSelected ? 3 : 2} />
-                            <text x={bPt.x} y={bPt.y - 10} textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#1e3a8a">
+                            <text x={bPt.x} y={bPt.y - 19} textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#1e3a8a">
                               {bPt.val.toLocaleString('en-IN')}
+                            </text>
+                            <text x={bPt.x} y={bPt.y - 8} textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#2563eb">
+                              {bPt.pctVal}%
                             </text>
                           </g>
                         )}
@@ -1239,8 +1242,11 @@ export default function HostelCapacityOccupancySection({
                           <g>
                             <title>{`${d.label} Girls: ${gPt.val.toLocaleString('en-IN')} (${gPt.pctVal}%)`}</title>
                             <circle cx={gPt.x} cy={gPt.y} r={isSelected ? 5.5 : 3.8} fill={isSelected ? '#be185d' : '#ffffff'} stroke="#db2777" strokeWidth={isSelected ? 3 : 2} />
-                            <text x={gPt.x} y={gPt.y - 10} textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#9d174d">
+                            <text x={gPt.x} y={gPt.y - 19} textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#9d174d">
                               {gPt.val.toLocaleString('en-IN')}
+                            </text>
+                            <text x={gPt.x} y={gPt.y - 8} textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#db2777">
+                              {gPt.pctVal}%
                             </text>
                           </g>
                         )}
