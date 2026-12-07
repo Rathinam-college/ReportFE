@@ -25,7 +25,8 @@ export default function PurchaseMasterManager({
   setShowAddMonthModal = null,
   currentUser = null,
   permissions = [],
-  userPermissions = []
+  userPermissions = [],
+  periodsRefreshKey = 0
 }) {
   const [periods, setPeriods] = useState([]);
   const [selectedPeriodId, setSelectedPeriodId] = useState('');
@@ -110,7 +111,7 @@ export default function PurchaseMasterManager({
   useEffect(() => {
     if (!hasAnyTeam || !isTeamAllowed) return;
     loadPurchaseMaster(selectedPeriodId, activeTeam);
-  }, [hasAnyTeam, isTeamAllowed, selectedPeriodId, activeTeam, loadPurchaseMaster]);
+  }, [hasAnyTeam, isTeamAllowed, selectedPeriodId, activeTeam, periodsRefreshKey, loadPurchaseMaster]);
 
   const handleS1Change = (idx, field, val) => {
     if (isReadOnly) return;

@@ -5,6 +5,17 @@ import { Plus, Copy, Lock, Unlock, CheckCircle2, AlertTriangle, RefreshCw, Paper
 import MatrixTable from './MatrixTable';
 import AddMonthModal from './AddMonthModal';
 
+const MODULE_LABELS = {
+  food: 'Food',
+  hostel: 'Hostel',
+  transport: 'Transport',
+  cctv: 'CCTV',
+  audit: 'Audit',
+  purchase: 'Purchase',
+  store: 'Store',
+  asset_audit: 'Asset Audit'
+};
+
 export default function DataEntryPage({
   selectedModule = 'food',
   selectedBranch,
@@ -86,7 +97,7 @@ export default function DataEntryPage({
           Loading Operational Data Entry...
         </h3>
         <p style={{ fontSize: '13px', color: '#64748b', margin: '0 0 16px 0', textAlign: 'center' }}>
-          Fetching monthly billing sheets and category balances for {selectedModule === 'food' ? 'Food' : selectedModule === 'hostel' ? 'Hostel' : 'Transport'}
+          Fetching monthly billing sheets and category balances for {MODULE_LABELS[selectedModule] || 'Operations'}
         </p>
         {fetchData && (
           <button
@@ -113,8 +124,9 @@ export default function DataEntryPage({
     );
   }
 
-  const moduleLabel = selectedModule === 'food' ? 'Food Operations' : selectedModule === 'hostel' ? 'Hostel Resident Operations' : 'Transport & Fleet Operations';
-  const matrixTitle = selectedModule === 'food' ? 'Food Expense Matrix' : selectedModule === 'hostel' ? 'Hostel Operations & Expense Matrix' : 'Transport Fleet Operations & Expense Matrix';
+  const displayMod = MODULE_LABELS[selectedModule] || 'Operations';
+  const moduleLabel = selectedModule === 'food' ? 'Food Operations' : selectedModule === 'hostel' ? 'Hostel Resident Operations' : selectedModule === 'transport' ? 'Transport & Fleet Operations' : `${displayMod} Operations`;
+  const matrixTitle = selectedModule === 'food' ? 'Food Expense Matrix' : selectedModule === 'hostel' ? 'Hostel Operations & Expense Matrix' : selectedModule === 'transport' ? 'Transport Fleet Operations & Expense Matrix' : `${displayMod} Operations Matrix`;
 
   const periods = computedMatrix.periods || [];
   const currentIdx = periods.findIndex(p => p.id === editingPeriodId);
@@ -330,7 +342,7 @@ export default function DataEntryPage({
         setNewMonthForm={setNewMonthForm}
         handleStartDateChange={handleStartDateChange}
         handleAddNewMonth={handleAddNewMonth}
-        moduleName={selectedModule === 'food' ? 'Food' : selectedModule === 'hostel' ? 'Hostel' : 'Transport'}
+        moduleName={MODULE_LABELS[selectedModule] || 'Food'}
       />
 
       {/* MODAL: MONTHLY ATTACHMENTS & BILLS (MULTI-FILE & PPT PREVIEW) */}

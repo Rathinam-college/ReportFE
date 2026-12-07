@@ -199,6 +199,7 @@ export default function MasterDataPage({
                 currentUser={currentUser}
                 permissions={permissions}
                 userPermissions={userPermissions}
+                periodsRefreshKey={computedMatrix?.periods?.length || 0}
               />
             ) : moduleName === 'Store' ? (
               <StoreMasterManager />
@@ -295,6 +296,7 @@ export default function MasterDataPage({
         setNewMonthForm={setNewMonthForm}
         handleStartDateChange={handleStartDateChange}
         handleAddNewMonth={handleAddNewMonth}
+        moduleName={moduleName}
       />
 
     </div>

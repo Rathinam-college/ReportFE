@@ -54,6 +54,17 @@ const TRANSPORT_FLEETS = [
   }
 ];
 
+const MODULE_DISPLAY_NAMES = {
+  food: 'Food',
+  hostel: 'Hostel',
+  transport: 'Transport',
+  cctv: 'CCTV',
+  audit: 'Audit',
+  purchase: 'Purchase',
+  store: 'Store',
+  asset_audit: 'Asset Audit'
+};
+
 export default function AddMonthModal({
   isOpen,
   onClose,
@@ -65,8 +76,10 @@ export default function AddMonthModal({
 }) {
   if (!isOpen) return null;
 
-  const currentMod = (moduleName || newMonthForm?.module || '').toLowerCase();
-  const isTransport = currentMod === 'transport';
+  const rawMod = (newMonthForm?.module || moduleName || '').trim().toLowerCase();
+  const isTransport = rawMod === 'transport';
+  const isPurchase = rawMod === 'purchase';
+  const displayModName = MODULE_DISPLAY_NAMES[rawMod] || (moduleName || '').trim();
   const selectedFleetId = newMonthForm?.branch || 'all';
   const selectedFleet = TRANSPORT_FLEETS.find(f => f.id === selectedFleetId) || TRANSPORT_FLEETS[0];
 
@@ -100,9 +113,11 @@ export default function AddMonthModal({
         {/* Header */}
         <div style={{
           padding: '18px 24px',
-          background: isTransport 
-            ? 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)' 
-            : 'linear-gradient(135deg, #6c52d6 0%, #5439ba 100%)',
+          background: isTransport
+            ? 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)'
+            : isPurchase
+              ? 'linear-gradient(135deg, #14245C 0%, #1e3a8a 100%)'
+              : 'linear-gradient(135deg, #6c52d6 0%, #5439ba 100%)',
           color: '#ffffff',
           display: 'flex',
           justifyContent: 'space-between',
@@ -120,14 +135,22 @@ export default function AddMonthModal({
               justifyContent: 'center',
               fontSize: '16px'
             }}>
-              {isTransport ? '🚌' : '📅'}
+              {isTransport ? '🚌' : isPurchase ? '🛒' : '📅'}
             </div>
             <div>
               <h3 style={{ fontSize: '16px', fontWeight: '800', margin: 0, letterSpacing: '-0.01em' }}>
-                {isTransport ? 'Add New Transport Billing Month' : 'Add New Billing Month / Cycle'}
+                {isTransport
+                  ? 'Add New Transport Billing Month'
+                  : isPurchase
+                    ? 'Add New Purchase Billing Month'
+                    : (displayModName ? `Add New ${displayModName} Billing Month` : 'Add New Billing Month / Cycle')}
               </h3>
               <p style={{ margin: '2px 0 0 0', fontSize: '11.5px', color: 'rgba(255, 255, 255, 0.85)' }}>
-                {isTransport ? 'Configure fleet division & reporting cycle' : 'Setup reporting period and dates'}
+                {isTransport
+                  ? 'Configure fleet division & reporting cycle'
+                  : isPurchase
+                    ? 'Configure Purchase Operations cycle (Team A & Team B)'
+                    : 'Setup reporting period and dates'}
               </p>
             </div>
           </div>
@@ -312,14 +335,14 @@ export default function AddMonthModal({
             alignItems: 'flex-start',
             gap: '10px',
             padding: '12px 16px',
-            backgroundColor: isTransport ? '#eff6ff' : '#efeefc',
+            backgroundColor: isTransport ? '#eff6ff' : isPurchase ? '#f0fdf4' : '#efeefc',
             borderRadius: '14px',
-            border: isTransport ? '1px solid #bfdbfe' : '1px solid #dcd7fc',
+            border: isTransport ? '1px solid #bfdbfe' : isPurchase ? '1px solid #bbf7d0' : '1px solid #dcd7fc',
             fontSize: '12px',
-            color: isTransport ? '#0369a1' : '#4338ca',
+            color: isTransport ? '#0369a1' : isPurchase ? '#166534' : '#4338ca',
             lineHeight: '1.45'
           }}>
-            <span style={{ fontSize: '16px', marginTop: '1px' }}>{isTransport ? '🚌' : '📋'}</span>
+            <span style={{ fontSize: '16px', marginTop: '1px' }}>{isTransport ? '🚌' : isPurchase ? '🛒' : '📋'}</span>
             <span>
               {isTransport ? (
                 selectedFleetId === 'all' ? (
@@ -327,6 +350,8 @@ export default function AddMonthModal({
                 ) : (
                   <>Initializes reporting cycle with primary focus on <strong>{selectedFleet.label} ({selectedFleet.buses})</strong>. All fleets remain segregated and ready for distinct data entry.</>
                 )
+              ) : isPurchase ? (
+                <>Initializes the <strong>Purchase Operations</strong> cycle with separate <strong>Team A</strong> and <strong>Team B</strong> tables for PR &amp; PO Metrics (Page 1) and Department PO Summary (Page 2), automatically rolled up into <strong>Total (Dashboard)</strong>.</>
               ) : (
                 <>New month starts with <strong>blank entries (₹0.00)</strong>. Enter values manually, or use the <strong>Clone from Prev</strong> button in Data Entry whenever needed.</>
               )}
@@ -356,21 +381,29 @@ export default function AddMonthModal({
               style={{
                 padding: '10px 24px',
                 borderRadius: '9999px',
-                background: isTransport 
-                  ? 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)' 
-                  : 'linear-gradient(135deg, #ff7e9e 0%, #ff4b72 100%)',
+                background: isTransport
+                  ? 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)'
+                  : isPurchase
+                    ? 'linear-gradient(135deg, #14245C 0%, #1e3a8a 100%)'
+                    : 'linear-gradient(135deg, #ff7e9e 0%, #ff4b72 100%)',
                 color: '#ffffff',
                 fontSize: '13px',
                 fontWeight: '800',
                 border: 'none',
                 cursor: 'pointer',
-                boxShadow: isTransport 
-                  ? '0 6px 18px rgba(2, 132, 199, 0.35)' 
-                  : '0 8px 20px rgba(255, 96, 136, 0.35)',
+                boxShadow: isTransport
+                  ? '0 6px 18px rgba(2, 132, 199, 0.35)'
+                  : isPurchase
+                    ? '0 6px 18px rgba(20, 36, 92, 0.28)'
+                    : '0 8px 20px rgba(255, 96, 136, 0.35)',
                 transition: 'transform 0.1s ease'
               }}
             >
-              {isTransport ? `Create Transport Month (${newMonthForm.period_label || 'Cycle'})` : 'Create & Open for Entry'}
+              {isTransport
+                ? `Create Transport Month (${newMonthForm.period_label || 'Cycle'})`
+                : isPurchase
+                  ? `Create Purchase Month (${newMonthForm.period_label || 'Cycle'})`
+                  : 'Create & Open for Entry'}
             </button>
           </div>
         </form>
