@@ -1882,6 +1882,8 @@ export default function App() {
             handleSaveActiveMonth={handleSaveActiveMonth}
             savingBatch={savingBatch}
             currentUser={currentUser}
+            permissions={pagePermissions}
+            userPermissions={userPagePermissions}
             entryMessage={entryMessage}
             showAddMonthModal={showAddMonthModal}
             setShowAddMonthModal={handleToggleAddMonthModal}
@@ -1945,6 +1947,9 @@ export default function App() {
             setNewMonthForm={setNewMonthForm}
             handleStartDateChange={handleStartDateChange}
             handleAddNewMonth={handleAddNewMonth}
+            currentUser={currentUser}
+            permissions={pagePermissions}
+            userPermissions={userPagePermissions}
             moduleName={masterDataSubTab === 'food' ? 'Food' : masterDataSubTab === 'hostel' ? 'Hostel' : masterDataSubTab === 'cctv' ? 'CCTV' : masterDataSubTab === 'audit' ? 'Audit' : masterDataSubTab === 'purchase' ? 'Purchase' : masterDataSubTab === 'store' ? 'Store' : masterDataSubTab === 'asset_audit' ? 'Asset Audit' : 'Transport'}
           />
         )}

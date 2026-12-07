@@ -31,7 +31,12 @@ export const DEPARTMENT_PAGES = [
   { id: 'dept_cctv', deptId: 'cctv', group: 'Department Modules', name: 'CCTV Operations', desc: 'CCTV camera monitoring, entry & master parameters', icon: Video, color: '#475569' }
 ];
 
-export const ALL_CONTROL_PAGES = [...WORKSPACE_PAGES, ...DEPARTMENT_PAGES];
+export const PURCHASE_TEAM_PAGES = [
+  { id: 'purchase_team_a', group: 'Purchase Team Entry', name: 'Purchase Entry — Team A', desc: 'Allow viewing & saving Purchase Team A (Summary 1 & Summary 2)', icon: ShoppingCart, color: '#2563eb' },
+  { id: 'purchase_team_b', group: 'Purchase Team Entry', name: 'Purchase Entry — Team B', desc: 'Allow viewing & saving Purchase Team B (Summary 1 & Summary 2)', icon: ShoppingCart, color: '#7c3aed' }
+];
+
+export const ALL_CONTROL_PAGES = [...WORKSPACE_PAGES, ...DEPARTMENT_PAGES, ...PURCHASE_TEAM_PAGES];
 
 export function isRootAdmin(user) {
   return Boolean(user && (user.id === 1 || String(user.username || '').toLowerCase() === 'admin'));
@@ -59,6 +64,11 @@ export function canUserAccessPage(currentUser, pageId, rolePermissions = [], use
 
 export function canUserAccessDept(currentUser, deptId, rolePermissions = [], userPermissions = []) {
   return canUserAccessPage(currentUser, `dept_${deptId}`, rolePermissions, userPermissions);
+}
+
+export function canUserAccessPurchaseTeam(currentUser, team, rolePermissions = [], userPermissions = []) {
+  const pageId = String(team || '').trim().toUpperCase() === 'B' ? 'purchase_team_b' : 'purchase_team_a';
+  return canUserAccessPage(currentUser, pageId, rolePermissions, userPermissions);
 }
 
 export function getRoleDefaultPageMap(role, rolePermissions = []) {

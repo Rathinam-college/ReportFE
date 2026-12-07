@@ -3,6 +3,7 @@ import {
   ShoppingCart, Calendar, Plus, Save, RefreshCw, Copy, Trash2, CheckCircle2, AlertCircle, Lock, FileSpreadsheet
 } from 'lucide-react';
 import MonthlyAttachmentsDashboardSection from '../../components/attachments/MonthlyAttachmentsDashboardSection';
+import { canUserAccessPurchaseTeam } from '../../utils/permissions';
 
 const DEFAULT_SUMMARY1_ROWS = [
   { s_no: '1', description: 'No. of PR received', qty_value: '', uom: 'Nos', remarks: '' },
@@ -39,14 +40,38 @@ export default function PurchaseSpreadsheetEntry({
   editingPeriodId,
   setEditingPeriodId,
   fetchData,
-  setShowAddMonthModal
+  setShowAddMonthModal,
+  currentUser = null,
+  permissions = [],
+  userPermissions = []
 }) {
   const periods = computedMatrix?.periods || [];
   const isClosed = !!activePeriodObj?.is_closed;
 
   const [activePage, setActivePage] = useState(1);
   const [activeTeam, setActiveTeam] = useState('A'); // 'A' | 'B' | 'all'
-  const isReadOnly = isClosed || activeTeam === 'all';
+
+  const canTeamA = useMemo(
+    () => canUserAccessPurchaseTeam(currentUser, 'A', permissions, userPermissions),
+    [currentUser, permissions, userPermissions]
+  );
+  const canTeamB = useMemo(
+    () => canUserAccessPurchaseTeam(currentUser, 'B', permissions, userPermissions),
+    [currentUser, permissions, userPermissions]
+  );
+  const hasAnyTeam = canTeamA || canTeamB;
+  const availableTeams = useMemo(() => {
+    const list = [];
+    if (canTeamA) list.push({ id: 'A', label: 'Team A' });
+    if (canTeamB) list.push({ id: 'B', label: 'Team B' });
+    if (canTeamA && canTeamB) list.push({ id: 'all', label: 'Total (Dashboard)' });
+    return list;
+  }, [canTeamA, canTeamB]);
+  const isTeamAllowed =
+    (activeTeam === 'A' && canTeamA) ||
+    (activeTeam === 'B' && canTeamB) ||
+    (activeTeam === 'all' && canTeamA && canTeamB);
+  const isReadOnly = isClosed || activeTeam === 'all' || !isTeamAllowed;
   const [rows, setRows] = useState([]);
   const [summary2Rows, setSummary2Rows] = useState([]);
   const [previousPeriod, setPreviousPeriod] = useState(null);
@@ -91,12 +116,20 @@ export default function PurchaseSpreadsheetEntry({
   }, [activePage, activeTeam]);
 
   useEffect(() => {
+    if (!hasAnyTeam) return;
+    if (!isTeamAllowed) {
+      setActiveTeam(canTeamA ? 'A' : 'B');
+    }
+  }, [hasAnyTeam, isTeamAllowed, canTeamA]);
+
+  useEffect(() => {
+    if (!hasAnyTeam || !isTeamAllowed) return;
     if (editingPeriodId) {
       loadCurrentPage(editingPeriodId, activePage, activeTeam);
     } else if (periods.length > 0) {
       setEditingPeriodId?.(periods[periods.length - 1].id);
     }
-  }, [editingPeriodId, activePage, activeTeam, periods, loadCurrentPage, setEditingPeriodId]);
+  }, [hasAnyTeam, isTeamAllowed, editingPeriodId, activePage, activeTeam, periods, loadCurrentPage, setEditingPeriodId]);
 
   const handleCellChange = (idx, field, value) => {
     if (isReadOnly) return;
@@ -146,6 +179,8 @@ export default function PurchaseSpreadsheetEntry({
             page_no: 1,
             team: activeTeam,
             summary_name: 'Summary 1',
+            user_id: currentUser?.id || null,
+            updated_by: currentUser?.username || '',
             rows: rows.map((r) => ({
               s_no: String(r.s_no ?? ''),
               description: String(r.description ?? ''),
@@ -157,7 +192,7 @@ export default function PurchaseSpreadsheetEntry({
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || 'Save failed');
-        setRows(Array.isArray(data.rows) ? data.rows : rows);
+        setRows(applyPrPendingFormula(Array.isArray(data.rows) ? data.rows : rows));
       } else {
         const res = await fetch('/api/purchase/summary2/save', {
           method: 'POST',
@@ -165,6 +200,8 @@ export default function PurchaseSpreadsheetEntry({
           body: JSON.stringify({
             period_id: Number(editingPeriodId),
             team: activeTeam,
+            user_id: currentUser?.id || null,
+            updated_by: currentUser?.username || '',
             rows: summary2Rows.map((r) => ({
               sl: String(r.sl ?? ''),
               department: String(r.department ?? ''),
@@ -200,12 +237,18 @@ export default function PurchaseSpreadsheetEntry({
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ period_id: Number(editingPeriodId), page_no: activePage, team: activeTeam }),
+        body: JSON.stringify({
+          period_id: Number(editingPeriodId),
+          page_no: activePage,
+          team: activeTeam,
+          user_id: currentUser?.id || null,
+          updated_by: currentUser?.username || ''
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || 'Copy failed');
       if (activePage === 1) {
-        setRows(Array.isArray(data.rows) ? data.rows : rows);
+        setRows(applyPrPendingFormula(Array.isArray(data.rows) ? data.rows : rows));
       } else {
         setSummary2Rows(Array.isArray(data.rows) ? data.rows : summary2Rows);
       }
@@ -245,6 +288,44 @@ export default function PurchaseSpreadsheetEntry({
     const prevVal = previousSummary2Rows.reduce((acc, r) => acc + (Number(r.po_value_lakh) || 0), 0);
     return { poCount, poVal, prevCount, prevVal };
   }, [summary2Rows, previousSummary2Rows]);
+
+  if (!hasAnyTeam) {
+    return (
+      <div style={{
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: '12px',
+        padding: '48px 24px',
+        background: '#ffffff',
+        border: '1px solid #e2e8f0',
+        borderRadius: '14px',
+        color: '#334155',
+        fontFamily: "'Plus Jakarta Sans', sans-serif",
+        textAlign: 'center'
+      }}>
+        <div style={{
+          width: '44px',
+          height: '44px',
+          borderRadius: '12px',
+          background: '#fef2f2',
+          color: '#dc2626',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center'
+        }}>
+          <Lock size={22} />
+        </div>
+        <div style={{ fontSize: '16px', fontWeight: 700, color: '#0f172a' }}>
+          Purchase Entry Access Restricted
+        </div>
+        <div style={{ fontSize: '13px', color: '#64748b', maxWidth: '420px' }}>
+          You do not have permission for Purchase Entry Team A or Team B. Ask an administrator to grant access in Page Control or User Control.
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '18px', width: '100%', fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
@@ -456,11 +537,7 @@ export default function PurchaseSpreadsheetEntry({
             backgroundColor: '#F1F5F9',
             border: '1px solid #E1E6F2'
           }}>
-            {[
-              { id: 'A', label: 'Team A' },
-              { id: 'B', label: 'Team B' },
-              { id: 'all', label: 'Total (Dashboard)' }
-            ].map((t) => {
+            {availableTeams.map((t) => {
               const isAct = activeTeam === t.id;
               return (
                 <button

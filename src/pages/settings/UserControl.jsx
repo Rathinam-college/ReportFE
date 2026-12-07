@@ -6,6 +6,7 @@ import {
 import {
   WORKSPACE_PAGES,
   DEPARTMENT_PAGES,
+  PURCHASE_TEAM_PAGES,
   ALL_CONTROL_PAGES,
   isRootAdmin,
   getRoleDefaultPageMap,
@@ -303,6 +304,7 @@ export default function UserControl({
         </div>
         {renderGroup('Workspace Tabs', WORKSPACE_PAGES)}
         {renderGroup('Department Modules', DEPARTMENT_PAGES)}
+        {renderGroup('Purchase Team Entry', PURCHASE_TEAM_PAGES)}
       </div>
     );
   };
@@ -405,6 +407,7 @@ export default function UserControl({
         </div>
         {renderGroup('Workspace Tabs', WORKSPACE_PAGES)}
         {renderGroup('Department Modules', DEPARTMENT_PAGES)}
+        {renderGroup('Purchase Team Entry', PURCHASE_TEAM_PAGES)}
       </div>
     );
   };

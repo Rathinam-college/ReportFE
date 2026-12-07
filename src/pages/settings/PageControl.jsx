@@ -5,6 +5,7 @@ import {
 import {
   WORKSPACE_PAGES,
   DEPARTMENT_PAGES,
+  PURCHASE_TEAM_PAGES,
   ALL_CONTROL_PAGES,
   isRootAdmin,
   getRoleDefaultPageMap,
@@ -431,6 +432,24 @@ export default function PageControl({
                     })}
                   </tr>
                 ))}
+
+                {renderSectionDivider('Purchase Team Entry Control (Team A / Team B)', 1 + filteredUsers.length)}
+                {PURCHASE_TEAM_PAGES.map((p, idx) => (
+                  <tr key={p.id} style={{ borderBottom: '1px solid #f1f5f9', backgroundColor: idx % 2 === 0 ? '#ffffff' : '#fafafa' }}>
+                    {renderPageInfoCell(p)}
+                    {filteredUsers.map(u => {
+                      const root = isRootAdmin(u);
+                      const isChecked = root ? true : !!userPermMatrix[u.id]?.[p.id];
+                      return renderToggleCell(
+                        u.id,
+                        isChecked,
+                        root,
+                        () => handleToggleUser(u, p.id),
+                        root ? 'Root Administrator access cannot be restricted' : (isChecked ? `${u.username}: Allowed` : `${u.username}: Restricted`)
+                      );
+                    })}
+                  </tr>
+                ))}
               </tbody>
             </table>
           ) : (
@@ -482,6 +501,24 @@ export default function PageControl({
 
                 {renderSectionDivider('All Department / Module Pages', 1 + roles.length)}
                 {DEPARTMENT_PAGES.map((p, idx) => (
+                  <tr key={p.id} style={{ borderBottom: '1px solid #f1f5f9', backgroundColor: idx % 2 === 0 ? '#ffffff' : '#fafafa' }}>
+                    {renderPageInfoCell(p)}
+                    {roles.map(r => {
+                      const isLocked = r.id === 'admin';
+                      const isChecked = isLocked ? true : !!permMatrix[r.id]?.[p.id];
+                      return renderToggleCell(
+                        r.id,
+                        isChecked,
+                        isLocked,
+                        () => handleToggleRole(r.id, p.id),
+                        isLocked ? 'Administrator role retains full access' : (isChecked ? 'Access Granted' : 'Access Restricted')
+                      );
+                    })}
+                  </tr>
+                ))}
+
+                {renderSectionDivider('Purchase Team Entry Control (Team A / Team B)', 1 + roles.length)}
+                {PURCHASE_TEAM_PAGES.map((p, idx) => (
                   <tr key={p.id} style={{ borderBottom: '1px solid #f1f5f9', backgroundColor: idx % 2 === 0 ? '#ffffff' : '#fafafa' }}>
                     {renderPageInfoCell(p)}
                     {roles.map(r => {

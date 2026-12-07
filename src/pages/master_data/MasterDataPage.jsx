@@ -69,6 +69,9 @@ export default function MasterDataPage({
   setNewMonthForm,
   handleStartDateChange,
   handleAddNewMonth,
+  currentUser = null,
+  permissions = [],
+  userPermissions = [],
   moduleName = 'Food'
 }) {
   return (
@@ -191,7 +194,12 @@ export default function MasterDataPage({
             ) : moduleName === 'Audit' ? (
               <AuditMasterManager />
             ) : moduleName === 'Purchase' ? (
-              <PurchaseMasterManager setShowAddMonthModal={setShowAddMonthModal} />
+              <PurchaseMasterManager
+                setShowAddMonthModal={setShowAddMonthModal}
+                currentUser={currentUser}
+                permissions={permissions}
+                userPermissions={userPermissions}
+              />
             ) : moduleName === 'Store' ? (
               <StoreMasterManager />
             ) : moduleName === 'Asset Audit' ? (

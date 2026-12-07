@@ -44,6 +44,9 @@ export default function MatrixTable({
   attachmentCount = 0,
   onOpenAttachments = null,
   setShowAddMonthModal = null,
+  currentUser = null,
+  permissions = [],
+  userPermissions = [],
   entryMessage = null
 }) {
   if (!computedMatrix || !computedMatrix.categories) return null;
@@ -225,6 +228,9 @@ export default function MatrixTable({
           setEditingPeriodId={setEditingPeriodId}
           fetchData={fetchData}
           setShowAddMonthModal={setShowAddMonthModal}
+          currentUser={currentUser}
+          permissions={permissions}
+          userPermissions={userPermissions}
         />
       )}
 

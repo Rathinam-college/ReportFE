@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   ShoppingCart, Calendar, Plus, Save, RefreshCw, Trash2, CheckCircle2, AlertCircle, Lock, Layers
 } from 'lucide-react';
+import { canUserAccessPurchaseTeam } from '../../utils/permissions';
 
 const applyPrPendingFormula = (list) => {
   if (!Array.isArray(list)) return list;
@@ -20,9 +21,15 @@ const applyPrPendingFormula = (list) => {
   );
 };
 
-export default function PurchaseMasterManager({ setShowAddMonthModal = null }) {
+export default function PurchaseMasterManager({
+  setShowAddMonthModal = null,
+  currentUser = null,
+  permissions = [],
+  userPermissions = []
+}) {
   const [periods, setPeriods] = useState([]);
   const [selectedPeriodId, setSelectedPeriodId] = useState('');
+  const [activeTeam, setActiveTeam] = useState('A'); // 'A' | 'B' | 'all'
   const [previousPeriod, setPreviousPeriod] = useState(null);
   const [summary1Rows, setSummary1Rows] = useState([]);
   const [prevSummary1Rows, setPrevSummary1Rows] = useState([]);
@@ -39,11 +46,33 @@ export default function PurchaseMasterManager({ setShowAddMonthModal = null }) {
   );
   const isClosed = !!selectedPeriodObj?.is_closed;
 
-  const loadPurchaseMaster = useCallback(async (pid = selectedPeriodId) => {
+  const canTeamA = useMemo(
+    () => canUserAccessPurchaseTeam(currentUser, 'A', permissions, userPermissions),
+    [currentUser, permissions, userPermissions]
+  );
+  const canTeamB = useMemo(
+    () => canUserAccessPurchaseTeam(currentUser, 'B', permissions, userPermissions),
+    [currentUser, permissions, userPermissions]
+  );
+  const hasAnyTeam = canTeamA || canTeamB;
+  const availableTeams = useMemo(() => {
+    const list = [];
+    if (canTeamA) list.push({ id: 'A', label: 'Team A' });
+    if (canTeamB) list.push({ id: 'B', label: 'Team B' });
+    if (canTeamA && canTeamB) list.push({ id: 'all', label: 'Total (Dashboard)' });
+    return list;
+  }, [canTeamA, canTeamB]);
+  const isTeamAllowed =
+    (activeTeam === 'A' && canTeamA) ||
+    (activeTeam === 'B' && canTeamB) ||
+    (activeTeam === 'all' && canTeamA && canTeamB);
+  const isReadOnly = isClosed || activeTeam === 'all' || !isTeamAllowed;
+
+  const loadPurchaseMaster = useCallback(async (pid = selectedPeriodId, team = activeTeam) => {
     setLoading(true);
     try {
-      const qs1 = pid ? `?period_id=${Number(pid)}&page_no=1` : '?page_no=1';
-      const qs2 = pid ? `?period_id=${Number(pid)}` : '';
+      const qs1 = pid ? `?period_id=${Number(pid)}&page_no=1&team=${team}` : `?page_no=1&team=${team}`;
+      const qs2 = pid ? `?period_id=${Number(pid)}&team=${team}` : `?team=${team}`;
       const [res1, res2] = await Promise.all([
         fetch(`/api/purchase/summary1${qs1}`),
         fetch(`/api/purchase/summary2${qs2}`)
@@ -69,24 +98,32 @@ export default function PurchaseMasterManager({ setShowAddMonthModal = null }) {
     } finally {
       setLoading(false);
     }
-  }, [selectedPeriodId]);
+  }, [selectedPeriodId, activeTeam]);
 
   useEffect(() => {
-    loadPurchaseMaster(selectedPeriodId);
-  }, [selectedPeriodId, loadPurchaseMaster]);
+    if (!hasAnyTeam) return;
+    if (!isTeamAllowed) {
+      setActiveTeam(canTeamA ? 'A' : 'B');
+    }
+  }, [hasAnyTeam, isTeamAllowed, canTeamA]);
+
+  useEffect(() => {
+    if (!hasAnyTeam || !isTeamAllowed) return;
+    loadPurchaseMaster(selectedPeriodId, activeTeam);
+  }, [hasAnyTeam, isTeamAllowed, selectedPeriodId, activeTeam, loadPurchaseMaster]);
 
   const handleS1Change = (idx, field, val) => {
-    if (isClosed) return;
+    if (isReadOnly) return;
     setSummary1Rows((prev) => applyPrPendingFormula(prev.map((r, i) => (i === idx ? { ...r, [field]: val } : r))));
   };
 
   const handleS2Change = (idx, field, val) => {
-    if (isClosed) return;
+    if (isReadOnly) return;
     setSummary2Rows((prev) => prev.map((r, i) => (i === idx ? { ...r, [field]: val } : r)));
   };
 
   const handleAddS1Row = () => {
-    if (isClosed) return;
+    if (isReadOnly) return;
     setSummary1Rows((prev) => [
       ...prev,
       { s_no: String(prev.length + 1), description: '', qty_value: '0', uom: 'Nos', remarks: '' },
@@ -94,12 +131,12 @@ export default function PurchaseMasterManager({ setShowAddMonthModal = null }) {
   };
 
   const handleDeleteS1Row = (idx) => {
-    if (isClosed) return;
+    if (isReadOnly) return;
     setSummary1Rows((prev) => prev.filter((_, i) => i !== idx));
   };
 
   const handleAddS2Row = () => {
-    if (isClosed) return;
+    if (isReadOnly) return;
     setSummary2Rows((prev) => [
       ...prev,
       { sl: String(prev.length + 1), department: '', po_count: 0, po_value_lakh: 0 },
@@ -107,12 +144,12 @@ export default function PurchaseMasterManager({ setShowAddMonthModal = null }) {
   };
 
   const handleDeleteS2Row = (idx) => {
-    if (isClosed) return;
+    if (isReadOnly) return;
     setSummary2Rows((prev) => prev.filter((_, i) => i !== idx));
   };
 
   const handleSaveAll = async () => {
-    if (!selectedPeriodId || isClosed) return;
+    if (!selectedPeriodId || isReadOnly) return;
     setSaving(true);
     setStatusMsg(null);
     try {
@@ -125,7 +162,10 @@ export default function PurchaseMasterManager({ setShowAddMonthModal = null }) {
             body: JSON.stringify({
               period_id: Number(selectedPeriodId),
               page_no: 1,
+              team: activeTeam,
               summary_name: 'Summary 1',
+              user_id: currentUser?.id || null,
+              updated_by: currentUser?.username || '',
               rows: summary1Rows.map((r) => ({
                 s_no: String(r.s_no ?? ''),
                 description: String(r.description ?? ''),
@@ -144,6 +184,9 @@ export default function PurchaseMasterManager({ setShowAddMonthModal = null }) {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               period_id: Number(selectedPeriodId),
+              team: activeTeam,
+              user_id: currentUser?.id || null,
+              updated_by: currentUser?.username || '',
               rows: summary2Rows.map((r) => ({
                 sl: String(r.sl ?? ''),
                 department: String(r.department ?? ''),
@@ -164,9 +207,9 @@ export default function PurchaseMasterManager({ setShowAddMonthModal = null }) {
       }
       setStatusMsg({
         type: 'success',
-        text: `Saved Purchase Master Data (${viewMode === 'all' ? 'Summary 1 & Summary 2' : viewMode === 'summary1' ? 'Summary 1' : 'Summary 2'}) for ${selectedPeriodObj?.period_label || 'selected month'}.`,
+        text: `Saved Team ${activeTeam} Purchase Master Data (${viewMode === 'all' ? 'Summary 1 & Summary 2' : viewMode === 'summary1' ? 'Summary 1' : 'Summary 2'}) for ${selectedPeriodObj?.period_label || 'selected month'}.`,
       });
-      await loadPurchaseMaster(selectedPeriodId);
+      await loadPurchaseMaster(selectedPeriodId, activeTeam);
     } catch (err) {
       setStatusMsg({ type: 'error', text: err.message || 'Failed to save Purchase Master Data' });
     } finally {
@@ -176,6 +219,44 @@ export default function PurchaseMasterManager({ setShowAddMonthModal = null }) {
 
   const s2TotalCount = summary2Rows.reduce((acc, r) => acc + (Number(r.po_count) || 0), 0);
   const s2TotalVal = summary2Rows.reduce((acc, r) => acc + (Number(r.po_value_lakh) || 0), 0);
+
+  if (!hasAnyTeam) {
+    return (
+      <div style={{
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: '12px',
+        padding: '48px 24px',
+        background: '#ffffff',
+        border: '1px solid #e2e8f0',
+        borderRadius: '14px',
+        color: '#334155',
+        fontFamily: "'Plus Jakarta Sans', sans-serif",
+        textAlign: 'center'
+      }}>
+        <div style={{
+          width: '44px',
+          height: '44px',
+          borderRadius: '12px',
+          background: '#fef2f2',
+          color: '#dc2626',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center'
+        }}>
+          <Lock size={22} />
+        </div>
+        <div style={{ fontSize: '16px', fontWeight: 700, color: '#0f172a' }}>
+          Purchase Master Data Access Restricted
+        </div>
+        <div style={{ fontSize: '13px', color: '#64748b', maxWidth: '420px' }}>
+          You do not have permission for Purchase Entry Team A or Team B. Ask an administrator to grant access in Page Control or User Control.
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '18px', fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
@@ -268,7 +349,7 @@ export default function PurchaseMasterManager({ setShowAddMonthModal = null }) {
 
           <button
             type="button"
-            onClick={() => loadPurchaseMaster(selectedPeriodId)}
+            onClick={() => loadPurchaseMaster(selectedPeriodId, activeTeam)}
             disabled={loading}
             style={{
               display: 'inline-flex',
@@ -291,7 +372,7 @@ export default function PurchaseMasterManager({ setShowAddMonthModal = null }) {
           <button
             type="button"
             onClick={handleSaveAll}
-            disabled={saving || isClosed || !selectedPeriodId}
+            disabled={saving || isReadOnly || !selectedPeriodId}
             style={{
               display: 'inline-flex',
               alignItems: 'center',
@@ -299,15 +380,15 @@ export default function PurchaseMasterManager({ setShowAddMonthModal = null }) {
               padding: '8px 16px',
               borderRadius: '8px',
               border: 'none',
-              backgroundColor: isClosed ? '#64748b' : '#F5A524',
+              backgroundColor: isReadOnly ? '#64748b' : '#F5A524',
               color: '#14245C',
               fontSize: '12.5px',
               fontWeight: '800',
-              cursor: isClosed ? 'not-allowed' : (saving ? 'wait' : 'pointer')
+              cursor: isReadOnly ? 'not-allowed' : (saving ? 'wait' : 'pointer')
             }}
           >
-            {isClosed ? <Lock size={14} /> : <Save size={14} />}
-            <span>{isClosed ? 'Locked' : (saving ? 'Saving...' : 'Save Changes')}</span>
+            {isReadOnly ? <Lock size={14} /> : <Save size={14} />}
+            <span>{isClosed ? 'Locked' : activeTeam === 'all' ? 'Total (Read-Only)' : (saving ? 'Saving...' : `Save Team ${activeTeam}`)}</span>
           </button>
         </div>
       </div>
@@ -357,12 +438,61 @@ export default function PurchaseMasterManager({ setShowAddMonthModal = null }) {
           })}
         </div>
 
-        {previousPeriod && (
-          <span style={{ fontSize: '12px', fontWeight: '700', color: '#1E3A8A', backgroundColor: '#EFF6FF', padding: '5px 12px', borderRadius: '9999px', border: '1px solid #BFDBFE' }}>
-            Comparing with Last Month: {previousPeriod.period_label}
-          </span>
-        )}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+          <div style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '4px',
+            padding: '4px',
+            borderRadius: '10px',
+            backgroundColor: '#F1F5F9',
+            border: '1px solid #E1E6F2'
+          }}>
+            {availableTeams.map((t) => {
+              const isAct = activeTeam === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => { setStatusMsg(null); setActiveTeam(t.id); }}
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: '7px',
+                    border: 'none',
+                    backgroundColor: isAct ? (t.id === 'all' ? '#047857' : '#14245C') : 'transparent',
+                    color: isAct ? '#ffffff' : '#475569',
+                    fontSize: '12px',
+                    fontWeight: '800',
+                    cursor: 'pointer'
+                  }}
+                >
+                  {t.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {previousPeriod && (
+            <span style={{ fontSize: '12px', fontWeight: '700', color: '#1E3A8A', backgroundColor: '#EFF6FF', padding: '5px 12px', borderRadius: '9999px', border: '1px solid #BFDBFE' }}>
+              Comparing with Last Month: {previousPeriod.period_label}
+            </span>
+          )}
+        </div>
       </div>
+
+      {activeTeam === 'all' && (
+        <div style={{
+          padding: '10px 16px',
+          borderRadius: '12px',
+          backgroundColor: '#ECFDF5',
+          border: '1px solid #A7F3D0',
+          color: '#065F46',
+          fontSize: '12.5px',
+          fontWeight: '700'
+        }}>
+          Viewing combined Total (Team A + Team B) in read-only mode. Switch to Team A or Team B to edit master entries.
+        </div>
+      )}
 
       {/* Status Alert */}
       {statusMsg && (
@@ -403,7 +533,7 @@ export default function PurchaseMasterManager({ setShowAddMonthModal = null }) {
             <h3 style={{ margin: 0, fontSize: '15px', fontWeight: '800', color: '#14245C' }}>
               PR and PO Metrics — Master Parameters &amp; Monthly Values ({selectedPeriodObj?.period_label || 'Month'})
             </h3>
-            {!isClosed && (
+            {!isReadOnly && (
               <button
                 type="button"
                 onClick={handleAddS1Row}
@@ -439,8 +569,8 @@ export default function PurchaseMasterManager({ setShowAddMonthModal = null }) {
                   )}
                   <th style={{ padding: '10px', textAlign: 'center', width: '130px', fontWeight: '800', borderRight: '1px solid #cbd5e1' }}>Qty/value</th>
                   <th style={{ padding: '10px', textAlign: 'center', width: '95px', fontWeight: '800', borderRight: '1px solid #cbd5e1' }}>UOM</th>
-                  <th style={{ padding: '10px 14px', textAlign: 'left', width: '200px', fontWeight: '800', borderRight: isClosed ? 'none' : '1px solid #cbd5e1' }}>Remarks</th>
-                  {!isClosed && <th style={{ padding: '10px', textAlign: 'center', width: '60px', fontWeight: '800' }}>Del</th>}
+                  <th style={{ padding: '10px 14px', textAlign: 'left', width: '200px', fontWeight: '800', borderRight: isReadOnly ? 'none' : '1px solid #cbd5e1' }}>Remarks</th>
+                  {!isReadOnly && <th style={{ padding: '10px', textAlign: 'center', width: '60px', fontWeight: '800' }}>Del</th>}
                 </tr>
               </thead>
               <tbody>
@@ -449,10 +579,10 @@ export default function PurchaseMasterManager({ setShowAddMonthModal = null }) {
                   return (
                     <tr key={row.id || `m-s1-${idx}`} style={{ borderBottom: '1px solid #E2E8F0', backgroundColor: idx % 2 === 0 ? '#ffffff' : '#F8FAFC' }}>
                       <td style={{ padding: '6px 8px', borderRight: '1px solid #E2E8F0' }}>
-                        <input type="text" value={row.s_no ?? ''} disabled={isClosed} onChange={(e) => handleS1Change(idx, 's_no', e.target.value)} style={{ width: '100%', textAlign: 'center', padding: '5px', borderRadius: '6px', border: '1px solid #E2E8F0', fontSize: '12.5px', fontWeight: '700', boxSizing: 'border-box' }} />
+                        <input type="text" value={row.s_no ?? ''} disabled={isReadOnly} onChange={(e) => handleS1Change(idx, 's_no', e.target.value)} style={{ width: '100%', textAlign: 'center', padding: '5px', borderRadius: '6px', border: '1px solid #E2E8F0', fontSize: '12.5px', fontWeight: '700', boxSizing: 'border-box', backgroundColor: isReadOnly ? '#F1F5F9' : '#ffffff' }} />
                       </td>
                       <td style={{ padding: '6px 10px', borderRight: '1px solid #E2E8F0' }}>
-                        <input type="text" value={row.description ?? ''} disabled={isClosed} onChange={(e) => handleS1Change(idx, 'description', e.target.value)} style={{ width: '100%', padding: '5px 8px', borderRadius: '6px', border: '1px solid #E2E8F0', fontSize: '12.5px', fontWeight: '600', boxSizing: 'border-box' }} />
+                        <input type="text" value={row.description ?? ''} disabled={isReadOnly} onChange={(e) => handleS1Change(idx, 'description', e.target.value)} style={{ width: '100%', padding: '5px 8px', borderRadius: '6px', border: '1px solid #E2E8F0', fontSize: '12.5px', fontWeight: '600', boxSizing: 'border-box', backgroundColor: isReadOnly ? '#F1F5F9' : '#ffffff' }} />
                       </td>
                       {previousPeriod && (
                         <td style={{ padding: '6px 10px', borderRight: '1px solid #E2E8F0', textAlign: 'center', backgroundColor: '#F1F5F9', color: '#475569', fontWeight: '700', fontSize: '12.5px' }}>
@@ -466,16 +596,16 @@ export default function PurchaseMasterManager({ setShowAddMonthModal = null }) {
                             <div style={{ fontSize: '9.5px', fontWeight: '700', color: '#2563EB', marginTop: '2px', textAlign: 'center' }}>PR received − PR closed</div>
                           </div>
                         ) : (
-                          <input type="text" value={row.qty_value ?? ''} disabled={isClosed} onChange={(e) => handleS1Change(idx, 'qty_value', e.target.value)} style={{ width: '100%', textAlign: 'center', padding: '5px 8px', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '13px', fontWeight: '800', color: '#14245C', boxSizing: 'border-box' }} />
+                          <input type="text" value={row.qty_value ?? ''} disabled={isReadOnly} onChange={(e) => handleS1Change(idx, 'qty_value', e.target.value)} style={{ width: '100%', textAlign: 'center', padding: '5px 8px', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '13px', fontWeight: '800', color: '#14245C', boxSizing: 'border-box', backgroundColor: isReadOnly ? '#F1F5F9' : '#ffffff' }} />
                         )}
                       </td>
                       <td style={{ padding: '6px 8px', borderRight: '1px solid #E2E8F0' }}>
-                        <input type="text" value={row.uom ?? ''} disabled={isClosed} onChange={(e) => handleS1Change(idx, 'uom', e.target.value)} style={{ width: '100%', textAlign: 'center', padding: '5px', borderRadius: '6px', border: '1px solid #E2E8F0', fontSize: '12.5px', fontWeight: '700', boxSizing: 'border-box' }} />
+                        <input type="text" value={row.uom ?? ''} disabled={isReadOnly} onChange={(e) => handleS1Change(idx, 'uom', e.target.value)} style={{ width: '100%', textAlign: 'center', padding: '5px', borderRadius: '6px', border: '1px solid #E2E8F0', fontSize: '12.5px', fontWeight: '700', boxSizing: 'border-box', backgroundColor: isReadOnly ? '#F1F5F9' : '#ffffff' }} />
                       </td>
-                      <td style={{ padding: '6px 10px', borderRight: isClosed ? 'none' : '1px solid #E2E8F0' }}>
-                        <input type="text" value={row.remarks ?? ''} disabled={isClosed} onChange={(e) => handleS1Change(idx, 'remarks', e.target.value)} style={{ width: '100%', padding: '5px 8px', borderRadius: '6px', border: '1px solid #E2E8F0', fontSize: '12.5px', boxSizing: 'border-box' }} />
+                      <td style={{ padding: '6px 10px', borderRight: isReadOnly ? 'none' : '1px solid #E2E8F0' }}>
+                        <input type="text" value={row.remarks ?? ''} disabled={isReadOnly} onChange={(e) => handleS1Change(idx, 'remarks', e.target.value)} style={{ width: '100%', padding: '5px 8px', borderRadius: '6px', border: '1px solid #E2E8F0', fontSize: '12.5px', boxSizing: 'border-box', backgroundColor: isReadOnly ? '#F1F5F9' : '#ffffff' }} />
                       </td>
-                      {!isClosed && (
+                      {!isReadOnly && (
                         <td style={{ padding: '6px', textAlign: 'center' }}>
                           <button type="button" onClick={() => handleDeleteS1Row(idx)} style={{ padding: '5px', borderRadius: '6px', border: '1px solid #FECACA', backgroundColor: '#FEF2F2', color: '#DC2626', cursor: 'pointer' }}>
                             <Trash2 size={14} />
@@ -511,7 +641,7 @@ export default function PurchaseMasterManager({ setShowAddMonthModal = null }) {
             <h3 style={{ margin: 0, fontSize: '15px', fontWeight: '800', color: '#14245C' }}>
               Department Master &amp; PO Summary ({selectedPeriodObj?.period_label || 'Month'})
             </h3>
-            {!isClosed && (
+            {!isReadOnly && (
               <button
                 type="button"
                 onClick={handleAddS2Row}
@@ -546,8 +676,8 @@ export default function PurchaseMasterManager({ setShowAddMonthModal = null }) {
                     </th>
                   )}
                   <th style={{ padding: '10px', textAlign: 'center', width: '130px', fontWeight: '800', borderRight: '1px solid #cbd5e1' }}>PO Count</th>
-                  <th style={{ padding: '10px', textAlign: 'center', width: '150px', fontWeight: '800', borderRight: isClosed ? 'none' : '1px solid #cbd5e1' }}>PO Value in Lakh</th>
-                  {!isClosed && <th style={{ padding: '10px', textAlign: 'center', width: '60px', fontWeight: '800' }}>Del</th>}
+                  <th style={{ padding: '10px', textAlign: 'center', width: '150px', fontWeight: '800', borderRight: isReadOnly ? 'none' : '1px solid #cbd5e1' }}>PO Value in Lakh</th>
+                  {!isReadOnly && <th style={{ padding: '10px', textAlign: 'center', width: '60px', fontWeight: '800' }}>Del</th>}
                 </tr>
               </thead>
               <tbody>
@@ -556,10 +686,10 @@ export default function PurchaseMasterManager({ setShowAddMonthModal = null }) {
                   return (
                     <tr key={row.id || `m-s2-${idx}`} style={{ borderBottom: '1px solid #E2E8F0', backgroundColor: idx % 2 === 0 ? '#ffffff' : '#F8FAFC' }}>
                       <td style={{ padding: '6px 8px', borderRight: '1px solid #E2E8F0' }}>
-                        <input type="text" value={row.sl ?? ''} disabled={isClosed} onChange={(e) => handleS2Change(idx, 'sl', e.target.value)} style={{ width: '100%', textAlign: 'center', padding: '5px', borderRadius: '6px', border: '1px solid #E2E8F0', fontSize: '12.5px', fontWeight: '700', boxSizing: 'border-box' }} />
+                        <input type="text" value={row.sl ?? ''} disabled={isReadOnly} onChange={(e) => handleS2Change(idx, 'sl', e.target.value)} style={{ width: '100%', textAlign: 'center', padding: '5px', borderRadius: '6px', border: '1px solid #E2E8F0', fontSize: '12.5px', fontWeight: '700', boxSizing: 'border-box', backgroundColor: isReadOnly ? '#F1F5F9' : '#ffffff' }} />
                       </td>
                       <td style={{ padding: '6px 10px', borderRight: '1px solid #E2E8F0' }}>
-                        <input type="text" value={row.department ?? ''} disabled={isClosed} onChange={(e) => handleS2Change(idx, 'department', e.target.value)} style={{ width: '100%', padding: '5px 8px', borderRadius: '6px', border: '1px solid #E2E8F0', fontSize: '12.5px', fontWeight: '600', boxSizing: 'border-box' }} />
+                        <input type="text" value={row.department ?? ''} disabled={isReadOnly} onChange={(e) => handleS2Change(idx, 'department', e.target.value)} style={{ width: '100%', padding: '5px 8px', borderRadius: '6px', border: '1px solid #E2E8F0', fontSize: '12.5px', fontWeight: '600', boxSizing: 'border-box', backgroundColor: isReadOnly ? '#F1F5F9' : '#ffffff' }} />
                       </td>
                       {previousPeriod && (
                         <td style={{ padding: '6px 10px', borderRight: '1px solid #E2E8F0', textAlign: 'center', backgroundColor: '#F1F5F9', color: '#475569', fontWeight: '700', fontSize: '12px' }}>
@@ -567,12 +697,12 @@ export default function PurchaseMasterManager({ setShowAddMonthModal = null }) {
                         </td>
                       )}
                       <td style={{ padding: '6px 8px', borderRight: '1px solid #E2E8F0' }}>
-                        <input type="number" step="1" value={row.po_count ?? 0} disabled={isClosed} onChange={(e) => handleS2Change(idx, 'po_count', e.target.value)} style={{ width: '100%', textAlign: 'center', padding: '5px 8px', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '13px', fontWeight: '800', color: '#14245C', boxSizing: 'border-box' }} />
+                        <input type="number" step="1" value={row.po_count ?? 0} disabled={isReadOnly} onChange={(e) => handleS2Change(idx, 'po_count', e.target.value)} style={{ width: '100%', textAlign: 'center', padding: '5px 8px', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '13px', fontWeight: '800', color: '#14245C', boxSizing: 'border-box', backgroundColor: isReadOnly ? '#F1F5F9' : '#ffffff' }} />
                       </td>
-                      <td style={{ padding: '6px 8px', borderRight: isClosed ? 'none' : '1px solid #E2E8F0' }}>
-                        <input type="number" step="0.01" value={row.po_value_lakh ?? 0} disabled={isClosed} onChange={(e) => handleS2Change(idx, 'po_value_lakh', e.target.value)} style={{ width: '100%', textAlign: 'center', padding: '5px 8px', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '13px', fontWeight: '800', color: '#14245C', boxSizing: 'border-box' }} />
+                      <td style={{ padding: '6px 8px', borderRight: isReadOnly ? 'none' : '1px solid #E2E8F0' }}>
+                        <input type="number" step="0.01" value={row.po_value_lakh ?? 0} disabled={isReadOnly} onChange={(e) => handleS2Change(idx, 'po_value_lakh', e.target.value)} style={{ width: '100%', textAlign: 'center', padding: '5px 8px', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '13px', fontWeight: '800', color: '#14245C', boxSizing: 'border-box', backgroundColor: isReadOnly ? '#F1F5F9' : '#ffffff' }} />
                       </td>
-                      {!isClosed && (
+                      {!isReadOnly && (
                         <td style={{ padding: '6px', textAlign: 'center' }}>
                           <button type="button" onClick={() => handleDeleteS2Row(idx)} style={{ padding: '5px', borderRadius: '6px', border: '1px solid #FECACA', backgroundColor: '#FEF2F2', color: '#DC2626', cursor: 'pointer' }}>
                             <Trash2 size={14} />
@@ -592,8 +722,8 @@ export default function PurchaseMasterManager({ setShowAddMonthModal = null }) {
                     </td>
                   )}
                   <td style={{ padding: '10px 12px', textAlign: 'center', borderRight: '1px solid #cbd5e1', fontSize: '14px' }}>{s2TotalCount}</td>
-                  <td style={{ padding: '10px 12px', textAlign: 'center', borderRight: isClosed ? 'none' : '1px solid #cbd5e1', fontSize: '14px' }}>{s2TotalVal.toFixed(2)}</td>
-                  {!isClosed && <td />}
+                  <td style={{ padding: '10px 12px', textAlign: 'center', borderRight: isReadOnly ? 'none' : '1px solid #cbd5e1', fontSize: '14px' }}>{s2TotalVal.toFixed(2)}</td>
+                  {!isReadOnly && <td />}
                 </tr>
               </tfoot>
             </table>

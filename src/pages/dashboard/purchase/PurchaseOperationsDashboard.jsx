@@ -110,6 +110,7 @@ export default function PurchaseOperationsDashboard({
 }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [viewMode, setViewMode] = useState('chart'); // 'chart' | 'table'
+  const [teamFilter, setTeamFilter] = useState('all'); // 'all' | 'A' | 'B'
   const [rankMetric, setRankMetric] = useState('value'); // 'value' | 'count'
   const [activeTableTab, setActiveTableTab] = useState('summary1'); // 'summary1' | 'summary2'
   const [summaryRows, setSummaryRows] = useState([]);
@@ -130,8 +131,12 @@ export default function PurchaseOperationsDashboard({
   const fetchSummary1 = useCallback(async () => {
     setLoading(true);
     try {
-      const qs1 = !isAllMonths && activePeriod ? `?period_id=${Number(activePeriod)}&page_no=1` : '?page_no=1';
-      const qs2 = !isAllMonths && activePeriod ? `?period_id=${Number(activePeriod)}` : '';
+      const qs1 = !isAllMonths && activePeriod
+        ? `?period_id=${Number(activePeriod)}&page_no=1&team=${teamFilter}`
+        : `?page_no=1&team=${teamFilter}`;
+      const qs2 = !isAllMonths && activePeriod
+        ? `?period_id=${Number(activePeriod)}&team=${teamFilter}`
+        : `?team=${teamFilter}`;
       const [res1, res2] = await Promise.all([
         fetch(`/api/purchase/summary1${qs1}`),
         fetch(`/api/purchase/summary2${qs2}`)
@@ -157,7 +162,7 @@ export default function PurchaseOperationsDashboard({
     } finally {
       setLoading(false);
     }
-  }, [activePeriod, isAllMonths, periods, activePeriodObj]);
+  }, [activePeriod, isAllMonths, teamFilter, periods, activePeriodObj]);
 
   useEffect(() => {
     fetchSummary1();
@@ -357,6 +362,10 @@ export default function PurchaseOperationsDashboard({
                 {isAllMonths
                   ? `All months (${matrixPeriods.length} months total)`
                   : `${activePeriodObj?.period_label || resolvedPeriodLabel || 'Selected month'}${previousPeriod ? ` · Compared with ${previousPeriod.period_label}` : ''}`}
+                {' · '}
+                <strong style={{ color: '#14245C' }}>
+                  {teamFilter === 'all' ? 'Combined Total (Team A + Team B)' : `Team ${teamFilter} Only`}
+                </strong>
               </p>
             </div>
           </div>
@@ -473,58 +482,103 @@ export default function PurchaseOperationsDashboard({
           </div>
         </div>
 
-        {/* Row 2: MONTH chips */}
+        {/* Row 2: TEAM & MONTH chips */}
         <div style={{
           display: 'flex',
           alignItems: 'center',
-          gap: '8px',
+          justifyContent: 'space-between',
+          gap: '12px',
           flexWrap: 'wrap',
           borderTop: '1px solid #EDF0F8',
           paddingTop: '12px'
         }}>
-          <span style={{ fontSize: '11px', fontWeight: '800', color: '#5A6590', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-            MONTH
-          </span>
-          <button
-            type="button"
-            onClick={() => setActivePeriod('all')}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: '11px', fontWeight: '800', color: '#5A6590', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+              MONTH
+            </span>
+            <button
+              type="button"
+              onClick={() => setActivePeriod('all')}
+              style={{
+                minHeight: '34px',
+                padding: '6px 14px',
+                borderRadius: '9999px',
+                fontSize: '12px',
+                fontWeight: isAllMonths ? '800' : '600',
+                backgroundColor: isAllMonths ? '#14245C' : '#F3F5FA',
+                color: isAllMonths ? '#FFFFFF' : '#10183A',
+                border: isAllMonths ? '1px solid #14245C' : '1px solid #E1E6F2',
+                cursor: 'pointer'
+              }}
+            >
+              All months
+            </button>
+            {periods.map((p) => {
+              const isSel = String(activePeriod) === String(p.id);
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => setActivePeriod(String(p.id))}
+                  style={{
+                    minHeight: '34px',
+                    padding: '6px 14px',
+                    borderRadius: '9999px',
+                    fontSize: '12px',
+                    fontWeight: isSel ? '800' : '600',
+                    backgroundColor: isSel ? '#14245C' : '#FFFFFF',
+                    color: isSel ? '#FFFFFF' : '#10183A',
+                    border: isSel ? '1px solid #14245C' : '1px solid #E1E6F2',
+                    cursor: 'pointer'
+                  }}
+                >
+                  {p.period_label || p.label || `Month ${p.id}`}
+                </button>
+              );
+            })}
+          </div>
+
+          <div
+            role="group"
+            aria-label="Purchase team filter"
             style={{
-              minHeight: '34px',
-              padding: '6px 14px',
-              borderRadius: '9999px',
-              fontSize: '12px',
-              fontWeight: isAllMonths ? '800' : '600',
-              backgroundColor: isAllMonths ? '#14245C' : '#F3F5FA',
-              color: isAllMonths ? '#FFFFFF' : '#10183A',
-              border: isAllMonths ? '1px solid #14245C' : '1px solid #E1E6F2',
-              cursor: 'pointer'
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '4px',
+              backgroundColor: '#F3F5FA',
+              border: '1px solid #E1E6F2',
+              borderRadius: '10px',
+              padding: '3px'
             }}
           >
-            All months
-          </button>
-          {periods.map((p) => {
-            const isSel = String(activePeriod) === String(p.id);
-            return (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => setActivePeriod(String(p.id))}
-                style={{
-                  minHeight: '34px',
-                  padding: '6px 14px',
-                  borderRadius: '9999px',
-                  fontSize: '12px',
-                  fontWeight: isSel ? '800' : '600',
-                  backgroundColor: isSel ? '#14245C' : '#FFFFFF',
-                  color: isSel ? '#FFFFFF' : '#10183A',
-                  border: isSel ? '1px solid #14245C' : '1px solid #E1E6F2',
-                  cursor: 'pointer'
-                }}
-              >
-                {p.period_label || p.label || `Month ${p.id}`}
-              </button>
-            );
-          })}
+            {[
+              { id: 'all', label: 'Total (A + B)' },
+              { id: 'A', label: 'Team A' },
+              { id: 'B', label: 'Team B' }
+            ].map((t) => {
+              const isT = teamFilter === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setTeamFilter(t.id)}
+                  style={{
+                    minHeight: '30px',
+                    padding: '4px 12px',
+                    borderRadius: '7px',
+                    border: 'none',
+                    backgroundColor: isT ? (t.id === 'all' ? '#047857' : '#14245C') : 'transparent',
+                    color: isT ? '#FFFFFF' : '#5A6590',
+                    fontSize: '12px',
+                    fontWeight: '800',
+                    cursor: 'pointer'
+                  }}
+                >
+                  {t.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 

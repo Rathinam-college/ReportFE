@@ -33,6 +33,8 @@ export default function DataEntryPage({
   handleSaveActiveMonth,
   savingBatch,
   currentUser,
+  permissions = [],
+  userPermissions = [],
   entryMessage,
   showAddMonthModal,
   setShowAddMonthModal,
@@ -42,6 +44,21 @@ export default function DataEntryPage({
   handleAddNewMonth,
   fetchData
 }) {
+  const [showAttachmentsModal, setShowAttachmentsModal] = useState(false);
+  const [attachmentCount, setAttachmentCount] = useState(0);
+
+  useEffect(() => {
+    if (editingPeriodId && selectedModule) {
+      fetch(`/api/attachments/summary?module=${selectedModule}`)
+        .then(res => res.json())
+        .then(d => {
+          const count = d?.summary?.[String(editingPeriodId)] || 0;
+          setAttachmentCount(count);
+        })
+        .catch(err => console.warn('Attachment summary fetch notice:', err));
+    }
+  }, [editingPeriodId, selectedModule]);
+
   if (!computedMatrix) {
     return (
       <div style={{
@@ -104,21 +121,6 @@ export default function DataEntryPage({
   const prevPeriod = currentIdx > 0 ? periods[currentIdx - 1] : null;
   const currentPeriod = periods.find(p => p.id === editingPeriodId) || activePeriodObj;
   const isClosed = !!currentPeriod?.is_closed;
-
-  const [showAttachmentsModal, setShowAttachmentsModal] = useState(false);
-  const [attachmentCount, setAttachmentCount] = useState(0);
-
-  useEffect(() => {
-    if (editingPeriodId && selectedModule) {
-      fetch(`/api/attachments/summary?module=${selectedModule}`)
-        .then(res => res.json())
-        .then(d => {
-          const count = d?.summary?.[String(editingPeriodId)] || 0;
-          setAttachmentCount(count);
-        })
-        .catch(err => console.warn('Attachment summary fetch notice:', err));
-    }
-  }, [editingPeriodId, selectedModule]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
@@ -313,6 +315,9 @@ export default function DataEntryPage({
           attachmentCount={attachmentCount}
           onOpenAttachments={() => setShowAttachmentsModal(true)}
           setShowAddMonthModal={setShowAddMonthModal}
+          currentUser={currentUser}
+          permissions={permissions}
+          userPermissions={userPermissions}
           entryMessage={entryMessage}
         />
       </div>
