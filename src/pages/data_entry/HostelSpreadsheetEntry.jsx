@@ -127,6 +127,9 @@ export default function HostelSpreadsheetEntry({
     const vacant_pct_girls = bed_capacity_girls > 0 ? ((vacant_girls / bed_capacity_girls) * 100).toFixed(1) : '0.0';
     const vacant_pct = bed_capacity_total > 0 ? ((vacant_total / bed_capacity_total) * 100).toFixed(1) : '0.0';
 
+    const new_admissions = (d.new_admissions !== undefined && d.new_admissions !== null && d.new_admissions !== '')
+      ? num(d.new_admissions, 0)
+      : null;
     const students_vacated = num(d.students_vacated, 0);
 
     // 8. Maintenance Tickets
@@ -240,7 +243,7 @@ export default function HostelSpreadsheetEntry({
       vacant_school_boys, vacant_school_girls, vacant_school_total,
       occupied_pct_boys, occupied_pct_girls, occupied_pct,
       vacant_pct_boys, vacant_pct_girls, vacant_pct,
-      students_vacated,
+      new_admissions, students_vacated,
       tickets_received, tickets_closed, tickets_open, total_hours_close, tat_hours,
       quality_issues_received, quality_issues_closed, quality_issues_open, incidents_count,
       power_units, power_cost, water_purchase_cost, maintenance_expenses, expenses_occurred,
@@ -376,7 +379,9 @@ export default function HostelSpreadsheetEntry({
 
   const isParamActive = (key) => {
     if (!parameters || parameters.length === 0) return true;
-    return parameters.some(p => p.param_key === key && p.is_active !== false);
+    const found = parameters.find(p => p.param_key === key);
+    if (!found) return key === 'new_admissions';
+    return found.is_active !== false;
   };
 
   const getParamSNo = (key, defaultSNo = '') => {
@@ -865,6 +870,16 @@ export default function HostelSpreadsheetEntry({
                       <td className="num-col" style={{ fontWeight: '700' }}>{metrics.vacant_pct_girls}%</td>
                       <td className="num-col" style={{ fontWeight: '800', color: '#0F6B3A' }}>{metrics.vacant_pct}%</td>
                       {renderRemarkCell('vacant_pct', 'Vacant %')}
+                    </tr>
+                  )}
+
+                  {isParamActive('new_admissions') && (
+                    <tr>
+                      <td className="center-col" style={{ fontWeight: '700' }}>{getParamSNo('new_admissions', '')}</td>
+                      <td style={{ fontWeight: '700' }}>{getParamName('new_admissions', 'New Admissions')}</td>
+                      <td colSpan={2} style={{ color: '#5A6590', fontSize: '12px' }}>—</td>
+                      <td>{renderNumInput('new_admissions', '0')}</td>
+                      {renderRemarkCell('new_admissions', 'New Admissions')}
                     </tr>
                   )}
 

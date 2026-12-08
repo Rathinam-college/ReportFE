@@ -726,6 +726,10 @@ export default function HostelCardSpreadsheet({
               {renderNumericInput('staff_girls', '0')}
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontSize: '12.5px', fontWeight: '600' }}>New Admissions</span>
+              {renderNumericInput('new_admissions', '0')}
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span style={{ fontSize: '12.5px', fontWeight: '600' }}>Students Vacated</span>
               {renderNumericInput('students_vacated', '0')}
             </div>

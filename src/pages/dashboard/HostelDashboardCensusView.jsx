@@ -191,7 +191,8 @@ export default function HostelDashboardCensusView({
       const v = num(c.vacant_total, 0);
       return b > 0 ? `${((v / b) * 100).toFixed(1)}%` : `${num(c.vacant_pct, 0).toFixed(1)}%`;
     }},
-    { sNo: '9', name: 'Students Vacated', key: 'students_vacated', type: 'count', section: 'occupancy', calc: c => num(c.students_vacated, 0).toLocaleString() },
+    { sNo: '9', name: 'New Admissions', key: 'new_admissions', type: 'count', section: 'occupancy', calc: c => (c.new_admissions !== undefined && c.new_admissions !== null && c.new_admissions !== '') ? `+${num(c.new_admissions, 0).toLocaleString()}` : '—' },
+    { sNo: '10', name: 'Students Vacated', key: 'students_vacated', type: 'count', section: 'occupancy', calc: c => num(c.students_vacated, 0).toLocaleString() },
 
     // Tickets & Maintenance
     { sNo: '10', name: 'No. of Maintenance Tickets Received', key: 'tickets_received', type: 'count', section: 'maintenance', calc: c => num(c.tickets_received, 0).toLocaleString() },

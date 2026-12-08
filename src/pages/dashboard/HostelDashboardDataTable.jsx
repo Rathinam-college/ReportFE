@@ -122,7 +122,9 @@ export default function HostelDashboardDataTable({
   // Synced Master Data helpers
   const isParamActive = (key) => {
     if (!masterParams || masterParams.length === 0) return true;
-    return masterParams.some(p => p.param_key === key && p.is_active !== false);
+    const found = masterParams.find(p => p.param_key === key);
+    if (!found) return key === 'new_admissions';
+    return found.is_active !== false;
   };
 
   const getParamSNo = (key, defaultSNo = '') => {
@@ -199,6 +201,8 @@ export default function HostelDashboardDataTable({
         tickets_received: sumK('tickets_received'),
         tickets_closed: sumK('tickets_closed'),
         tickets_open: Math.max(0, sumK('tickets_received') - sumK('tickets_closed')),
+        new_admissions: sumK('new_admissions'),
+        students_vacated: sumK('students_vacated'),
       };
     } else {
       raw = hostelCensusMap[String(selectedPeriodId)] || {};
@@ -255,6 +259,9 @@ export default function HostelDashboardDataTable({
     const vacant_pct_girls = bed_capacity_girls > 0 ? ((vacant_girls / bed_capacity_girls) * 100).toFixed(1) : '0.0';
     const vacant_pct = bed_capacity_total > 0 ? ((vacant_total / bed_capacity_total) * 100).toFixed(1) : '0.0';
 
+    const new_admissions = raw.new_admissions !== undefined && raw.new_admissions !== null && raw.new_admissions !== ''
+      ? (Number(raw.new_admissions) || 0)
+      : null;
     const students_vacated = getVal('students_vacated', 0);
 
     const tickets_received = getVal('tickets_received', 0);
@@ -313,7 +320,7 @@ export default function HostelDashboardDataTable({
       vacant_school_boys, vacant_school_girls, vacant_school_total,
       occupied_pct_boys, occupied_pct_girls, occupied_pct,
       vacant_pct_boys, vacant_pct_girls, vacant_pct,
-      students_vacated,
+      new_admissions, students_vacated,
       tickets_received, tickets_closed, tickets_open, total_hours_close, tat_hours,
       quality_issues_received, quality_issues_closed, quality_issues_open, incidents_count,
       power_units, power_cost, water_purchase_cost, maintenance_expenses, expenses_occurred,
@@ -962,6 +969,23 @@ export default function HostelDashboardDataTable({
                   <td style={{ padding: '6px 12px', textAlign: 'right', borderRight: '1px solid #000000' }}>{c.vacant_pct_girls}%</td>
                   <td style={{ padding: '6px 12px', textAlign: 'right', fontWeight: '700', backgroundColor: '#f8fafc', borderRight: '1px solid #000000' }}>
                     {c.vacant_pct}%
+                  </td>
+                  <td style={{ borderRight: 'none', backgroundColor: '#ffffff' }}></td>
+                </tr>
+              )}
+
+              {/* New Admissions */}
+              {isParamActive('new_admissions') && matchesSearch(getParamName('new_admissions', 'New Admissions')) && (
+                <tr style={{ borderBottom: '1px solid #000000' }}>
+                  <td style={{ textAlign: 'center', padding: '6px 4px', borderRight: '1px solid #000000' }}>
+                    {getParamSNo('new_admissions', '')}
+                  </td>
+                  <td style={{ padding: '6px 14px', fontWeight: '700', borderRight: '1px solid #000000' }}>
+                    {getParamName('new_admissions', 'New Admissions')}
+                  </td>
+                  <td colSpan={2} style={{ borderRight: '1px solid #000000', backgroundColor: '#ffffff' }}></td>
+                  <td style={{ padding: '6px 12px', textAlign: 'right', fontWeight: '800', backgroundColor: '#f0fdf4', color: '#15803d', borderRight: '1px solid #000000' }}>
+                    {c.new_admissions !== null && c.new_admissions !== undefined ? `+${fmtVal(c.new_admissions)}` : '—'}
                   </td>
                   <td style={{ borderRight: 'none', backgroundColor: '#ffffff' }}></td>
                 </tr>
@@ -1896,6 +1920,7 @@ export default function HostelDashboardDataTable({
                 { paramKey: 'vacant_sports', sNo: getParamSNo('vacant_sports', ''), name: getParamName('vacant_sports', 'Vacant for college sports students'), key: 'vacant_sports_total', format: 'number' },
                 { paramKey: 'occupied_pct', sNo: getParamSNo('occupied_pct', ''), name: getParamName('occupied_pct', 'Occupied %'), key: 'occupied_pct', format: 'percent', bold: true, color: '#166534' },
                 { paramKey: 'vacant_pct', sNo: getParamSNo('vacant_pct', ''), name: getParamName('vacant_pct', 'Vacant %'), key: 'vacant_pct', format: 'percent' },
+                { paramKey: 'new_admissions', sNo: getParamSNo('new_admissions', ''), name: getParamName('new_admissions', 'New Admissions'), key: 'new_admissions', format: 'number' },
                 { paramKey: 'students_vacated', sNo: getParamSNo('students_vacated', ''), name: getParamName('students_vacated', 'Students Vacated'), key: 'students_vacated', format: 'number' },
                 { paramKey: 'tickets_received', sNo: getParamSNo('tickets_received', '8'), name: getParamName('tickets_received', 'No. of Maintenance Tickets'), key: 'tickets_received', format: 'number', bg: '#fed7aa' },
                 { paramKey: 'tickets_closed', sNo: getParamSNo('tickets_closed', '9'), name: getParamName('tickets_closed', 'No. of Maintenance Tickets closed'), key: 'tickets_closed', format: 'number', bg: '#fed7aa' },

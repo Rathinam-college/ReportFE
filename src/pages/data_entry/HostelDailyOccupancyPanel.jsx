@@ -124,7 +124,7 @@ export default function HostelDailyOccupancyPanel({ viewMode, setViewMode, hideV
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                 <h2 className="hostel-section-title" style={{ fontSize: '16px' }}>
-                  Institute Wise Occupied &amp; Bed Summary
+                  Daily Institute Wise Occupied &amp; Bed Summary
                 </h2>
                 <span className="hostel-status-pill hostel-status-pill--open">
                   Daily Update · No Month Required
@@ -242,7 +242,7 @@ export default function HostelDailyOccupancyPanel({ viewMode, setViewMode, hideV
         {/* LEFT: Institute wise occupied */}
         <div className="hostel-section-card">
           <div className="hostel-section-header" style={{ backgroundColor: '#FFF9DB', borderLeft: '6px solid #F5A524' }}>
-            <h3 className="hostel-section-title">Institute wise occupied</h3>
+            <h3 className="hostel-section-title">Daily institute wise occupied</h3>
             <button
               type="button"
               onClick={() => setInstitutes(prev => [...prev, { s_no: prev.length + 1, institute: '', boys: 0, girls: 0, remarks: '' }])}

@@ -83,14 +83,16 @@ export default function HostelCapacityOccupancySection({
   const sharedBedsAvailable = Math.max(0, girlsVacant);
 
   // --- 5. MONTHLY STUDENT MOVEMENT CALCULATIONS ---
-  // Formula: Current Residents = Previous Month Residents + New Admissions - Students Vacated
+  // Prefer entered New Admissions from data entry; fall back to resident delta formula when untouched
   const prevMonthStudents = num(prevCensus.students_total, 0);
   const currentMonthStudents = boysStudents + girlsStudents || num(census.students_total, 0);
   const vacatedStudents = num(census.students_vacated, 0);
-  
-  const calculatedAdmissions = prevMonthStudents > 0 
-    ? Math.max(0, currentMonthStudents - prevMonthStudents + vacatedStudents) 
-    : 0;
+  const hasEnteredAdmissions = census.new_admissions !== undefined && census.new_admissions !== null && census.new_admissions !== '';
+  const enteredAdmissions = hasEnteredAdmissions ? Math.max(0, num(census.new_admissions, 0)) : null;
+
+  const calculatedAdmissions = enteredAdmissions !== null
+    ? enteredAdmissions
+    : (prevMonthStudents > 0 ? Math.max(0, currentMonthStudents - prevMonthStudents + vacatedStudents) : 0);
   const netGrowth = calculatedAdmissions - vacatedStudents;
   const availableBeds = Math.max(0, totalBedCap - totalOccupied);
 
@@ -99,34 +101,46 @@ export default function HostelCapacityOccupancySection({
     let cur = currentMonthStudents;
     let prev = prevMonthStudents;
     let vac = vacatedStudents;
+    let adm = prev > 0 ? Math.max(0, cur - prev + vac) : 0;
 
     if (movementFilter === 'boys') {
       cur = boysStudents;
       prev = num(prevCensus.students_boys, 0);
       vac = Math.round(vacatedStudents * (totalOccupied > 0 ? (boysOccupied / totalOccupied) : 0.7));
+      adm = enteredAdmissions !== null
+        ? Math.round(enteredAdmissions * (totalOccupied > 0 ? (boysOccupied / totalOccupied) : 0.7))
+        : (prev > 0 ? Math.max(0, cur - prev + vac) : 0);
     } else if (movementFilter === 'girls') {
       cur = girlsStudents;
       prev = num(prevCensus.students_girls, 0);
       vac = Math.round(vacatedStudents * (totalOccupied > 0 ? (girlsOccupied / totalOccupied) : 0.3));
+      adm = enteredAdmissions !== null
+        ? Math.round(enteredAdmissions * (totalOccupied > 0 ? (girlsOccupied / totalOccupied) : 0.3))
+        : (prev > 0 ? Math.max(0, cur - prev + vac) : 0);
     } else if (movementFilter === 'school') {
       cur = boysSchool + girlsSchool;
       prev = num(prevCensus.vacant_school_boys, 0) + num(prevCensus.vacant_school_girls, 0);
       vac = 0;
+      adm = prev > 0 ? Math.max(0, cur - prev + vac) : 0;
     } else if (movementFilter === 'college') {
       cur = boysCollege + girlsCollege;
       prev = num(prevCensus.students_total, 0);
       vac = vacatedStudents;
+      adm = enteredAdmissions !== null ? enteredAdmissions : (prev > 0 ? Math.max(0, cur - prev + vac) : 0);
     } else if (movementFilter === 'sports') {
       cur = boysSports + girlsSports;
       prev = num(prevCensus.vacant_sports_boys, 0) + num(prevCensus.vacant_sports_girls, 0);
       vac = 0;
+      adm = prev > 0 ? Math.max(0, cur - prev + vac) : 0;
     } else if (movementFilter === 'staff') {
       cur = boysStaff + girlsStaff;
       prev = num(prevCensus.staff_total, cur);
       vac = 0;
+      adm = prev > 0 ? Math.max(0, cur - prev + vac) : 0;
+    } else if (enteredAdmissions !== null) {
+      adm = enteredAdmissions;
     }
 
-    const adm = prev > 0 ? Math.max(0, cur - prev + vac) : 0;
     const grw = adm - vac;
 
     return {
@@ -137,7 +151,7 @@ export default function HostelCapacityOccupancySection({
       growth: grw,
       available: availableBeds
     };
-  }, [movementFilter, currentMonthStudents, prevMonthStudents, vacatedStudents, boysStudents, girlsStudents, boysSchool, girlsSchool, boysCollege, girlsCollege, boysSports, girlsSports, boysStaff, girlsStaff, prevCensus, availableBeds, totalOccupied, boysOccupied, girlsOccupied]);
+  }, [movementFilter, currentMonthStudents, prevMonthStudents, vacatedStudents, enteredAdmissions, boysStudents, girlsStudents, boysSchool, girlsSchool, boysCollege, girlsCollege, boysSports, girlsSports, boysStaff, girlsStaff, prevCensus, availableBeds, totalOccupied, boysOccupied, girlsOccupied]);
 
   // --- 6. HISTORICAL OCCUPANCY TRENDS FOR CHART ---
   const trendData = useMemo(() => {
@@ -148,8 +162,12 @@ export default function HostelCapacityOccupancySection({
       const pct = cap > 0 ? (occ / cap) * 100 : (occ > 0 ? 100 : 0);
       const bCap = num(c.bed_capacity_boys, 0);
       const gCap = num(c.bed_capacity_girls, 0);
-      const bOcc = num(c.total_occupied_boys, num(c.students_boys, 0) + num(c.staff_boys, 0));
-      const gOcc = num(c.total_occupied_girls, num(c.students_girls, 0) + num(c.staff_girls, 0));
+      const bStudents = num(c.students_boys, 0);
+      const gStudents = num(c.students_girls, 0);
+      const bStaff = num(c.staff_boys, 0);
+      const gStaff = num(c.staff_girls, 0);
+      const bOcc = num(c.total_occupied_boys, bStudents + bStaff);
+      const gOcc = num(c.total_occupied_girls, gStudents + gStaff);
       const bPct = bCap > 0 ? (bOcc / bCap) * 100 : (bOcc > 0 ? 100 : 0);
       const gPct = gCap > 0 ? (gOcc / gCap) * 100 : (gOcc > 0 ? 100 : 0);
       return {
@@ -161,6 +179,10 @@ export default function HostelCapacityOccupancySection({
         pct: Number(pct.toFixed(1)),
         boys: bOcc,
         girls: gOcc,
+        boysStudents: bStudents,
+        girlsStudents: gStudents,
+        boysStaff: bStaff,
+        girlsStaff: gStaff,
         boysCap: bCap,
         girlsCap: gCap,
         boysPct: Number(bPct.toFixed(1)),
@@ -635,7 +657,7 @@ export default function HostelCapacityOccupancySection({
                   <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '10px', marginBottom: '14px' }}>
                     <div>
                       <h3 style={{ margin: 0, fontSize: '16px', fontWeight: '900', color: '#0f172a' }}>
-                        Institute wise occupied
+                        Daily institute wise occupied
                       </h3>
                       <p style={{ margin: '2px 0 0 0', fontSize: '11.5px', color: '#64748b' }}>
                         Ranked by occupied beds · Boys and girls
@@ -1010,9 +1032,14 @@ export default function HostelCapacityOccupancySection({
             <div style={{ fontSize: '18px', fontWeight: '800', color: '#0d9488', marginTop: '3px' }}>{isAllMonths ? '—' : filteredMovement.available.toLocaleString()}</div>
             <div style={{ fontSize: '10px', color: '#0f766e' }}>Free beds available</div>
           </div>
+          <div style={{ backgroundColor: '#faf5ff', borderRadius: '12px', padding: '12px 14px', border: '1px solid #e9d5ff' }}>
+            <div style={{ fontSize: '10.5px', fontWeight: '800', color: '#7e22ce', textTransform: 'uppercase' }}>Total Staffs</div>
+            <div style={{ fontSize: '18px', fontWeight: '800', color: '#6b21a8', marginTop: '3px' }}>{isAllMonths ? '—' : (boysStaff + girlsStaff).toLocaleString()}</div>
+            <div style={{ fontSize: '10px', color: '#7e22ce' }}>{boysStaff.toLocaleString()} boys · {girlsStaff.toLocaleString()} girls</div>
+          </div>
         </div>
 
-        {/* MONTHLY OCCUPANCY TRENDS CHART (Boys & Girls Split / Single / Combined) */}
+        {/* MONTHLY OCCUPANCY TRENDS CHART (Staff & Students 4-Series / Combined) */}
         <div style={{ marginTop: '8px' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', marginBottom: '10px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
@@ -1020,14 +1047,22 @@ export default function HostelCapacityOccupancySection({
                 Monthly Occupancy Trend {trendData.length > 0 ? `(${trendData[0].label} – ${trendData[trendData.length - 1].label})` : ''}
               </span>
               {occupancyTrendView === 'split' && (
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', fontSize: '11.5px', fontWeight: '700' }}>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', fontSize: '11.5px', fontWeight: '700', flexWrap: 'wrap' }}>
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', color: '#1d4ed8' }}>
                     <span style={{ width: '9px', height: '9px', borderRadius: '50%', backgroundColor: '#2563eb' }} />
-                    Boys
+                    Boys Student
                   </span>
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', color: '#be185d' }}>
                     <span style={{ width: '9px', height: '9px', borderRadius: '50%', backgroundColor: '#db2777' }} />
-                    Girls
+                    Girls Student
+                  </span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', color: '#0f766e' }}>
+                    <span style={{ width: '9px', height: '9px', borderRadius: '50%', backgroundColor: '#0d9488' }} />
+                    Boys Staff
+                  </span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', color: '#b45309' }}>
+                    <span style={{ width: '9px', height: '9px', borderRadius: '50%', backgroundColor: '#d97706' }} />
+                    Girls Staff
                   </span>
                 </div>
               )}
@@ -1043,9 +1078,7 @@ export default function HostelCapacityOccupancySection({
               border: '1px solid #E2E8F0'
             }}>
               {[
-                { id: 'split', label: 'Boys & Girls' },
-                { id: 'boys', label: 'Boys' },
-                { id: 'girls', label: 'Girls' },
+                { id: 'split', label: 'Staff & Students' },
                 { id: 'combined', label: 'Combined' }
               ].map((opt) => {
                 const isAct = occupancyTrendView === opt.id;
@@ -1159,40 +1192,38 @@ export default function HostelCapacityOccupancySection({
                 );
               }
 
-              // Split (Boys & Girls) or Single (Boys / Girls) Count-Based Smooth Chart
-              const showBoys = occupancyTrendView === 'split' || occupancyTrendView === 'boys';
-              const showGirls = occupancyTrendView === 'split' || occupancyTrendView === 'girls';
-              const allVals = [
-                ...(showBoys ? trendData.map((d) => d.boys) : []),
-                ...(showGirls ? trendData.map((d) => d.girls) : [])
-              ];
+              // Staff & Students 4-Series Count-Based Smooth Chart
+              const allVals = trendData.flatMap((d) => [d.boysStudents, d.girlsStudents, d.boysStaff, d.girlsStaff]);
               const maxVal = Math.max(...allVals, 100);
-              const minVal = occupancyTrendView === 'split' ? 0 : Math.max(0, Math.floor(Math.min(...allVals, 0) * 0.85));
-              const spanVal = Math.max(maxVal * 1.12 - minVal, 100);
+              const minVal = 0;
+              const spanVal = Math.max(maxVal * 1.15, 100);
 
-              const boysPts = trendData.map((d, i) => {
+              const makePts = (getter) => trendData.map((d, i) => {
                 const x = padLeft + (i / Math.max(1, trendData.length - 1)) * chartW;
-                const y = padTop + chartH - ((d.boys - minVal) / spanVal) * chartH;
-                return { ...d, x, y, val: d.boys, pctVal: d.boysPct };
-              });
-              const girlsPts = trendData.map((d, i) => {
-                const x = padLeft + (i / Math.max(1, trendData.length - 1)) * chartW;
-                const y = padTop + chartH - ((d.girls - minVal) / spanVal) * chartH;
-                return { ...d, x, y, val: d.girls, pctVal: d.girlsPct };
+                const val = getter(d);
+                const y = padTop + chartH - ((val - minVal) / spanVal) * chartH;
+                return { ...d, x, y, val };
               });
 
-              const boysPaths = buildSmooth(boysPts);
-              const girlsPaths = buildSmooth(girlsPts);
+              const bStudPts = makePts((d) => d.boysStudents);
+              const gStudPts = makePts((d) => d.girlsStudents);
+              const bStaffPts = makePts((d) => d.boysStaff);
+              const gStaffPts = makePts((d) => d.girlsStaff);
+
+              const bStudPaths = buildSmooth(bStudPts);
+              const gStudPaths = buildSmooth(gStudPts);
+              const bStaffPaths = buildSmooth(bStaffPts);
+              const gStaffPaths = buildSmooth(gStaffPts);
 
               return (
                 <svg viewBox={`0 0 ${svgW} ${svgH}`} style={{ width: '100%', height: 'auto', display: 'block', minWidth: '680px' }}>
                   <defs>
-                    <linearGradient id="hostelBoysGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#2563eb" stopOpacity="0.22" />
+                    <linearGradient id="hostelBoysStudGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#2563eb" stopOpacity="0.18" />
                       <stop offset="100%" stopColor="#2563eb" stopOpacity="0.01" />
                     </linearGradient>
-                    <linearGradient id="hostelGirlsGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#db2777" stopOpacity="0.22" />
+                    <linearGradient id="hostelGirlsStudGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#db2777" stopOpacity="0.16" />
                       <stop offset="100%" stopColor="#db2777" stopOpacity="0.01" />
                     </linearGradient>
                   </defs>
@@ -1210,47 +1241,51 @@ export default function HostelCapacityOccupancySection({
                     );
                   })}
 
-                  {showBoys && boysPaths.area && <path d={boysPaths.area} fill="url(#hostelBoysGrad)" />}
-                  {showGirls && girlsPaths.area && <path d={girlsPaths.area} fill="url(#hostelGirlsGrad)" />}
+                  {bStudPaths.area && <path d={bStudPaths.area} fill="url(#hostelBoysStudGrad)" />}
+                  {gStudPaths.area && <path d={gStudPaths.area} fill="url(#hostelGirlsStudGrad)" />}
 
-                  {showBoys && boysPaths.line && (
-                    <path d={boysPaths.line} fill="none" stroke="#2563eb" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
-                  )}
-                  {showGirls && girlsPaths.line && (
-                    <path d={girlsPaths.line} fill="none" stroke="#db2777" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
-                  )}
+                  {bStudPaths.line && <path d={bStudPaths.line} fill="none" stroke="#2563eb" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />}
+                  {gStudPaths.line && <path d={gStudPaths.line} fill="none" stroke="#db2777" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />}
+                  {bStaffPaths.line && <path d={bStaffPaths.line} fill="none" stroke="#0d9488" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />}
+                  {gStaffPaths.line && <path d={gStaffPaths.line} fill="none" stroke="#d97706" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />}
 
                   {trendData.map((d, idx) => {
                     const isSelected = activePeriodId && String(d.id) === String(activePeriodId);
-                    const bPt = boysPts[idx];
-                    const gPt = girlsPts[idx];
+                    const bsPt = bStudPts[idx];
+                    const gsPt = gStudPts[idx];
+                    const bsfPt = bStaffPts[idx];
+                    const gsfPt = gStaffPts[idx];
                     return (
                       <g key={d.id || idx} style={{ cursor: 'pointer' }} onClick={() => onPeriodSelect && onPeriodSelect(d.id)}>
-                        {showBoys && (
-                          <g>
-                            <title>{`${d.label} Boys: ${bPt.val.toLocaleString('en-IN')} (${bPt.pctVal}%)`}</title>
-                            <circle cx={bPt.x} cy={bPt.y} r={isSelected ? 5.5 : 3.8} fill={isSelected ? '#1d4ed8' : '#ffffff'} stroke="#2563eb" strokeWidth={isSelected ? 3 : 2} />
-                            <text x={bPt.x} y={bPt.y - 19} textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#1e3a8a">
-                              {bPt.val.toLocaleString('en-IN')}
-                            </text>
-                            <text x={bPt.x} y={bPt.y - 8} textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#2563eb">
-                              {bPt.pctVal}%
-                            </text>
-                          </g>
-                        )}
-                        {showGirls && (
-                          <g>
-                            <title>{`${d.label} Girls: ${gPt.val.toLocaleString('en-IN')} (${gPt.pctVal}%)`}</title>
-                            <circle cx={gPt.x} cy={gPt.y} r={isSelected ? 5.5 : 3.8} fill={isSelected ? '#be185d' : '#ffffff'} stroke="#db2777" strokeWidth={isSelected ? 3 : 2} />
-                            <text x={gPt.x} y={gPt.y - 19} textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#9d174d">
-                              {gPt.val.toLocaleString('en-IN')}
-                            </text>
-                            <text x={gPt.x} y={gPt.y - 8} textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#db2777">
-                              {gPt.pctVal}%
-                            </text>
-                          </g>
-                        )}
-                        <text x={bPt.x} y={svgH - 10} textAnchor="middle" fontSize="10" fontWeight={isSelected ? '800' : '600'} fill={isSelected ? '#14245C' : '#64748b'}>
+                        <g>
+                          <title>{`${d.label} Boys Student: ${bsPt.val.toLocaleString('en-IN')}`}</title>
+                          <circle cx={bsPt.x} cy={bsPt.y} r={isSelected ? 5 : 3.5} fill={isSelected ? '#1d4ed8' : '#ffffff'} stroke="#2563eb" strokeWidth={isSelected ? 2.8 : 2} />
+                          <text x={bsPt.x} y={bsPt.y - 8} textAnchor="middle" fontSize="9" fontWeight="800" fill="#1e3a8a">
+                            {bsPt.val.toLocaleString('en-IN')}
+                          </text>
+                        </g>
+                        <g>
+                          <title>{`${d.label} Girls Student: ${gsPt.val.toLocaleString('en-IN')}`}</title>
+                          <circle cx={gsPt.x} cy={gsPt.y} r={isSelected ? 5 : 3.5} fill={isSelected ? '#be185d' : '#ffffff'} stroke="#db2777" strokeWidth={isSelected ? 2.8 : 2} />
+                          <text x={gsPt.x} y={gsPt.y - 8} textAnchor="middle" fontSize="9" fontWeight="800" fill="#9d174d">
+                            {gsPt.val.toLocaleString('en-IN')}
+                          </text>
+                        </g>
+                        <g>
+                          <title>{`${d.label} Boys Staff: ${bsfPt.val.toLocaleString('en-IN')}`}</title>
+                          <circle cx={bsfPt.x} cy={bsfPt.y} r={isSelected ? 4.5 : 3.2} fill={isSelected ? '#0f766e' : '#ffffff'} stroke="#0d9488" strokeWidth={isSelected ? 2.5 : 1.8} />
+                          <text x={bsfPt.x} y={bsfPt.y - 7} textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#0f766e">
+                            {bsfPt.val.toLocaleString('en-IN')}
+                          </text>
+                        </g>
+                        <g>
+                          <title>{`${d.label} Girls Staff: ${gsfPt.val.toLocaleString('en-IN')}`}</title>
+                          <circle cx={gsfPt.x} cy={gsfPt.y} r={isSelected ? 4.5 : 3.2} fill={isSelected ? '#b45309' : '#ffffff'} stroke="#d97706" strokeWidth={isSelected ? 2.5 : 1.8} />
+                          <text x={gsfPt.x} y={gsfPt.y + 11} textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#b45309">
+                            {gsfPt.val.toLocaleString('en-IN')}
+                          </text>
+                        </g>
+                        <text x={bsPt.x} y={svgH - 10} textAnchor="middle" fontSize="10" fontWeight={isSelected ? '800' : '600'} fill={isSelected ? '#14245C' : '#64748b'}>
                           {d.label}
                         </text>
                       </g>

@@ -47,14 +47,35 @@ export default function HostelExecutiveKpis({
   const prevResidents = num(prevCensus.students_total, 0);
   const currentStudents = num(census.students_total, 0);
   const studentsVacated = num(census.students_vacated, 0);
-  
-  // Current Residents = Previous + New Admissions - Vacated
-  // => New Admissions = Current - Previous + Vacated (only if previous month exists)
-  const rawAdmissions = prevResidents > 0 ? (currentStudents - prevResidents + studentsVacated) : 0;
+  const hasEnteredAdmissions = census.new_admissions !== undefined && census.new_admissions !== null && census.new_admissions !== '';
+
+  // Prefer entered New Admissions from data entry; fall back to formula only if untouched
+  const rawAdmissions = hasEnteredAdmissions
+    ? num(census.new_admissions, 0)
+    : (prevResidents > 0 ? (currentStudents - prevResidents + studentsVacated) : 0);
   const newAdmissions = Math.max(0, rawAdmissions);
 
   // When isAllMonths, aggregate census metrics across all periods
   const allMonthsCensusList = Object.values(allCensusMap || {});
+  const hasAnyEnteredAdmissions = allMonthsCensusList.some(
+    (c) => c && c.new_admissions !== undefined && c.new_admissions !== null && c.new_admissions !== ''
+  );
+  const totalNewAdmissionsAll = (periods && periods.length > 0 ? periods : []).reduce((acc, p, idx) => {
+    const c = allCensusMap?.[String(p.id)] || {};
+    if (c.new_admissions !== undefined && c.new_admissions !== null && c.new_admissions !== '') {
+      return acc + Math.max(0, num(c.new_admissions, 0));
+    }
+    if (!hasAnyEnteredAdmissions && idx > 0) {
+      const prevC = allCensusMap?.[String(periods[idx - 1].id)] || {};
+      const prevSt = num(prevC.students_total, 0);
+      if (prevSt > 0) {
+        return acc + Math.max(0, num(c.students_total, 0) - prevSt + num(c.students_vacated, 0));
+      }
+    }
+    return acc;
+  }, 0);
+  const displayAdmissions = isAllMonths ? totalNewAdmissionsAll : newAdmissions;
+  const showAdmissionsValue = isAllMonths ? (hasAnyEnteredAdmissions || totalNewAdmissionsAll > 0) : (hasEnteredAdmissions || prevResidents > 0);
   const totalStudentsVacatedAll = allMonthsCensusList.reduce((acc, c) => acc + num(c.students_vacated, 0), 0);
   const totalTicketsRecAll = allMonthsCensusList.reduce((acc, c) => acc + num(c.tickets_received, 0), 0);
   const totalTicketsClsAll = allMonthsCensusList.reduce((acc, c) => acc + num(c.tickets_closed, 0), 0);
@@ -129,8 +150,8 @@ export default function HostelExecutiveKpis({
     ] : []),
     {
       label: 'New Admissions',
-      value: prevResidents > 0 ? `+${newAdmissions.toLocaleString()}` : '—',
-      sub: prevResidents > 0 ? `Joined this month` : 'Baseline period',
+      value: showAdmissionsValue ? `+${displayAdmissions.toLocaleString()}` : '—',
+      sub: isAllMonths ? 'Joined across all months' : (showAdmissionsValue ? 'Joined this month' : 'Baseline period'),
       icon: UserPlus,
       color: '#16a34a',
       bg: '#f0fdf4',
