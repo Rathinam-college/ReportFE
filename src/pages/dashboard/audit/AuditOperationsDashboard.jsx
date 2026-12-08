@@ -175,6 +175,46 @@ export default function AuditOperationsDashboard({
     return { bg: '#FBE3E3', color: '#A32626' };
   };
 
+  const getScorePctStyle = (pct, hasScore = true) => {
+    if (!hasScore || pct === null || pct === undefined) {
+      return { bg: '#F3F5FA', color: '#94a3b8' };
+    }
+    const n = Number(pct);
+    if (n >= 90) return { bg: '#E4F6EC', color: '#0F6B3A' };
+    if (n >= 70) return { bg: '#FFF1DD', color: '#8A4A00' };
+    return { bg: '#FBE3E3', color: '#A32626' };
+  };
+
+  /** Stack a score value with its percentage badge pill underneath inside summary table cells. */
+  const renderStackedScoreCell = (mainText, pct, { align = 'center', mainColor = '#0f172a', darkFooter = false } = {}) => {
+    const tone = darkFooter
+      ? { bg: 'rgba(245, 165, 36, 0.2)', color: '#FDE68A' }
+      : getScorePctStyle(pct, true);
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: align === 'right' ? 'flex-end' : 'center', gap: '3px' }}>
+        <span style={{ fontWeight: '800', color: mainColor, fontSize: '12.5px', lineHeight: 1.2, whiteSpace: 'nowrap' }}>
+          {mainText}
+        </span>
+        {pct !== null && pct !== undefined && (
+          <span
+            style={{
+              padding: '1px 8px',
+              borderRadius: '999px',
+              fontSize: '10.5px',
+              fontWeight: '700',
+              lineHeight: 1.35,
+              backgroundColor: tone.bg,
+              color: tone.color,
+              whiteSpace: 'nowrap'
+            }}
+          >
+            {pct}%
+          </span>
+        )}
+      </div>
+    );
+  };
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '22px', width: '100%', fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
       {/* Sticky Top Header & Filter Bar */}
@@ -399,11 +439,12 @@ export default function AuditOperationsDashboard({
                       const deptList = Array.from(deptMap.values()).sort((a, b) => Number(a.s_no || 0) - Number(b.s_no || 0));
 
                       return (
-                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px', minWidth: '880px' }}>
+                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px', minWidth: '920px' }}>
                           <thead>
                             <tr style={{ backgroundColor: '#14245C', color: '#ffffff' }}>
                               <th style={{ padding: '11px 8px', width: '55px', textAlign: 'center' }}>Sl.no</th>
                               <th style={{ padding: '11px 12px', textAlign: 'left', minWidth: '210px' }}>Department / function</th>
+                              <th style={{ padding: '11px 10px', width: '80px', textAlign: 'center', borderLeft: '1px solid rgba(255,255,255,0.1)', color: '#F5A524' }}>Score</th>
                               {periods.map((p, pIdx) => {
                                 const isLatest = pIdx === periods.length - 1;
                                 return (
@@ -411,9 +452,9 @@ export default function AuditOperationsDashboard({
                                     key={p.id}
                                     onClick={() => setActivePeriod(String(p.id))}
                                     style={{
-                                      padding: '11px 12px',
+                                      padding: '11px 10px',
                                       textAlign: 'center',
-                                      minWidth: '95px',
+                                      minWidth: '92px',
                                       backgroundColor: isLatest ? '#1E3A8A' : '#14245C',
                                       color: isLatest ? '#F5A524' : '#ffffff',
                                       borderLeft: '1px solid rgba(255,255,255,0.1)',
@@ -425,7 +466,7 @@ export default function AuditOperationsDashboard({
                                   </th>
                                 );
                               })}
-                              <th style={{ padding: '11px 12px', textAlign: 'right', minWidth: '110px', backgroundColor: '#10183A', color: '#F5A524' }}>
+                              <th style={{ padding: '11px 12px', textAlign: 'right', minWidth: '125px', backgroundColor: '#10183A', color: '#F5A524' }}>
                                 Total
                               </th>
                             </tr>
@@ -433,7 +474,7 @@ export default function AuditOperationsDashboard({
                           <tbody>
                             {deptList.length === 0 ? (
                               <tr>
-                                <td colSpan={periods.length + 3} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>
+                                <td colSpan={periods.length + 4} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>
                                   No Non-Academic Audit Report entries recorded.
                                 </td>
                               </tr>
@@ -441,42 +482,62 @@ export default function AuditOperationsDashboard({
                               let rowTotal = 0;
                               let rowMaxTotal = 0;
                               let rowHasAny = false;
+                              periods.forEach((p) => {
+                                const rec = dept.byPeriod[String(p.id)];
+                                const entered = rec && isReportRowEntered(rec);
+                                if (entered) {
+                                  const score = Number(rec.total_score || 0);
+                                  const maxScore = getDepartmentMaxScore(dept.department, rec?.max_score);
+                                  rowTotal += score;
+                                  if (maxScore) rowMaxTotal += maxScore;
+                                  rowHasAny = true;
+                                }
+                              });
+                              const fixedScore = getDepartmentMaxScore(dept.department);
+                              const rowTotalPct = rowHasAny && rowMaxTotal > 0 ? Math.round((rowTotal / rowMaxTotal) * 10000) / 100 : null;
+                              const stripeBg = i % 2 === 0 ? '#ffffff' : '#F8FAFC';
+
                               return (
-                                <tr key={dept.department || i} style={{ borderBottom: '1px solid #E1E6F2', backgroundColor: i % 2 === 0 ? '#ffffff' : '#F8FAFC' }}>
-                                  <td style={{ padding: '9px 8px', textAlign: 'center', fontWeight: '700' }}>{dept.s_no || i + 1}</td>
-                                  <td style={{ padding: '9px 12px', fontWeight: '700', color: '#14245C' }}>{dept.department}</td>
+                                <tr key={dept.department || i} style={{ borderBottom: '1px solid #E1E6F2', backgroundColor: stripeBg }}>
+                                  <td style={{ padding: '9px 8px', textAlign: 'center', fontWeight: '700' }}>
+                                    {dept.s_no || i + 1}
+                                  </td>
+                                  <td style={{ padding: '9px 12px', fontWeight: '700', color: '#14245C' }}>
+                                    {dept.department}
+                                  </td>
+                                  <td style={{ padding: '9px 10px', textAlign: 'center', fontWeight: '800', color: '#14245C', backgroundColor: '#F3F5FA', borderLeft: '1px solid #E1E6F2', whiteSpace: 'nowrap' }}>
+                                    {fixedScore ? fixedScore.toLocaleString('en-IN') : '—'}
+                                  </td>
                                   {periods.map((p, pIdx) => {
                                     const rec = dept.byPeriod[String(p.id)];
                                     const entered = rec && isReportRowEntered(rec);
                                     const score = entered ? Number(rec.total_score || 0) : 0;
-                                    const maxScore = entered ? getDepartmentMaxScore(dept.department, rec?.max_score) : null;
-                                    if (entered) {
-                                      rowTotal += score;
-                                      if (maxScore) rowMaxTotal += maxScore;
-                                      rowHasAny = true;
-                                    }
                                     const isLatest = pIdx === periods.length - 1;
                                     return (
                                       <td
                                         key={`${dept.department}-${p.id}`}
                                         style={{
-                                          padding: '9px 12px',
+                                          padding: '8px 10px',
                                           textAlign: 'center',
-                                          fontWeight: entered ? '800' : '600',
-                                          color: entered ? '#14245C' : '#94a3b8',
                                           backgroundColor: isLatest ? 'rgba(234, 240, 255, 0.45)' : 'transparent',
                                           borderLeft: '1px solid #E1E6F2'
                                         }}
                                       >
                                         {entered
-                                          ? (maxScore ? `${score} / ${maxScore} (${rec.score_pct}%)` : `${score} (${rec.score_pct}%)`)
-                                          : '—'}
+                                          ? renderStackedScoreCell(score.toLocaleString('en-IN'), rec.score_pct)
+                                          : <span style={{ color: '#94a3b8', fontWeight: '600' }}>—</span>}
                                       </td>
                                     );
                                   })}
-                                  <td style={{ padding: '9px 12px', textAlign: 'right', fontWeight: '800', color: rowHasAny ? '#14245C' : '#94a3b8', backgroundColor: '#F3F5FA', borderLeft: '1px solid #E1E6F2', whiteSpace: 'nowrap' }}>
+                                  <td style={{ padding: '8px 12px', textAlign: 'right', fontWeight: '800', color: rowHasAny ? '#14245C' : '#94a3b8', backgroundColor: '#F3F5FA', borderLeft: '1px solid #E1E6F2' }}>
                                     {rowHasAny
-                                      ? (rowMaxTotal > 0 ? `${rowTotal.toLocaleString('en-IN')} / ${rowMaxTotal.toLocaleString('en-IN')}` : rowTotal.toLocaleString('en-IN'))
+                                      ? renderStackedScoreCell(
+                                        rowMaxTotal > 0
+                                          ? `${rowTotal.toLocaleString('en-IN')} / ${rowMaxTotal.toLocaleString('en-IN')}`
+                                          : rowTotal.toLocaleString('en-IN'),
+                                        rowTotalPct,
+                                        { align: 'right', mainColor: '#14245C' }
+                                      )
                                       : '—'}
                                   </td>
                                 </tr>
@@ -484,44 +545,57 @@ export default function AuditOperationsDashboard({
                             })}
                           </tbody>
                           <tfoot>
-                            <tr style={{ backgroundColor: '#14245C', color: '#ffffff', fontWeight: '800' }}>
-                              <td colSpan={2} style={{ padding: '11px 12px', textAlign: 'left' }}>Total</td>
-                              {(() => {
-                                let grandTotal = 0;
-                                let grandMaxTotal = 0;
-                                const cells = periods.map((p) => {
-                                  let mSum = 0;
-                                  let mMaxSum = 0;
-                                  let mHasAny = false;
-                                  deptList.forEach((dept) => {
-                                    const rec = dept.byPeriod[String(p.id)];
-                                    if (rec && isReportRowEntered(rec)) {
-                                      mSum += Number(rec.total_score || 0);
-                                      const ms = getDepartmentMaxScore(dept.department, rec?.max_score);
-                                      if (ms) mMaxSum += ms;
-                                      mHasAny = true;
-                                    }
-                                  });
-                                  grandTotal += mSum;
-                                  grandMaxTotal += mMaxSum;
-                                  return (
-                                    <td key={`na-tot-${p.id}`} style={{ padding: '11px 12px', textAlign: 'center', color: '#F5A524', borderLeft: '1px solid rgba(255,255,255,0.12)', whiteSpace: 'nowrap' }}>
-                                      {mHasAny
-                                        ? (mMaxSum > 0 ? `${mSum.toLocaleString('en-IN')} / ${mMaxSum.toLocaleString('en-IN')}` : mSum.toLocaleString('en-IN'))
+                            {(() => {
+                              const totalFixedScore = deptList.reduce((acc, dept) => acc + Number(getDepartmentMaxScore(dept.department) || 0), 0);
+                              let grandTotal = 0;
+                              let grandMaxTotal = 0;
+                              const monthTotals = periods.map((p) => {
+                                let mSum = 0;
+                                let mMaxSum = 0;
+                                let mHasAny = false;
+                                deptList.forEach((dept) => {
+                                  const rec = dept.byPeriod[String(p.id)];
+                                  if (rec && isReportRowEntered(rec)) {
+                                    mSum += Number(rec.total_score || 0);
+                                    const ms = getDepartmentMaxScore(dept.department, rec?.max_score);
+                                    if (ms) mMaxSum += ms;
+                                    mHasAny = true;
+                                  }
+                                });
+                                grandTotal += mSum;
+                                grandMaxTotal += mMaxSum;
+                                const mPct = mHasAny && mMaxSum > 0 ? Math.round((mSum / mMaxSum) * 10000) / 100 : null;
+                                return { id: p.id, mSum, mMaxSum, mHasAny, mPct };
+                              });
+                              const grandPct = grandTotal > 0 && grandMaxTotal > 0 ? Math.round((grandTotal / grandMaxTotal) * 10000) / 100 : null;
+
+                              return (
+                                <tr style={{ backgroundColor: '#14245C', color: '#ffffff', fontWeight: '800' }}>
+                                  <td colSpan={2} style={{ padding: '11px 12px', textAlign: 'left' }}>Total</td>
+                                  <td style={{ padding: '11px 10px', textAlign: 'center', color: '#F5A524', borderLeft: '1px solid rgba(255,255,255,0.12)', whiteSpace: 'nowrap' }}>
+                                    {totalFixedScore > 0 ? totalFixedScore.toLocaleString('en-IN') : '—'}
+                                  </td>
+                                  {monthTotals.map((mt) => (
+                                    <td key={`na-tot-${mt.id}`} style={{ padding: '9px 10px', textAlign: 'center', color: '#F5A524', borderLeft: '1px solid rgba(255,255,255,0.12)' }}>
+                                      {mt.mHasAny
+                                        ? renderStackedScoreCell(mt.mSum.toLocaleString('en-IN'), mt.mPct, { mainColor: '#F5A524', darkFooter: true })
                                         : '—'}
                                     </td>
-                                  );
-                                });
-                                cells.push(
-                                  <td key="na-grand-tot" style={{ padding: '11px 12px', textAlign: 'right', color: '#F5A524', backgroundColor: '#10183A', borderLeft: '1px solid rgba(255,255,255,0.15)', whiteSpace: 'nowrap' }}>
+                                  ))}
+                                  <td style={{ padding: '9px 12px', textAlign: 'right', color: '#F5A524', backgroundColor: '#10183A', borderLeft: '1px solid rgba(255,255,255,0.15)' }}>
                                     {grandTotal > 0
-                                      ? (grandMaxTotal > 0 ? `${grandTotal.toLocaleString('en-IN')} / ${grandMaxTotal.toLocaleString('en-IN')}` : grandTotal.toLocaleString('en-IN'))
+                                      ? renderStackedScoreCell(
+                                        grandMaxTotal > 0
+                                          ? `${grandTotal.toLocaleString('en-IN')} / ${grandMaxTotal.toLocaleString('en-IN')}`
+                                          : grandTotal.toLocaleString('en-IN'),
+                                        grandPct,
+                                        { align: 'right', mainColor: '#F5A524', darkFooter: true }
+                                      )
                                       : '—'}
                                   </td>
-                                );
-                                return cells;
-                              })()}
-                            </tr>
+                                </tr>
+                              );
+                            })()}
                           </tfoot>
                         </table>
                       );
@@ -545,8 +619,7 @@ export default function AuditOperationsDashboard({
                             const hasScore = isReportRowEntered(r);
                             const maxScore = getDepartmentMaxScore(r.department, r.max_score);
                             const pctNum = Number(r.score_pct || 0);
-                            const barColor = !hasScore ? '#64748b' : (pctNum >= 90 ? '#0F6B3A' : (pctNum >= 70 ? '#8A4A00' : '#A32626'));
-                            const pillBg = !hasScore ? '#F3F5FA' : (pctNum >= 90 ? '#E4F6EC' : (pctNum >= 70 ? '#FFF1DD' : '#FBE3E3'));
+                            const { color: barColor, bg: pillBg } = getScorePctStyle(pctNum, hasScore);
                             return (
                               <tr key={r.id || i} style={{ borderBottom: '1px solid #E1E6F2' }}>
                                 <td style={{ padding: '9px 8px', textAlign: 'center', fontWeight: '700' }}>{r.s_no || i + 1}</td>
