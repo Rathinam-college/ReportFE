@@ -17,6 +17,18 @@ const SCORE_COLS = [
   { key: 'library', label: 'Library' }
 ];
 
+const normalizeAuditDeptName = (dept) => {
+  const d = String(dept || '').trim();
+  if (!d) return '';
+  if (d === 'RCAS (Chanakya & CV raman block)' || d === 'RGU(Chanakya & CV raman block)') {
+    return 'RGU (Chanakya & CV raman block)';
+  }
+  if (d === 'Hostel - 2' || d === 'Hostel - 2 (Clean 4 U)' || /^Hostel\s*-\s*2\s*\(Divas/i.test(d)) {
+    return 'Hostel - 2 (Divas1&2)';
+  }
+  return d;
+};
+
 const getDepartmentMaxScore = (dept, dbMaxScore = null) => {
   const n = Number(dbMaxScore);
   if (!Number.isNaN(n) && n > 0) return n;
@@ -366,9 +378,8 @@ export default function AuditOperationsDashboard({
                       const allNaRows = filterByDept(summaryData.non_academic_report);
                       const deptMap = new Map();
                       allNaRows.forEach((r) => {
-                        const rawDept = String(r.department || '').trim();
-                        if (!rawDept) return;
-                        const key = rawDept === 'RGU(Chanakya & CV raman block)' ? 'RGU (Chanakya & CV raman block)' : rawDept;
+                        const key = normalizeAuditDeptName(r.department);
+                        if (!key) return;
                         if (!deptMap.has(key)) {
                           deptMap.set(key, {
                             s_no: r.s_no,
@@ -586,7 +597,7 @@ export default function AuditOperationsDashboard({
                       const allSchRows = filterByDept(summaryData.non_academic_schedule);
                       const deptMap = new Map();
                       allSchRows.forEach((r) => {
-                        const key = String(r.department || '').trim();
+                        const key = normalizeAuditDeptName(r.department);
                         if (!key) return;
                         if (!deptMap.has(key)) {
                           deptMap.set(key, {
@@ -595,7 +606,14 @@ export default function AuditOperationsDashboard({
                             byPeriod: {}
                           });
                         }
-                        deptMap.get(key).byPeriod[String(r.period_id)] = r;
+                        const entry = deptMap.get(key);
+                        const pidKey = String(r.period_id);
+                        const prevRec = entry.byPeriod[pidKey];
+                        const hasCur = Boolean(String(r.status || '').trim() || String(r.planned_date || '').trim());
+                        const hasPrev = prevRec && Boolean(String(prevRec.status || '').trim() || String(prevRec.planned_date || '').trim());
+                        if (!prevRec || (hasCur && !hasPrev)) {
+                          entry.byPeriod[pidKey] = r;
+                        }
                       });
                       const deptList = Array.from(deptMap.values()).sort((a, b) => Number(a.s_no || 0) - Number(b.s_no || 0));
 
@@ -1016,12 +1034,21 @@ export default function AuditOperationsDashboard({
                     const allIntRows = filterByDept(summaryData.internal_report);
                     const deptMap = new Map();
                     allIntRows.forEach((r) => {
-                      const key = String(r.department || '').trim();
+                      const key = normalizeAuditDeptName(r.department);
                       if (!key) return;
                       if (!deptMap.has(key)) {
                         deptMap.set(key, { s_no: r.s_no, department: key, byPeriod: {} });
                       }
-                      deptMap.get(key).byPeriod[String(r.period_id)] = r;
+                      const entry = deptMap.get(key);
+                      const pidKey = String(r.period_id);
+                      const prevRec = entry.byPeriod[pidKey];
+                      const curScore = Number(r.total_scores || 0);
+                      const prevScore = prevRec ? Number(prevRec.total_scores || 0) : -1;
+                      const curHasSt = Boolean(String(r.status || '').trim());
+                      const prevHasSt = prevRec && Boolean(String(prevRec.status || '').trim());
+                      if (!prevRec || curScore > prevScore || (curScore === prevScore && curHasSt && !prevHasSt)) {
+                        entry.byPeriod[pidKey] = r;
+                      }
                     });
                     const deptList = Array.from(deptMap.values()).sort((a, b) => Number(a.s_no || 0) - Number(b.s_no || 0));
 
