@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { Calendar } from 'lucide-react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { createPortal } from 'react-dom';
+import { Calendar, CalendarDays, ChevronDown, Check, Lock } from 'lucide-react';
 
 export function extractPeriodYear(period) {
   if (!period) return null;
@@ -53,6 +54,14 @@ export default function YearMonthFilter({
     return activePeriodYear || (years.length > 0 ? years[years.length - 1] : 'all');
   });
 
+  const [openMenu, setOpenMenu] = useState(null); // null | 'year' | 'month'
+  const [hoveredKey, setHoveredKey] = useState(null);
+  const [menuPos, setMenuPos] = useState({ top: 0, left: 0, minWidth: 200, maxHeight: 320 });
+
+  const yearBtnRef = useRef(null);
+  const monthBtnRef = useRef(null);
+  const menuRef = useRef(null);
+
   const syncKey = `${activePeriod ?? ''}|${activePeriodYear ?? ''}`;
   const prevSyncRef = useRef(syncKey);
   useEffect(() => {
@@ -88,6 +97,7 @@ export default function YearMonthFilter({
 
   const handleYearChange = (nextYear) => {
     setSelectedYear(nextYear);
+    setOpenMenu(null);
     if (nextYear === 'all') {
       return;
     }
@@ -99,6 +109,7 @@ export default function YearMonthFilter({
   };
 
   const handleMonthChange = (val) => {
+    setOpenMenu(null);
     if (!val) return;
     if (val === 'all') {
       emitPeriod('all');
@@ -112,160 +123,572 @@ export default function YearMonthFilter({
     emitPeriod(val);
   };
 
-  const handleSelectAllMonths = () => {
-    setSelectedYear('all');
-    emitPeriod('all');
+  const computeMenuPosition = useCallback((kind) => {
+    const el = kind === 'year' ? yearBtnRef.current : monthBtnRef.current;
+    if (!el || typeof window === 'undefined') return;
+    const rect = el.getBoundingClientRect();
+    const minW = Math.max(rect.width, kind === 'year' ? 210 : 270);
+    const spaceBelow = window.innerHeight - rect.bottom - 14;
+    const spaceAbove = rect.top - 14;
+    const openUpward = spaceBelow < 220 && spaceAbove > spaceBelow;
+    const maxH = Math.min(340, Math.max(150, openUpward ? spaceAbove - 8 : spaceBelow - 4));
+    const maxLeft = Math.max(10, window.innerWidth - minW - 12);
+    const left = Math.min(Math.max(10, rect.left), maxLeft);
+
+    setMenuPos({
+      top: openUpward ? Math.max(10, rect.top - maxH - 8) : rect.bottom + 8,
+      left,
+      minWidth: minW,
+      maxHeight: maxH,
+      openUpward,
+      anchorBottom: window.innerHeight - rect.top + 8
+    });
+  }, []);
+
+  const toggleMenu = (kind) => {
+    if (disabled) return;
+    if (openMenu === kind) {
+      setOpenMenu(null);
+      return;
+    }
+    computeMenuPosition(kind);
+    setHoveredKey(null);
+    setOpenMenu(kind);
   };
 
-  const monthSelectValue = isAllMonths
-    ? 'all'
-    : activePeriod !== null && activePeriod !== undefined && filteredPeriods.some((p) => String(p.id) === String(activePeriod))
-      ? String(activePeriod)
-      : (filteredPeriods[0] ? String(filteredPeriods[0].id) : (allowAll ? 'all' : ''));
+  useEffect(() => {
+    if (!openMenu) return;
+
+    const handleDocMouseDown = (e) => {
+      if (
+        yearBtnRef.current?.contains(e.target) ||
+        monthBtnRef.current?.contains(e.target) ||
+        menuRef.current?.contains(e.target)
+      ) {
+        return;
+      }
+      setOpenMenu(null);
+    };
+
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setOpenMenu(null);
+      }
+    };
+
+    const handleViewportChange = (e) => {
+      if (e?.type === 'scroll' && menuRef.current?.contains(e.target)) {
+        return;
+      }
+      computeMenuPosition(openMenu);
+    };
+
+    document.addEventListener('mousedown', handleDocMouseDown);
+    document.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('resize', handleViewportChange);
+    window.addEventListener('scroll', handleViewportChange, true);
+
+    return () => {
+      document.removeEventListener('mousedown', handleDocMouseDown);
+      document.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('resize', handleViewportChange);
+      window.removeEventListener('scroll', handleViewportChange, true);
+    };
+  }, [openMenu, computeMenuPosition]);
+
+  // Display text for YEAR button
+  const selectedYearCount = selectedYear === 'all'
+    ? periods.length
+    : (periods || []).filter((p) => extractPeriodYear(p) === selectedYear).length;
+  const yearDisplayText = selectedYear === 'all'
+    ? 'All Years'
+    : `${selectedYear} (${selectedYearCount} ${selectedYearCount === 1 ? 'month' : 'months'})`;
+
+  // Display text for MONTH button
+  const currentMonthObj = !isAllMonths
+    ? (filteredPeriods.find((p) => String(p.id) === String(activePeriod)) || activePeriodObj || filteredPeriods[0] || null)
+    : null;
+  const monthBaseLabel = isAllMonths
+    ? allLabel
+    : (currentMonthObj?.period_label || currentMonthObj?.label || currentMonthObj?.period_code || (filteredPeriods.length === 0 ? 'No billing periods' : 'Select month'));
+  const monthBadge = currentMonthObj && typeof getPeriodBadge === 'function' ? getPeriodBadge(currentMonthObj) : '';
+  const isMonthLockedBadge = String(monthBadge || '').toLowerCase() === 'locked';
+
+  const yearActive = openMenu === 'year';
+  const monthActive = openMenu === 'month';
 
   return (
     <div style={{
-      display: 'flex',
+      display: 'inline-flex',
       alignItems: 'center',
-      gap: '10px',
+      gap: '12px',
       flexWrap: 'wrap'
     }}>
-      {/* 1. First Select Year */}
-      <div style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: '7px',
-        padding: '4px 10px',
-        borderRadius: '11px',
-        backgroundColor: isDark ? 'rgba(255,255,255,0.12)' : '#F3F5FA',
-        border: isDark ? '1px solid rgba(255,255,255,0.22)' : '1px solid #E1E6F2',
-        minHeight: '38px',
-        boxSizing: 'border-box'
-      }}>
-        <Calendar size={14} color={isDark ? '#F5A524' : '#14245C'} />
+      {/* 1. YEAR Advanced Pill Trigger */}
+      <button
+        ref={yearBtnRef}
+        type="button"
+        disabled={disabled}
+        aria-label="Filter by year"
+        aria-haspopup="listbox"
+        aria-expanded={yearActive}
+        onClick={() => toggleMenu('year')}
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: '10px',
+          padding: '6px 10px 6px 8px',
+          minHeight: '46px',
+          borderRadius: '16px',
+          backgroundColor: '#FFFFFF',
+          border: yearActive
+            ? '1.5px solid #60A5FA'
+            : (isDark ? '1.5px solid rgba(147, 197, 253, 0.85)' : '1.5px solid #BFDBFE'),
+          boxShadow: yearActive
+            ? '0 8px 22px rgba(37, 99, 235, 0.18), 0 0 0 3px rgba(59, 130, 246, 0.12)'
+            : '0 4px 14px rgba(37, 99, 235, 0.08)',
+          cursor: disabled ? 'not-allowed' : 'pointer',
+          opacity: disabled ? 0.6 : 1,
+          transition: 'all 0.18s ease',
+          outline: 'none'
+        }}
+      >
         <span style={{
-          fontSize: '11px',
-          fontWeight: '800',
-          color: isDark ? '#CBD5E1' : '#5A6590',
-          textTransform: 'uppercase',
-          letterSpacing: '0.06em'
+          width: '32px',
+          height: '32px',
+          borderRadius: '10px',
+          backgroundColor: '#DBEAFE',
+          color: '#1D4ED8',
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          flexShrink: 0
         }}>
-          YEAR
+          <Calendar size={17} strokeWidth={2.2} />
         </span>
-        <select
-          aria-label="Filter by year"
-          disabled={disabled}
-          value={selectedYear}
-          onChange={(e) => handleYearChange(e.target.value)}
-          style={{
-            border: isDark ? '1px solid rgba(255,255,255,0.2)' : '1px solid #D5DCEE',
-            borderRadius: '8px',
-            backgroundColor: '#FFFFFF',
-            color: '#14245C',
-            fontSize: '12.5px',
-            fontWeight: '800',
-            padding: '5px 10px',
-            minHeight: '30px',
-            cursor: disabled ? 'not-allowed' : 'pointer',
-            outline: 'none'
-          }}
-        >
-          <option value="all">All Years ({periods.length})</option>
-          {years.map((y) => {
-            const cnt = (periods || []).filter((p) => extractPeriodYear(p) === y).length;
-            return (
-              <option key={y} value={y}>
-                {y} ({cnt} mo)
-              </option>
-            );
-          })}
-        </select>
-      </div>
 
-      {/* 2. After Select Month */}
-      <div style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: '7px',
-        padding: '4px 10px',
-        borderRadius: '11px',
-        backgroundColor: isDark
-          ? 'rgba(245, 165, 36, 0.16)'
-          : (!isAllMonths ? '#14245C' : '#F3F5FA'),
-        border: isDark
-          ? '1px solid rgba(245, 165, 36, 0.45)'
-          : (!isAllMonths ? '1px solid #14245C' : '1px solid #E1E6F2'),
-        minHeight: '38px',
-        boxSizing: 'border-box'
-      }}>
+        <span style={{ width: '1px', height: '24px', backgroundColor: '#E2E8F0', flexShrink: 0 }} />
+
         <span style={{
-          fontSize: '11px',
-          fontWeight: '800',
-          color: isDark ? '#F5A524' : (!isAllMonths ? '#F5A524' : '#5A6590'),
-          textTransform: 'uppercase',
-          letterSpacing: '0.06em'
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'flex-start',
+          gap: '2px',
+          textAlign: 'left',
+          paddingRight: '2px'
         }}>
-          MONTH
-        </span>
-        <select
-          aria-label="Filter by month"
-          disabled={disabled}
-          value={monthSelectValue}
-          onChange={(e) => handleMonthChange(e.target.value)}
-          style={{
-            border: '1px solid rgba(255,255,255,0.2)',
-            borderRadius: '8px',
-            backgroundColor: '#FFFFFF',
-            color: '#14245C',
-            fontSize: '12.5px',
+          <span style={{
+            fontSize: '10px',
             fontWeight: '800',
-            padding: '5px 12px',
-            minHeight: '30px',
-            minWidth: '175px',
-            cursor: disabled ? 'not-allowed' : 'pointer',
-            outline: 'none'
-          }}
-        >
-          {allowAll && <option value="all">{allLabel}</option>}
-          {!allowAll && filteredPeriods.length === 0 && (
-            <option value="">No billing periods</option>
-          )}
-          {filteredPeriods.map((p) => {
-            const baseLabel = p.period_label || p.label || p.period_code || `Month ${p.id}`;
-            const yr = extractPeriodYear(p);
-            const showYrTag = selectedYear === 'all' && yr && !String(baseLabel).includes(yr) && !String(baseLabel).includes(`'${yr.slice(-2)}`);
-            const badge = typeof getPeriodBadge === 'function' ? getPeriodBadge(p) : '';
-            const fullText = `${baseLabel}${showYrTag ? ` (${yr})` : ''}${badge ? ` — ${badge}` : ''}`;
-            return (
-              <option key={p.id} value={String(p.id)}>
-                {fullText}
-              </option>
-            );
-          })}
-        </select>
-      </div>
-
-      {/* Quick All Months Toggle */}
-      {allowAll && (
-        <button
-          type="button"
-          disabled={disabled}
-          onClick={handleSelectAllMonths}
-          style={{
-            minHeight: '38px',
-            padding: '6px 14px',
-            borderRadius: '9999px',
-            fontSize: '12.5px',
-            fontWeight: isAllMonths ? '800' : '700',
-            backgroundColor: isAllMonths ? '#14245C' : '#FFFFFF',
-            color: isAllMonths ? '#FFFFFF' : '#10183A',
-            border: isAllMonths ? '1px solid #14245C' : '1px solid #E1E6F2',
-            cursor: disabled ? 'not-allowed' : 'pointer',
+            color: '#64748B',
+            textTransform: 'uppercase',
+            letterSpacing: '0.08em',
+            lineHeight: 1
+          }}>
+            YEAR
+          </span>
+          <span style={{
+            fontSize: '13.5px',
+            fontWeight: '800',
+            color: '#0F172A',
+            lineHeight: 1.2,
             whiteSpace: 'nowrap'
+          }}>
+            {yearDisplayText}
+          </span>
+        </span>
+
+        <span style={{
+          width: '28px',
+          height: '28px',
+          borderRadius: '9999px',
+          backgroundColor: yearActive ? '#DBEAFE' : '#F1F5F9',
+          color: '#14245C',
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          flexShrink: 0,
+          marginLeft: '2px',
+          transition: 'background-color 0.15s ease'
+        }}>
+          <ChevronDown
+            size={15}
+            strokeWidth={2.4}
+            style={{
+              transform: yearActive ? 'rotate(180deg)' : 'rotate(0deg)',
+              transition: 'transform 0.18s ease'
+            }}
+          />
+        </span>
+      </button>
+
+      {/* 2. MONTH Advanced Pill Trigger */}
+      <button
+        ref={monthBtnRef}
+        type="button"
+        disabled={disabled}
+        aria-label="Filter by month"
+        aria-haspopup="listbox"
+        aria-expanded={monthActive}
+        onClick={() => toggleMenu('month')}
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: '10px',
+          padding: '6px 10px 6px 8px',
+          minHeight: '46px',
+          borderRadius: '16px',
+          backgroundColor: '#FFFFFF',
+          border: monthActive
+            ? '1.5px solid #A78BFA'
+            : (isDark ? '1.5px solid rgba(196, 181, 253, 0.9)' : '1.5px solid #DDD6FE'),
+          boxShadow: monthActive
+            ? '0 8px 22px rgba(109, 40, 217, 0.2), 0 0 0 3px rgba(124, 58, 237, 0.12)'
+            : '0 4px 14px rgba(109, 40, 217, 0.09)',
+          cursor: disabled ? 'not-allowed' : 'pointer',
+          opacity: disabled ? 0.6 : 1,
+          transition: 'all 0.18s ease',
+          outline: 'none'
+        }}
+      >
+        <span style={{
+          width: '32px',
+          height: '32px',
+          borderRadius: '10px',
+          backgroundColor: '#F3E8FF',
+          color: '#6D28D9',
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          flexShrink: 0
+        }}>
+          <CalendarDays size={17} strokeWidth={2.2} />
+        </span>
+
+        <span style={{ width: '1px', height: '24px', backgroundColor: '#E2E8F0', flexShrink: 0 }} />
+
+        <span style={{
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'flex-start',
+          gap: '2px',
+          textAlign: 'left',
+          paddingRight: '2px'
+        }}>
+          <span style={{
+            fontSize: '10px',
+            fontWeight: '800',
+            color: '#64748B',
+            textTransform: 'uppercase',
+            letterSpacing: '0.08em',
+            lineHeight: 1
+          }}>
+            MONTH
+          </span>
+          <span style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px',
+            fontSize: '13.5px',
+            fontWeight: '800',
+            color: '#0F172A',
+            lineHeight: 1.2,
+            whiteSpace: 'nowrap'
+          }}>
+            <span>{monthBaseLabel}</span>
+            {monthBadge && (
+              <span style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '3px',
+                fontSize: '11px',
+                fontWeight: '800',
+                padding: '1px 7px',
+                borderRadius: '9999px',
+                backgroundColor: isMonthLockedBadge ? '#FBE3E3' : '#F3E8FF',
+                color: isMonthLockedBadge ? '#A32626' : '#5B21B6'
+              }}>
+                {isMonthLockedBadge && <Lock size={10} />}
+                <span>{monthBadge}</span>
+              </span>
+            )}
+          </span>
+        </span>
+
+        <span style={{
+          width: '28px',
+          height: '28px',
+          borderRadius: '9999px',
+          backgroundColor: monthActive ? '#EDE9FE' : '#F5F3FF',
+          color: '#5B21B6',
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          flexShrink: 0,
+          marginLeft: '2px',
+          transition: 'background-color 0.15s ease'
+        }}>
+          <ChevronDown
+            size={15}
+            strokeWidth={2.4}
+            style={{
+              transform: monthActive ? 'rotate(180deg)' : 'rotate(0deg)',
+              transition: 'transform 0.18s ease'
+            }}
+          />
+        </span>
+      </button>
+
+      {/* 3. Portal Floating Dropdown Menu */}
+      {openMenu && typeof document !== 'undefined' && createPortal(
+        <div
+          ref={menuRef}
+          role="listbox"
+          aria-label={openMenu === 'year' ? 'Select year' : 'Select month'}
+          style={{
+            position: 'fixed',
+            ...(menuPos.openUpward
+              ? { bottom: `${menuPos.anchorBottom}px` }
+              : { top: `${menuPos.top}px` }),
+            left: `${menuPos.left}px`,
+            minWidth: `${menuPos.minWidth}px`,
+            maxWidth: 'calc(100vw - 24px)',
+            maxHeight: `${menuPos.maxHeight}px`,
+            overflowY: 'auto',
+            zIndex: 9999,
+            backgroundColor: '#FFFFFF',
+            borderRadius: '16px',
+            border: `1.5px solid ${openMenu === 'year' ? '#BFDBFE' : '#DDD6FE'}`,
+            boxShadow: '0 18px 42px rgba(16, 24, 58, 0.16), 0 4px 12px rgba(16, 24, 58, 0.06)',
+            padding: '6px',
+            fontFamily: "'Plus Jakarta Sans', sans-serif"
           }}
         >
-          {allLabel}
-        </button>
+          <div style={{
+            padding: '6px 10px 6px',
+            marginBottom: '4px',
+            borderBottom: '1px solid #F1F5F9',
+            fontSize: '10px',
+            fontWeight: '800',
+            color: '#64748B',
+            textTransform: 'uppercase',
+            letterSpacing: '0.08em',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between'
+          }}>
+            <span>{openMenu === 'year' ? 'Select Year' : 'Select Month'}</span>
+            {openMenu === 'month' && (
+              <span style={{
+                color: '#6D28D9',
+                backgroundColor: '#F3E8FF',
+                padding: '1px 7px',
+                borderRadius: '9999px',
+                fontSize: '10px'
+              }}>
+                {selectedYear === 'all' ? 'All Years' : selectedYear}
+              </span>
+            )}
+          </div>
+
+          {openMenu === 'year' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+              {[
+                { key: 'all', label: 'All Years', meta: `${periods.length} total` },
+                ...years.map((y) => {
+                  const cnt = (periods || []).filter((p) => extractPeriodYear(p) === y).length;
+                  return {
+                    key: y,
+                    label: y,
+                    meta: `${cnt} ${cnt === 1 ? 'month' : 'months'}`
+                  };
+                })
+              ].map((opt) => {
+                const isSel = selectedYear === opt.key;
+                const isHover = hoveredKey === `y-${opt.key}`;
+                return (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    role="option"
+                    aria-selected={isSel}
+                    onMouseEnter={() => setHoveredKey(`y-${opt.key}`)}
+                    onMouseLeave={() => setHoveredKey(null)}
+                    onClick={() => handleYearChange(opt.key)}
+                    style={{
+                      width: '100%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '10px',
+                      padding: '9px 11px',
+                      borderRadius: '11px',
+                      border: 'none',
+                      backgroundColor: isSel ? '#EFF6FF' : (isHover ? '#F8FAFC' : 'transparent'),
+                      color: isSel ? '#1D4ED8' : '#0F172A',
+                      fontSize: '13px',
+                      fontWeight: isSel ? '800' : '700',
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                      transition: 'background-color 0.12s ease'
+                    }}
+                  >
+                    <span>{opt.label}</span>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                      <span style={{
+                        fontSize: '11px',
+                        fontWeight: '700',
+                        padding: '2px 8px',
+                        borderRadius: '9999px',
+                        backgroundColor: isSel ? '#DBEAFE' : '#F1F5F9',
+                        color: isSel ? '#1E40AF' : '#64748B'
+                      }}>
+                        {opt.meta}
+                      </span>
+                      {isSel && <Check size={14} strokeWidth={2.5} color="#1D4ED8" />}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {openMenu === 'month' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+              {allowAll && (() => {
+                const isHover = hoveredKey === 'm-all';
+                return (
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={isAllMonths}
+                    onMouseEnter={() => setHoveredKey('m-all')}
+                    onMouseLeave={() => setHoveredKey(null)}
+                    onClick={() => handleMonthChange('all')}
+                    style={{
+                      width: '100%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '10px',
+                      padding: '9px 11px',
+                      borderRadius: '11px',
+                      border: 'none',
+                      backgroundColor: isAllMonths ? '#F5F3FF' : (isHover ? '#F8FAFC' : 'transparent'),
+                      color: isAllMonths ? '#5B21B6' : '#0F172A',
+                      fontSize: '13px',
+                      fontWeight: isAllMonths ? '800' : '700',
+                      cursor: 'pointer',
+                      textAlign: 'left'
+                    }}
+                  >
+                    <span>{allLabel}</span>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                      <span style={{
+                        fontSize: '11px',
+                        fontWeight: '700',
+                        padding: '2px 8px',
+                        borderRadius: '9999px',
+                        backgroundColor: isAllMonths ? '#EDE9FE' : '#F1F5F9',
+                        color: isAllMonths ? '#6D28D9' : '#64748B'
+                      }}>
+                        Combined
+                      </span>
+                      {isAllMonths && <Check size={14} strokeWidth={2.5} color="#6D28D9" />}
+                    </span>
+                  </button>
+                );
+              })()}
+
+              {filteredPeriods.length === 0 && (
+                <div style={{
+                  padding: '14px 12px',
+                  textAlign: 'center',
+                  fontSize: '12.5px',
+                  fontWeight: '600',
+                  color: '#64748B'
+                }}>
+                  No billing periods available
+                </div>
+              )}
+
+              {filteredPeriods.map((p) => {
+                const isSel = !isAllMonths && String(p.id) === String(activePeriod);
+                const isHover = hoveredKey === `m-${p.id}`;
+                const baseLabel = p.period_label || p.label || p.period_code || `Month ${p.id}`;
+                const yr = extractPeriodYear(p);
+                const showYrTag = selectedYear === 'all' && yr && !String(baseLabel).includes(yr) && !String(baseLabel).includes(`'${yr.slice(-2)}`);
+                const badge = typeof getPeriodBadge === 'function' ? getPeriodBadge(p) : '';
+                const isLocked = String(badge || '').toLowerCase() === 'locked';
+
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    role="option"
+                    aria-selected={isSel}
+                    onMouseEnter={() => setHoveredKey(`m-${p.id}`)}
+                    onMouseLeave={() => setHoveredKey(null)}
+                    onClick={() => handleMonthChange(String(p.id))}
+                    style={{
+                      width: '100%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '10px',
+                      padding: '9px 11px',
+                      borderRadius: '11px',
+                      border: 'none',
+                      backgroundColor: isSel ? '#F5F3FF' : (isHover ? '#F8FAFC' : 'transparent'),
+                      color: isSel ? '#5B21B6' : '#0F172A',
+                      fontSize: '13px',
+                      fontWeight: isSel ? '800' : '700',
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                      transition: 'background-color 0.12s ease'
+                    }}
+                  >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                      <span>{baseLabel}</span>
+                      {showYrTag && (
+                        <span style={{
+                          fontSize: '10.5px',
+                          fontWeight: '700',
+                          color: '#64748B',
+                          backgroundColor: '#F1F5F9',
+                          padding: '1px 6px',
+                          borderRadius: '6px'
+                        }}>
+                          {yr}
+                        </span>
+                      )}
+                    </span>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                      {badge && (
+                        <span style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '3px',
+                          fontSize: '11px',
+                          fontWeight: '700',
+                          padding: '2px 8px',
+                          borderRadius: '9999px',
+                          backgroundColor: isLocked ? '#FBE3E3' : (isSel ? '#EDE9FE' : '#F1F5F9'),
+                          color: isLocked ? '#A32626' : (isSel ? '#6D28D9' : '#334155')
+                        }}>
+                          {isLocked && <Lock size={10} />}
+                          <span>{badge}</span>
+                        </span>
+                      )}
+                      {isSel && <Check size={14} strokeWidth={2.5} color="#6D28D9" />}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>,
+        document.body
       )}
     </div>
   );

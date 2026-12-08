@@ -1,30 +1,23 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { formatINR, formatLakhs, formatPeriodLabel } from '../../../utils/formatters';
 import { Wallet } from 'lucide-react';
-import { CANONICAL_FOOD_BUDGET_HEADS, FOOD_MONTH_COLS } from '../../data_entry/food_budget/FoodBudgetEntrySection';
-
-const mapFoodPeriodToColKey = (pObj) => {
-  if (!pObj) return null;
-  const label = `${pObj.period_code || ''} ${pObj.period_label || ''}`.toLowerCase();
-  if (label.includes('jun') || label.includes('-06')) return 'jun_26_actual';
-  if (label.includes('jul') || label.includes('-07')) return 'jul_26_actual';
-  if (label.includes('aug') || label.includes('-08')) return 'aug_26_actual';
-  if (label.includes('sep') || label.includes('-09')) return 'sep_26_actual';
-  if (label.includes('oct') || label.includes('-10')) return 'oct_26_actual';
-  if (label.includes('nov') || label.includes('-11')) return 'nov_26_actual';
-  if (label.includes('dec') || label.includes('-12')) return 'dec_26_actual';
-  const found = FOOD_MONTH_COLS.find(c => String(c.periodId) === String(pObj.id));
-  if (found) return found.key;
-  return `period_${pObj.id}_actual`;
-};
+import { CANONICAL_FOOD_BUDGET_HEADS, FOOD_MONTH_COLS, mapFoodPeriodToColKey } from '../../data_entry/food_budget/FoodBudgetEntrySection';
 
 const getFoodMonthVal = (row, col) => {
   if (!row || !col) return 0;
+  let mActuals = row.monthly_actuals;
+  if (typeof mActuals === 'string') {
+    try {
+      mActuals = JSON.parse(mActuals);
+    } catch {
+      mActuals = null;
+    }
+  }
+  if (mActuals && col.periodId && mActuals[String(col.periodId)] !== undefined && mActuals[String(col.periodId)] !== null) {
+    return Number(mActuals[String(col.periodId)]) || 0;
+  }
   if (row[col.key] !== undefined && row[col.key] !== null) {
     return Number(row[col.key]) || 0;
-  }
-  if (row.monthly_actuals && col.periodId && row.monthly_actuals[String(col.periodId)] !== undefined) {
-    return Number(row.monthly_actuals[String(col.periodId)]) || 0;
   }
   return 0;
 };

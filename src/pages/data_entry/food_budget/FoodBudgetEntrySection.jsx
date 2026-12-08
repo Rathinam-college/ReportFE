@@ -1,9 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { formatINR, formatLakhs } from '../../../utils/formatters';
+import { formatINR, formatLakhs, formatPeriodLabel } from '../../../utils/formatters';
 import { 
   Save, RefreshCw, Plus, CheckCircle2, AlertTriangle, 
-  Wallet, Layers, Sparkles, TrendingUp, Table, Check, 
-  ArrowUpRight, ArrowDownRight, Edit2, X, Calculator, ShieldCheck
+  Wallet, X
 } from 'lucide-react';
 
 export const CANONICAL_FOOD_BUDGET_HEADS = [
@@ -24,6 +23,35 @@ export const FOOD_MONTH_COLS = [
   { key: 'sep_26_actual', label: "Sept'26", periodId: '19' },
   { key: 'oct_26_actual', label: "Oct'26", periodId: '311' }
 ];
+
+export const mapFoodPeriodToColKey = (pObj) => {
+  if (!pObj) return null;
+  const found = FOOD_MONTH_COLS.find((c) => String(c.periodId) === String(pObj.id));
+  if (found) return found.key;
+  const code = String(pObj.period_code || '').trim();
+  const label = String(pObj.period_label || '').toLowerCase();
+  if (code === '2026-06' || (label.includes('jun') && label.includes('26'))) return 'jun_26_actual';
+  if (code === '2026-07' || (label.includes('jul') && label.includes('26'))) return 'jul_26_actual';
+  if (code === '2026-08' || (label.includes('aug') && label.includes('26'))) return 'aug_26_actual';
+  if (code === '2026-09' || (label.includes('sep') && label.includes('26'))) return 'sep_26_actual';
+  if (code === '2026-10' || (label.includes('oct') && label.includes('26'))) return 'oct_26_actual';
+  if (code === '2026-11' || (label.includes('nov') && label.includes('26'))) return 'nov_26_actual';
+  if (code === '2026-12' || (label.includes('dec') && label.includes('26'))) return 'dec_26_actual';
+  return `period_${pObj.id}_actual`;
+};
+
+const parseMonthlyActuals = (raw) => {
+  if (!raw) return {};
+  if (typeof raw === 'string') {
+    try {
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+  return typeof raw === 'object' ? raw : {};
+};
 
 export default function FoodBudgetEntrySection({
   periods = [],
@@ -82,17 +110,40 @@ export default function FoodBudgetEntrySection({
     setIsDirty(true);
   };
 
-  // Helper to get effective value
-  const getValue = (item, field) => {
-    if (draftEdits[item.budget_head] && draftEdits[item.budget_head][field] !== undefined) {
-      return draftEdits[item.budget_head][field];
+  // Dynamic month columns derived from live Food billing periods
+  const monthCols = useMemo(() => {
+    if (periods && periods.length > 0) {
+      return periods.map((p) => ({
+        key: mapFoodPeriodToColKey(p),
+        label: formatPeriodLabel(p) || p.period_label || p.period_code || `Month ${p.id}`,
+        periodId: String(p.id)
+      }));
     }
-    return item[field] !== undefined ? item[field] : 0;
+    return FOOD_MONTH_COLS;
+  }, [periods]);
+
+  // Helper to get effective value (scalar field or month column object)
+  const getValue = (item, fieldOrCol) => {
+    if (typeof fieldOrCol === 'object' && fieldOrCol !== null) {
+      const col = fieldOrCol;
+      if (draftEdits[item.budget_head] && draftEdits[item.budget_head][col.key] !== undefined) {
+        return draftEdits[item.budget_head][col.key];
+      }
+      const mActuals = parseMonthlyActuals(item.monthly_actuals);
+      if (col.periodId && mActuals[String(col.periodId)] !== undefined && mActuals[String(col.periodId)] !== null) {
+        return mActuals[String(col.periodId)];
+      }
+      return item[col.key] !== undefined && item[col.key] !== null ? item[col.key] : 0;
+    }
+    if (draftEdits[item.budget_head] && draftEdits[item.budget_head][fieldOrCol] !== undefined) {
+      return draftEdits[item.budget_head][fieldOrCol];
+    }
+    return item[fieldOrCol] !== undefined && item[fieldOrCol] !== null ? item[fieldOrCol] : 0;
   };
 
   // Calculate row total actual spend
   const getRowSpent = (item) => {
-    return FOOD_MONTH_COLS.reduce((sum, col) => sum + (Number(getValue(item, col.key)) || 0), 0);
+    return monthCols.reduce((sum, col) => sum + (Number(getValue(item, col)) || 0), 0);
   };
 
   // 3. Save all changes to PostgreSQL
@@ -101,21 +152,43 @@ export default function FoodBudgetEntrySection({
       setSaving(true);
       setMessage(null);
 
+      const SQL_MONTH_KEYS = [
+        'jun_26_actual',
+        'jul_26_actual',
+        'aug_26_actual',
+        'sep_26_actual',
+        'oct_26_actual',
+        'nov_26_actual',
+        'dec_26_actual'
+      ];
+
       const payloadItems = budgetItems.map(item => {
         const edits = draftEdits[item.budget_head] || {};
         const merged = { ...item, ...edits };
-        return {
+        const nextMonthlyActuals = { ...parseMonthlyActuals(item.monthly_actuals) };
+
+        monthCols.forEach((col) => {
+          if (col.periodId) {
+            nextMonthlyActuals[String(col.periodId)] = Number(getValue(item, col)) || 0;
+          }
+        });
+
+        const payloadItem = {
           s_no: merged.s_no,
           budget_head: merged.budget_head,
           sanctioned_amount: Number(merged.sanctioned_amount) || 0,
           month_limit: Number(merged.month_limit) || 0,
-          jun_26_actual: Number(merged.jun_26_actual) || 0,
-          jul_26_actual: Number(merged.jul_26_actual) || 0,
-          aug_26_actual: Number(merged.aug_26_actual) || 0,
-          sep_26_actual: Number(merged.sep_26_actual) || 0,
-          oct_26_actual: Number(merged.oct_26_actual) || 0,
-          monthly_actuals: merged.monthly_actuals || {}
+          monthly_actuals: nextMonthlyActuals
         };
+
+        SQL_MONTH_KEYS.forEach((sqlKey) => {
+          const matchingCol = monthCols.find((c) => c.key === sqlKey);
+          payloadItem[sqlKey] = matchingCol
+            ? (Number(getValue(item, matchingCol)) || 0)
+            : (Number(merged[sqlKey]) || 0);
+        });
+
+        return payloadItem;
       });
 
       const res = await fetch('/api/food/budget-tracking', {
@@ -177,7 +250,10 @@ export default function FoodBudgetEntrySection({
       jul_26_actual: 0,
       aug_26_actual: 0,
       sep_26_actual: 0,
-      oct_26_actual: 0
+      oct_26_actual: 0,
+      nov_26_actual: 0,
+      dec_26_actual: 0,
+      monthly_actuals: {}
     };
 
     setBudgetItems(prev => [...prev, newHead]);
@@ -203,7 +279,7 @@ export default function FoodBudgetEntrySection({
 
   const totalActualSpent = useMemo(() => {
     return budgetItems.reduce((acc, it) => acc + getRowSpent(it), 0);
-  }, [budgetItems, draftEdits]);
+  }, [budgetItems, draftEdits, monthCols]);
 
   const totalBalance = totalSanctioned - totalActualSpent;
   const overallUtilPercent = totalSanctioned > 0 ? ((totalActualSpent / totalSanctioned) * 100).toFixed(1) : 0;
@@ -211,11 +287,11 @@ export default function FoodBudgetEntrySection({
   // Monthly totals across heads
   const monthlyTotals = useMemo(() => {
     const res = {};
-    FOOD_MONTH_COLS.forEach(col => {
-      res[col.key] = budgetItems.reduce((sum, it) => sum + (Number(getValue(it, col.key)) || 0), 0);
+    monthCols.forEach(col => {
+      res[col.key] = budgetItems.reduce((sum, it) => sum + (Number(getValue(it, col)) || 0), 0);
     });
     return res;
-  }, [budgetItems, draftEdits]);
+  }, [budgetItems, draftEdits, monthCols]);
 
   return (
     <div style={{
@@ -440,7 +516,7 @@ export default function FoodBudgetEntrySection({
             {formatINR(totalActualSpent)}
           </div>
           <span style={{ fontSize: '11px', color: '#64748b' }}>
-            Across 5 cycles ({overallUtilPercent}% of budget)
+            Across {monthCols.length} {monthCols.length === 1 ? 'cycle' : 'cycles'} ({overallUtilPercent}% of budget)
           </span>
         </div>
 
@@ -479,7 +555,7 @@ export default function FoodBudgetEntrySection({
               <th style={{ padding: '12px 14px', minWidth: '160px', textAlign: 'right' }}>Sanctioned Budget (₹)</th>
 
               {/* Monthly Actuals Columns */}
-              {FOOD_MONTH_COLS.map(col => {
+              {monthCols.map(col => {
                 const isFocus = String(editingPeriodId) === String(col.periodId);
                 return (
                   <th key={col.key} style={{
@@ -566,8 +642,8 @@ export default function FoodBudgetEntrySection({
 
 
                   {/* Monthly Actual Inputs */}
-                  {FOOD_MONTH_COLS.map(col => {
-                    const cellVal = Number(getValue(item, col.key)) || 0;
+                  {monthCols.map(col => {
+                    const cellVal = Number(getValue(item, col)) || 0;
                     const isFocus = String(editingPeriodId) === String(col.periodId);
                     return (
                       <td key={col.key} style={{ padding: '8px 10px', textAlign: 'right', backgroundColor: isFocus ? '#EAF0FF' : 'transparent' }}>
@@ -642,7 +718,7 @@ export default function FoodBudgetEntrySection({
                 {formatINR(totalSanctioned)}
               </td>
 
-              {FOOD_MONTH_COLS.map(col => (
+              {monthCols.map(col => (
                 <td key={col.key} style={{ padding: '12px 14px', textAlign: 'right', fontSize: '12.5px' }} className="currency-font">
                   {formatINR(monthlyTotals[col.key] || 0)}
                 </td>
