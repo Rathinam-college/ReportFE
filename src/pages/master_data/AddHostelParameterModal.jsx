@@ -12,6 +12,7 @@ export default function AddHostelParameterModal({
     'Maintenance & Quality Tickets',
     'Utilities & Operational Expenses',
     'Budget & Financial Balance',
+    'Income',
     'Per Student & Area Metrics',
     'Water & Utilities Deep Dive',
     'Custom Parameters'

@@ -17,7 +17,8 @@ import {
 const SECTION_TABS = [
   { id: 'all', num: 1, label: 'All Sections' },
   { id: 'daily_institute', num: 2, label: 'Daily institute occupancy' },
-  { id: 'multi_month', num: 3, label: 'Multi-month ledger' }
+  { id: 'multi_month', num: 3, label: 'Multi-month ledger' },
+  { id: 'income', num: 4, label: 'Income & Fee Collection' }
 ];
 
 export default function HostelSpreadsheetEntry({
@@ -208,6 +209,12 @@ export default function HostelSpreadsheetEntry({
     }
     const balance = (approved_budget > 0 || cumulative_budget_spent > 0) ? (approved_budget - cumulative_budget_spent) : 0;
 
+    // 11B. Income (Demand / Paid / Unpaid)
+    const income_demand = num(d.income_demand, 0);
+    const income_paid = num(d.income_paid, 0);
+    const hasExplicitUnpaid = d.income_unpaid !== undefined && d.income_unpaid !== null && String(d.income_unpaid).trim() !== '';
+    const income_unpaid = hasExplicitUnpaid ? num(d.income_unpaid, 0) : Math.max(0, income_demand - income_paid);
+
     // 12. Area & Per Student Metrics
     const sq_feet = num(d.sq_feet, 0);
     const per_student_cost_month = total_occupied > 0 ? Math.round(expenses_occurred / total_occupied) : (students_total > 0 ? Math.round(expenses_occurred / students_total) : 0);
@@ -248,6 +255,7 @@ export default function HostelSpreadsheetEntry({
       quality_issues_received, quality_issues_closed, quality_issues_open, incidents_count,
       power_units, power_cost, water_purchase_cost, maintenance_expenses, expenses_occurred,
       approved_budget, cumulative_budget_spent, balance,
+      income_demand, income_paid, income_unpaid,
       budget_heads_breakdown, budget_heads_total, activeMonthCol,
       budget_heads_sanctioned, budget_heads_limit,
       total_sanctioned_budget, total_month_limit,
@@ -261,6 +269,37 @@ export default function HostelSpreadsheetEntry({
 
   const handleValChange = (field, val) => {
     handleHostelCensusChange?.(field, val, editingPeriodId);
+  };
+
+  const handleIncomeFieldChange = (field, rawVal) => {
+    if (field === 'income_unpaid') {
+      handleHostelCensusChange?.('income_unpaid', rawVal, editingPeriodId);
+      return;
+    }
+    const currDem = num(currData.income_demand, 0);
+    const currPd = num(currData.income_paid, 0);
+    const prevAutoUnpaid = Math.max(0, currDem - currPd);
+    const currUnpRaw = currData.income_unpaid;
+    const isAutoSynced =
+      currUnpRaw === undefined ||
+      currUnpRaw === null ||
+      String(currUnpRaw).trim() === '' ||
+      Math.abs(num(currUnpRaw, 0) - prevAutoUnpaid) < 0.01;
+
+    const nextDemand = field === 'income_demand' ? num(rawVal, 0) : currDem;
+    const nextPaid = field === 'income_paid' ? num(rawVal, 0) : currPd;
+    if (isAutoSynced) {
+      handleHostelCensusChange?.(
+        {
+          [field]: rawVal,
+          income_unpaid: Math.max(0, Math.round((nextDemand - nextPaid) * 100) / 100)
+        },
+        null,
+        editingPeriodId
+      );
+    } else {
+      handleHostelCensusChange?.(field, rawVal, editingPeriodId);
+    }
   };
 
   // Save current month to PostgreSQL backend
@@ -367,6 +406,7 @@ export default function HostelSpreadsheetEntry({
     'maintenance & quality tickets',
     'utilities & operational expenses',
     'budget & financial balance',
+    'income',
     'per student & area metrics',
     'water & utilities deep dive'
   ];
@@ -523,6 +563,160 @@ export default function HostelSpreadsheetEntry({
   const activeBannerMsg = localMessage || entryMessage;
   const isSavedFlag = activeBannerMsg?.type === 'success';
   const activePeriodLabel = activePeriodObj?.period_label || 'Selected Month';
+
+  const renderIncomeLedgerRows = (prefix = '') => (
+    <>
+      <tr>
+        <td className="hostel-sticky-col" style={{ fontWeight: '800', color: '#1D4ED8', backgroundColor: '#EFF6FF' }}>{prefix}Demand</td>
+        {periods.map((p) => {
+          const d = hostelCensusDraft[String(p.id)] || {};
+          const val = num(d.income_demand, 0);
+          const isSel = String(p.id) === currPeriodIdStr;
+          return (
+            <td key={p.id} className="num-col currency-font" style={{ fontWeight: '700', backgroundColor: isSel ? '#EAF0FF' : undefined, color: val > 0 ? '#1D4ED8' : '#5A6590' }}>
+              {val > 0 ? formatINR(val) : '—'}
+            </td>
+          );
+        })}
+      </tr>
+      <tr className="hostel-row--good">
+        <td className="hostel-sticky-col" style={{ fontWeight: '800', color: '#0F6B3A', backgroundColor: '#E4F6EC' }}>{prefix}Paid</td>
+        {periods.map((p) => {
+          const d = hostelCensusDraft[String(p.id)] || {};
+          const val = num(d.income_paid, 0);
+          const isSel = String(p.id) === currPeriodIdStr;
+          return (
+            <td key={p.id} className="num-col currency-font" style={{ fontWeight: '800', color: '#0F6B3A', backgroundColor: isSel ? '#DCE7FF' : undefined }}>
+              {val > 0 ? formatINR(val) : '—'}
+            </td>
+          );
+        })}
+      </tr>
+      <tr>
+        <td className="hostel-sticky-col" style={{ fontWeight: '800', color: '#A32626', backgroundColor: '#FEF2F2' }}>{prefix}Unpaid</td>
+        {periods.map((p) => {
+          const d = hostelCensusDraft[String(p.id)] || {};
+          const dem = num(d.income_demand, 0);
+          const pd = num(d.income_paid, 0);
+          const unp = d.income_unpaid !== undefined && d.income_unpaid !== null && String(d.income_unpaid).trim() !== ''
+            ? num(d.income_unpaid, 0)
+            : Math.max(0, dem - pd);
+          const hasVal = dem > 0 || pd > 0 || unp > 0;
+          const isSel = String(p.id) === currPeriodIdStr;
+          return (
+            <td key={p.id} className="num-col currency-font" style={{ fontWeight: '700', color: unp > 0 ? '#A32626' : '#5A6590', backgroundColor: isSel ? '#EAF0FF' : undefined }}>
+              {hasVal ? formatINR(unp) : '—'}
+            </td>
+          );
+        })}
+      </tr>
+    </>
+  );
+
+  const renderIncomeEntryCard = () => {
+    if (!isParamActive('income_demand') && !isParamActive('income_paid') && !isParamActive('income_unpaid')) {
+      return null;
+    }
+    return (
+      <div className="hostel-section-card">
+        <div className="hostel-section-header hostel-section-header--blue">
+          <div>
+            <h2 className="hostel-section-title">Income &amp; Fee Collection</h2>
+            <p className="hostel-section-subtitle">
+              Monthly hostel fee demand, paid collection &amp; unpaid balance ({activePeriodLabel})
+            </p>
+          </div>
+          <span style={{
+            fontSize: '11.5px',
+            fontWeight: '800',
+            padding: '4px 10px',
+            borderRadius: '9999px',
+            backgroundColor: '#ECFDF5',
+            color: '#047857'
+          }}>
+            Collected: {metrics.income_demand > 0 ? ((metrics.income_paid / metrics.income_demand) * 100).toFixed(1) : '0.0'}%
+          </span>
+        </div>
+        <div className="hostel-table-wrap">
+          <table className="hostel-table">
+            <thead>
+              <tr>
+                <th className="center-col" style={{ width: '60px' }}>S.No</th>
+                <th style={{ minWidth: '300px' }}>Parameter</th>
+                <th className="num-col" style={{ width: '210px' }}>Amount (₹)</th>
+                <th style={{ minWidth: '240px' }}>Remark</th>
+              </tr>
+            </thead>
+            <tbody>
+              {isParamActive('income_demand') && (
+                <tr>
+                  <td className="center-col" style={{ fontWeight: '700' }}>{getParamSNo('income_demand', '48')}</td>
+                  <td style={{ fontWeight: '800', color: '#1D4ED8' }}>{getParamName('income_demand', 'Demand')}</td>
+                  <td>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={currData.income_demand ?? ''}
+                      onChange={(e) => handleIncomeFieldChange('income_demand', e.target.value)}
+                      disabled={isClosed}
+                      placeholder="0"
+                      className="hostel-input currency-font"
+                    />
+                  </td>
+                  {renderRemarkCell('income_demand', 'Demand')}
+                </tr>
+              )}
+
+              {isParamActive('income_paid') && (
+                <tr className="hostel-row--good">
+                  <td className="center-col" style={{ fontWeight: '700' }}>{getParamSNo('income_paid', '49')}</td>
+                  <td style={{ fontWeight: '800', color: '#0F6B3A' }}>{getParamName('income_paid', 'Paid')}</td>
+                  <td>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={currData.income_paid ?? ''}
+                      onChange={(e) => handleIncomeFieldChange('income_paid', e.target.value)}
+                      disabled={isClosed}
+                      placeholder="0"
+                      className="hostel-input currency-font"
+                    />
+                  </td>
+                  {renderRemarkCell('income_paid', 'Paid')}
+                </tr>
+              )}
+
+              {isParamActive('income_unpaid') && (
+                <tr className={metrics.income_unpaid > 0 ? 'hostel-row--bad' : ''}>
+                  <td className="center-col" style={{ fontWeight: '700' }}>{getParamSNo('income_unpaid', '50')}</td>
+                  <td style={{ fontWeight: '800', color: metrics.income_unpaid > 0 ? '#A32626' : '#14245C' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <span>{getParamName('income_unpaid', 'Unpaid')}</span>
+                      <span className="hostel-fx-tag">fx</span>
+                    </div>
+                  </td>
+                  <td>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={currData.income_unpaid ?? metrics.income_unpaid}
+                      onChange={(e) => handleIncomeFieldChange('income_unpaid', e.target.value)}
+                      disabled={isClosed}
+                      placeholder="0"
+                      className="hostel-input currency-font"
+                    />
+                  </td>
+                  {renderRemarkCell('income_unpaid', 'Unpaid')}
+                </tr>
+              )}
+
+              {renderCustomParamsForSection('Income', 'single')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  };
 
   return (
     <div className="hostel-entry-shell">
@@ -1539,6 +1733,9 @@ export default function HostelSpreadsheetEntry({
               </div>
             </div>
 
+            {/* 4B. Hostel Income (Demand / Paid / Unpaid — Connected to Master Data) */}
+            {renderIncomeEntryCard()}
+
             {/* 9 Official Hostel Budget Heads Ledger */}
             <div className="hostel-section-card">
               <div className="hostel-section-header hostel-section-header--green">
@@ -1852,8 +2049,52 @@ export default function HostelSpreadsheetEntry({
                       );
                     })}
                   </tr>
+
+                  {renderIncomeLedgerRows('Income — ')}
                 </tbody>
               </table>
+            </div>
+          </div>
+        )}
+
+        {/* ================================================================= */}
+        {/* TAB 4: HOSTEL INCOME (DEMAND / PAID / UNPAID)                     */}
+        {/* ================================================================= */}
+        {activeView === 'income' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+            {renderIncomeEntryCard()}
+
+            <div className="hostel-section-card">
+              <div className="hostel-section-header hostel-section-header--green">
+                <div>
+                  <h2 className="hostel-section-title">Monthly Income &amp; Fee Collection History</h2>
+                  <p className="hostel-section-subtitle">
+                    Month-by-month Demand, Paid &amp; Unpaid comparison across all cycles · Click a month above to edit
+                  </p>
+                </div>
+              </div>
+              <div className="hostel-table-wrap">
+                <table className="hostel-table">
+                  <thead>
+                    <tr>
+                      <th className="hostel-sticky-col" style={{ minWidth: '180px' }}>Income Parameter</th>
+                      {periods.map((p) => (
+                        <th
+                          key={p.id}
+                          className={`num-col ${String(p.id) === currPeriodIdStr ? 'hostel-col--selected' : ''}`}
+                          style={{ minWidth: '110px', cursor: 'pointer' }}
+                          onClick={() => setEditingPeriodId?.(p.id)}
+                        >
+                          {p.period_label}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {renderIncomeLedgerRows('')}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         )}

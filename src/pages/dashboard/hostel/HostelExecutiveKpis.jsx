@@ -109,6 +109,23 @@ export default function HostelExecutiveKpis({
 
   const costPerStudentDay = costPerStudentMonth > 0 ? (costPerStudentMonth / 30) : 0;
 
+  const totalIncomeDemandAll = allMonthsCensusList.reduce((acc, c) => acc + num(c?.income_demand, 0), 0);
+  const totalIncomePaidAll = allMonthsCensusList.reduce((acc, c) => acc + num(c?.income_paid, 0), 0);
+  const totalIncomeUnpaidAll = allMonthsCensusList.reduce((acc, c) => {
+    const d = num(c?.income_demand, 0);
+    const p = num(c?.income_paid, 0);
+    const hasExp = c && c.income_unpaid !== undefined && c.income_unpaid !== null && String(c.income_unpaid).trim() !== '';
+    return acc + (hasExp ? num(c.income_unpaid, 0) : Math.max(0, d - p));
+  }, 0);
+  const displayIncomeDemand = isAllMonths ? totalIncomeDemandAll : num(census.income_demand, 0);
+  const displayIncomePaid = isAllMonths ? totalIncomePaidAll : num(census.income_paid, 0);
+  const displayIncomeUnpaid = isAllMonths
+    ? totalIncomeUnpaidAll
+    : (census.income_unpaid !== undefined && census.income_unpaid !== null && String(census.income_unpaid).trim() !== ''
+      ? num(census.income_unpaid, 0)
+      : Math.max(0, num(census.income_demand, 0) - num(census.income_paid, 0)));
+  const displayIncomePct = displayIncomeDemand > 0 ? ((displayIncomePaid / displayIncomeDemand) * 100).toFixed(1) : '0.0';
+
   const kpis = [
     ...(!isAllMonths ? [
       {
@@ -214,6 +231,17 @@ export default function HostelExecutiveKpis({
       color: '#475569',
       bg: '#f8fafc',
       border: '#e2e8f0'
+    },
+    {
+      label: isAllMonths ? 'Income & Fee Collection (All Months)' : 'Income & Fee Collection',
+      value: displayIncomePaid > 0 ? formatINR(displayIncomePaid) : (displayIncomeDemand > 0 ? '₹0' : '—'),
+      sub: displayIncomeDemand > 0
+        ? `Demand: ${formatINR(displayIncomeDemand)} · Unpaid: ${formatINR(displayIncomeUnpaid)} (${displayIncomePct}%)`
+        : 'Enter Demand / Paid / Unpaid in Data Entry',
+      icon: IndianRupee,
+      color: '#059669',
+      bg: '#ecfdf5',
+      border: '#a7f3d0'
     }
   ];
 

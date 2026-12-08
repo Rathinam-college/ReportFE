@@ -8,9 +8,17 @@ export default function BreadcrumbHeader({
   activePeriodObj
 }) {
   const getSubLabel = (tab) => {
-    if (tab === 'food') return 'Food';
-    if (tab === 'hostel') return 'Hostel';
-    return 'Transport';
+    const labels = {
+      food: 'Food',
+      hostel: 'Hostel',
+      transport: 'Transport',
+      audit: 'Non-academic Audit',
+      purchase: 'Purchase',
+      store: 'Store',
+      asset_audit: 'Asset Audit',
+      cctv: 'CCTV'
+    };
+    return labels[tab] || 'Transport';
   };
 
   return (

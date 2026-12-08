@@ -9,6 +9,7 @@ import { getBudgetMonthCol } from '../../../utils/hostelBudgetConstants';
 import HostelExecutiveKpis from './HostelExecutiveKpis';
 import HostelCapacityOccupancySection from './HostelCapacityOccupancySection';
 import HostelExpensesBudgetSection from './HostelExpensesBudgetSection';
+import HostelIncomeSection from './HostelIncomeSection';
 import HostelPowerWaterSection from './HostelPowerWaterSection';
 import HostelReportsModal from './HostelReportsModal';
 import HostelDashboardCensusView from '../HostelDashboardCensusView';
@@ -346,6 +347,17 @@ export default function HostelOperationsDashboard({
             trackingViewMode={budgetViewMode}
             onTrackingViewModeChange={setBudgetViewMode}
             hideTopToggles={true}
+          />
+
+          {/* 2A-0. HOSTEL INCOME (DEMAND / PAID / UNPAID) */}
+          <HostelIncomeSection
+            census={activeCensus}
+            prevCensus={prevCensus}
+            allCensusMap={hostelCensusMap}
+            periods={effectivePeriods}
+            activePeriod={activePeriod}
+            activePeriodLabel={activePeriodObj?.period_label || ''}
+            onPeriodSelect={(pid) => setActivePeriod && setActivePeriod(String(pid))}
           />
 
           {/* 2A. POWER & WATER CONSUMPTION CARD + MONTH-BY-MONTH / SINGLE-MONTH MODAL */}
