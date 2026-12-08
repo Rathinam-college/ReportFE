@@ -170,6 +170,10 @@ export default function HostelCapacityOccupancySection({
       const gOcc = num(c.total_occupied_girls, gStudents + gStaff);
       const bPct = bCap > 0 ? (bOcc / bCap) * 100 : (bOcc > 0 ? 100 : 0);
       const gPct = gCap > 0 ? (gOcc / gCap) * 100 : (gOcc > 0 ? 100 : 0);
+      const bStudPct = bCap > 0 ? (bStudents / bCap) * 100 : 0;
+      const gStudPct = gCap > 0 ? (gStudents / gCap) * 100 : 0;
+      const bStaffPct = bCap > 0 ? (bStaff / bCap) * 100 : 0;
+      const gStaffPct = gCap > 0 ? (gStaff / gCap) * 100 : 0;
       return {
         id: p.id,
         label: formatPeriodLabel(p),
@@ -183,6 +187,10 @@ export default function HostelCapacityOccupancySection({
         girlsStudents: gStudents,
         boysStaff: bStaff,
         girlsStaff: gStaff,
+        boysStudentsPct: Number(bStudPct.toFixed(1)),
+        girlsStudentsPct: Number(gStudPct.toFixed(1)),
+        boysStaffPct: Number(bStaffPct.toFixed(1)),
+        girlsStaffPct: Number(gStaffPct.toFixed(1)),
         boysCap: bCap,
         girlsCap: gCap,
         boysPct: Number(bPct.toFixed(1)),
@@ -1198,17 +1206,17 @@ export default function HostelCapacityOccupancySection({
               const minVal = 0;
               const spanVal = Math.max(maxVal * 1.15, 100);
 
-              const makePts = (getter) => trendData.map((d, i) => {
+              const makePts = (getter, pctGetter) => trendData.map((d, i) => {
                 const x = padLeft + (i / Math.max(1, trendData.length - 1)) * chartW;
                 const val = getter(d);
                 const y = padTop + chartH - ((val - minVal) / spanVal) * chartH;
-                return { ...d, x, y, val };
+                return { ...d, x, y, val, pctVal: pctGetter(d) };
               });
 
-              const bStudPts = makePts((d) => d.boysStudents);
-              const gStudPts = makePts((d) => d.girlsStudents);
-              const bStaffPts = makePts((d) => d.boysStaff);
-              const gStaffPts = makePts((d) => d.girlsStaff);
+              const bStudPts = makePts((d) => d.boysStudents, (d) => d.boysStudentsPct);
+              const gStudPts = makePts((d) => d.girlsStudents, (d) => d.girlsStudentsPct);
+              const bStaffPts = makePts((d) => d.boysStaff, (d) => d.boysStaffPct);
+              const gStaffPts = makePts((d) => d.girlsStaff, (d) => d.girlsStaffPct);
 
               const bStudPaths = buildSmooth(bStudPts);
               const gStudPaths = buildSmooth(gStudPts);
@@ -1258,31 +1266,43 @@ export default function HostelCapacityOccupancySection({
                     return (
                       <g key={d.id || idx} style={{ cursor: 'pointer' }} onClick={() => onPeriodSelect && onPeriodSelect(d.id)}>
                         <g>
-                          <title>{`${d.label} Boys Student: ${bsPt.val.toLocaleString('en-IN')}`}</title>
+                          <title>{`${d.label} Boys Student: ${bsPt.val.toLocaleString('en-IN')} (${bsPt.pctVal}%)`}</title>
                           <circle cx={bsPt.x} cy={bsPt.y} r={isSelected ? 5 : 3.5} fill={isSelected ? '#1d4ed8' : '#ffffff'} stroke="#2563eb" strokeWidth={isSelected ? 2.8 : 2} />
-                          <text x={bsPt.x} y={bsPt.y - 8} textAnchor="middle" fontSize="9" fontWeight="800" fill="#1e3a8a">
+                          <text x={bsPt.x} y={bsPt.y - 17} textAnchor="middle" fontSize="9" fontWeight="800" fill="#1e3a8a">
                             {bsPt.val.toLocaleString('en-IN')}
                           </text>
+                          <text x={bsPt.x} y={bsPt.y - 7} textAnchor="middle" fontSize="8" fontWeight="700" fill="#2563eb">
+                            {bsPt.pctVal}%
+                          </text>
                         </g>
                         <g>
-                          <title>{`${d.label} Girls Student: ${gsPt.val.toLocaleString('en-IN')}`}</title>
+                          <title>{`${d.label} Girls Student: ${gsPt.val.toLocaleString('en-IN')} (${gsPt.pctVal}%)`}</title>
                           <circle cx={gsPt.x} cy={gsPt.y} r={isSelected ? 5 : 3.5} fill={isSelected ? '#be185d' : '#ffffff'} stroke="#db2777" strokeWidth={isSelected ? 2.8 : 2} />
-                          <text x={gsPt.x} y={gsPt.y - 8} textAnchor="middle" fontSize="9" fontWeight="800" fill="#9d174d">
+                          <text x={gsPt.x} y={gsPt.y - 17} textAnchor="middle" fontSize="9" fontWeight="800" fill="#9d174d">
                             {gsPt.val.toLocaleString('en-IN')}
                           </text>
-                        </g>
-                        <g>
-                          <title>{`${d.label} Boys Staff: ${bsfPt.val.toLocaleString('en-IN')}`}</title>
-                          <circle cx={bsfPt.x} cy={bsfPt.y} r={isSelected ? 4.5 : 3.2} fill={isSelected ? '#0f766e' : '#ffffff'} stroke="#0d9488" strokeWidth={isSelected ? 2.5 : 1.8} />
-                          <text x={bsfPt.x} y={bsfPt.y - 7} textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#0f766e">
-                            {bsfPt.val.toLocaleString('en-IN')}
+                          <text x={gsPt.x} y={gsPt.y - 7} textAnchor="middle" fontSize="8" fontWeight="700" fill="#db2777">
+                            {gsPt.pctVal}%
                           </text>
                         </g>
                         <g>
-                          <title>{`${d.label} Girls Staff: ${gsfPt.val.toLocaleString('en-IN')}`}</title>
+                          <title>{`${d.label} Boys Staff: ${bsfPt.val.toLocaleString('en-IN')} (${bsfPt.pctVal}%)`}</title>
+                          <circle cx={bsfPt.x} cy={bsfPt.y} r={isSelected ? 4.5 : 3.2} fill={isSelected ? '#0f766e' : '#ffffff'} stroke="#0d9488" strokeWidth={isSelected ? 2.5 : 1.8} />
+                          <text x={bsfPt.x} y={bsfPt.y - 15} textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#0f766e">
+                            {bsfPt.val.toLocaleString('en-IN')}
+                          </text>
+                          <text x={bsfPt.x} y={bsfPt.y - 6} textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#0d9488">
+                            {bsfPt.pctVal}%
+                          </text>
+                        </g>
+                        <g>
+                          <title>{`${d.label} Girls Staff: ${gsfPt.val.toLocaleString('en-IN')} (${gsfPt.pctVal}%)`}</title>
                           <circle cx={gsfPt.x} cy={gsfPt.y} r={isSelected ? 4.5 : 3.2} fill={isSelected ? '#b45309' : '#ffffff'} stroke="#d97706" strokeWidth={isSelected ? 2.5 : 1.8} />
-                          <text x={gsfPt.x} y={gsfPt.y + 11} textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#b45309">
+                          <text x={gsfPt.x} y={gsfPt.y + 10} textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#b45309">
                             {gsfPt.val.toLocaleString('en-IN')}
+                          </text>
+                          <text x={gsfPt.x} y={gsfPt.y + 19} textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#d97706">
+                            {gsfPt.pctVal}%
                           </text>
                         </g>
                         <text x={bsPt.x} y={svgH - 10} textAnchor="middle" fontSize="10" fontWeight={isSelected ? '800' : '600'} fill={isSelected ? '#14245C' : '#64748b'}>
