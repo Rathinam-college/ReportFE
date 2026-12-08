@@ -42,7 +42,7 @@ const getDepartmentMaxScore = (dept) => {
   if (!d) return null;
   if (d.includes('kpm')) return 800;
   if (d.includes('rps')) return 1000;
-  if (d.includes('rcas')) return 900;
+  if (d.includes('rgu') || d.includes('rcas')) return 900;
   if (d.includes('rtc')) return 900;
   if (d.includes('pharmacy')) return 800;
   if (d.includes('physio')) return 800;
