@@ -23,7 +23,7 @@ export default function HostelCapacityOccupancySection({
   const isAllMonths = activePeriodId === 'all';
   const [dailyOccupancy, setDailyOccupancy] = useState(null);
   const [trendModalType, setTrendModalType] = useState(null);
-  const [occupancyTrendView, setOccupancyTrendView] = useState('split'); // 'split' | 'boys' | 'girls' | 'combined'
+  const [occupancyTrendView, setOccupancyTrendView] = useState('students'); // 'students' | 'staff' | 'combined'
 
   useEffect(() => {
     let active = true;
@@ -1054,24 +1054,32 @@ export default function HostelCapacityOccupancySection({
               <span style={{ fontSize: '13px', fontWeight: '800', color: '#14245C' }}>
                 Monthly Occupancy Trend {trendData.length > 0 ? `(${trendData[0].label} – ${trendData[trendData.length - 1].label})` : ''}
               </span>
-              {occupancyTrendView === 'split' && (
+              {occupancyTrendView !== 'combined' && (
                 <div style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', fontSize: '11.5px', fontWeight: '700', flexWrap: 'wrap' }}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', color: '#1d4ed8' }}>
-                    <span style={{ width: '9px', height: '9px', borderRadius: '50%', backgroundColor: '#2563eb' }} />
-                    Boys Student
-                  </span>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', color: '#be185d' }}>
-                    <span style={{ width: '9px', height: '9px', borderRadius: '50%', backgroundColor: '#db2777' }} />
-                    Girls Student
-                  </span>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', color: '#0f766e' }}>
-                    <span style={{ width: '9px', height: '9px', borderRadius: '50%', backgroundColor: '#0d9488' }} />
-                    Boys Staff
-                  </span>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', color: '#b45309' }}>
-                    <span style={{ width: '9px', height: '9px', borderRadius: '50%', backgroundColor: '#d97706' }} />
-                    Girls Staff
-                  </span>
+                  {occupancyTrendView === 'students' && (
+                    <>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', color: '#1d4ed8' }}>
+                        <span style={{ width: '9px', height: '9px', borderRadius: '50%', backgroundColor: '#2563eb' }} />
+                        Boys Student
+                      </span>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', color: '#be185d' }}>
+                        <span style={{ width: '9px', height: '9px', borderRadius: '50%', backgroundColor: '#db2777' }} />
+                        Girls Student
+                      </span>
+                    </>
+                  )}
+                  {occupancyTrendView === 'staff' && (
+                    <>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', color: '#0f766e' }}>
+                        <span style={{ width: '9px', height: '9px', borderRadius: '50%', backgroundColor: '#0d9488' }} />
+                        Boys Staff
+                      </span>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', color: '#b45309' }}>
+                        <span style={{ width: '9px', height: '9px', borderRadius: '50%', backgroundColor: '#d97706' }} />
+                        Girls Staff
+                      </span>
+                    </>
+                  )}
                 </div>
               )}
             </div>
@@ -1086,7 +1094,8 @@ export default function HostelCapacityOccupancySection({
               border: '1px solid #E2E8F0'
             }}>
               {[
-                { id: 'split', label: 'Staff & Students' },
+                { id: 'students', label: 'Students' },
+                { id: 'staff', label: 'Staff' },
                 { id: 'combined', label: 'Combined' }
               ].map((opt) => {
                 const isAct = occupancyTrendView === opt.id;
@@ -1200,11 +1209,16 @@ export default function HostelCapacityOccupancySection({
                 );
               }
 
-              // Staff & Students 4-Series Count-Based Smooth Chart
-              const allVals = trendData.flatMap((d) => [d.boysStudents, d.girlsStudents, d.boysStaff, d.girlsStaff]);
-              const maxVal = Math.max(...allVals, 100);
+              // Students (2-series) or Staff (2-series) Count-Based Smooth Chart
+              const showStudents = occupancyTrendView === 'students';
+              const showStaff = occupancyTrendView === 'staff';
+              const allVals = [
+                ...(showStudents ? trendData.flatMap((d) => [d.boysStudents, d.girlsStudents]) : []),
+                ...(showStaff ? trendData.flatMap((d) => [d.boysStaff, d.girlsStaff]) : [])
+              ];
+              const maxVal = Math.max(...allVals, showStaff && !showStudents ? 20 : 100);
               const minVal = 0;
-              const spanVal = Math.max(maxVal * 1.15, 100);
+              const spanVal = Math.max(maxVal * 1.15, showStaff && !showStudents ? 20 : 100);
 
               const makePts = (getter, pctGetter) => trendData.map((d, i) => {
                 const x = padLeft + (i / Math.max(1, trendData.length - 1)) * chartW;
@@ -1234,6 +1248,14 @@ export default function HostelCapacityOccupancySection({
                       <stop offset="0%" stopColor="#db2777" stopOpacity="0.16" />
                       <stop offset="100%" stopColor="#db2777" stopOpacity="0.01" />
                     </linearGradient>
+                    <linearGradient id="hostelBoysStaffGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#0d9488" stopOpacity="0.16" />
+                      <stop offset="100%" stopColor="#0d9488" stopOpacity="0.01" />
+                    </linearGradient>
+                    <linearGradient id="hostelGirlsStaffGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#d97706" stopOpacity="0.14" />
+                      <stop offset="100%" stopColor="#d97706" stopOpacity="0.01" />
+                    </linearGradient>
                   </defs>
 
                   {[0, 0.25, 0.5, 0.75, 1].map((ratio, gi) => {
@@ -1249,13 +1271,15 @@ export default function HostelCapacityOccupancySection({
                     );
                   })}
 
-                  {bStudPaths.area && <path d={bStudPaths.area} fill="url(#hostelBoysStudGrad)" />}
-                  {gStudPaths.area && <path d={gStudPaths.area} fill="url(#hostelGirlsStudGrad)" />}
+                  {showStudents && bStudPaths.area && <path d={bStudPaths.area} fill="url(#hostelBoysStudGrad)" />}
+                  {showStudents && gStudPaths.area && <path d={gStudPaths.area} fill="url(#hostelGirlsStudGrad)" />}
+                  {showStaff && !showStudents && bStaffPaths.area && <path d={bStaffPaths.area} fill="url(#hostelBoysStaffGrad)" />}
+                  {showStaff && !showStudents && gStaffPaths.area && <path d={gStaffPaths.area} fill="url(#hostelGirlsStaffGrad)" />}
 
-                  {bStudPaths.line && <path d={bStudPaths.line} fill="none" stroke="#2563eb" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />}
-                  {gStudPaths.line && <path d={gStudPaths.line} fill="none" stroke="#db2777" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />}
-                  {bStaffPaths.line && <path d={bStaffPaths.line} fill="none" stroke="#0d9488" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />}
-                  {gStaffPaths.line && <path d={gStaffPaths.line} fill="none" stroke="#d97706" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />}
+                  {showStudents && bStudPaths.line && <path d={bStudPaths.line} fill="none" stroke="#2563eb" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />}
+                  {showStudents && gStudPaths.line && <path d={gStudPaths.line} fill="none" stroke="#db2777" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />}
+                  {showStaff && bStaffPaths.line && <path d={bStaffPaths.line} fill="none" stroke="#0d9488" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />}
+                  {showStaff && gStaffPaths.line && <path d={gStaffPaths.line} fill="none" stroke="#d97706" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />}
 
                   {trendData.map((d, idx) => {
                     const isSelected = activePeriodId && String(d.id) === String(activePeriodId);
@@ -1265,46 +1289,54 @@ export default function HostelCapacityOccupancySection({
                     const gsfPt = gStaffPts[idx];
                     return (
                       <g key={d.id || idx} style={{ cursor: 'pointer' }} onClick={() => onPeriodSelect && onPeriodSelect(d.id)}>
-                        <g>
-                          <title>{`${d.label} Boys Student: ${bsPt.val.toLocaleString('en-IN')} (${bsPt.pctVal}%)`}</title>
-                          <circle cx={bsPt.x} cy={bsPt.y} r={isSelected ? 5 : 3.5} fill={isSelected ? '#1d4ed8' : '#ffffff'} stroke="#2563eb" strokeWidth={isSelected ? 2.8 : 2} />
-                          <text x={bsPt.x} y={bsPt.y - 17} textAnchor="middle" fontSize="9" fontWeight="800" fill="#1e3a8a">
-                            {bsPt.val.toLocaleString('en-IN')}
-                          </text>
-                          <text x={bsPt.x} y={bsPt.y - 7} textAnchor="middle" fontSize="8" fontWeight="700" fill="#2563eb">
-                            {bsPt.pctVal}%
-                          </text>
-                        </g>
-                        <g>
-                          <title>{`${d.label} Girls Student: ${gsPt.val.toLocaleString('en-IN')} (${gsPt.pctVal}%)`}</title>
-                          <circle cx={gsPt.x} cy={gsPt.y} r={isSelected ? 5 : 3.5} fill={isSelected ? '#be185d' : '#ffffff'} stroke="#db2777" strokeWidth={isSelected ? 2.8 : 2} />
-                          <text x={gsPt.x} y={gsPt.y - 17} textAnchor="middle" fontSize="9" fontWeight="800" fill="#9d174d">
-                            {gsPt.val.toLocaleString('en-IN')}
-                          </text>
-                          <text x={gsPt.x} y={gsPt.y - 7} textAnchor="middle" fontSize="8" fontWeight="700" fill="#db2777">
-                            {gsPt.pctVal}%
-                          </text>
-                        </g>
-                        <g>
-                          <title>{`${d.label} Boys Staff: ${bsfPt.val.toLocaleString('en-IN')} (${bsfPt.pctVal}%)`}</title>
-                          <circle cx={bsfPt.x} cy={bsfPt.y} r={isSelected ? 4.5 : 3.2} fill={isSelected ? '#0f766e' : '#ffffff'} stroke="#0d9488" strokeWidth={isSelected ? 2.5 : 1.8} />
-                          <text x={bsfPt.x} y={bsfPt.y - 15} textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#0f766e">
-                            {bsfPt.val.toLocaleString('en-IN')}
-                          </text>
-                          <text x={bsfPt.x} y={bsfPt.y - 6} textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#0d9488">
-                            {bsfPt.pctVal}%
-                          </text>
-                        </g>
-                        <g>
-                          <title>{`${d.label} Girls Staff: ${gsfPt.val.toLocaleString('en-IN')} (${gsfPt.pctVal}%)`}</title>
-                          <circle cx={gsfPt.x} cy={gsfPt.y} r={isSelected ? 4.5 : 3.2} fill={isSelected ? '#b45309' : '#ffffff'} stroke="#d97706" strokeWidth={isSelected ? 2.5 : 1.8} />
-                          <text x={gsfPt.x} y={gsfPt.y + 10} textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#b45309">
-                            {gsfPt.val.toLocaleString('en-IN')}
-                          </text>
-                          <text x={gsfPt.x} y={gsfPt.y + 19} textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#d97706">
-                            {gsfPt.pctVal}%
-                          </text>
-                        </g>
+                        {showStudents && (
+                          <>
+                            <g>
+                              <title>{`${d.label} Boys Student: ${bsPt.val.toLocaleString('en-IN')} (${bsPt.pctVal}%)`}</title>
+                              <circle cx={bsPt.x} cy={bsPt.y} r={isSelected ? 5 : 3.5} fill={isSelected ? '#1d4ed8' : '#ffffff'} stroke="#2563eb" strokeWidth={isSelected ? 2.8 : 2} />
+                              <text x={bsPt.x} y={bsPt.y - 17} textAnchor="middle" fontSize="9" fontWeight="800" fill="#1e3a8a">
+                                {bsPt.val.toLocaleString('en-IN')}
+                              </text>
+                              <text x={bsPt.x} y={bsPt.y - 7} textAnchor="middle" fontSize="8" fontWeight="700" fill="#2563eb">
+                                {bsPt.pctVal}%
+                              </text>
+                            </g>
+                            <g>
+                              <title>{`${d.label} Girls Student: ${gsPt.val.toLocaleString('en-IN')} (${gsPt.pctVal}%)`}</title>
+                              <circle cx={gsPt.x} cy={gsPt.y} r={isSelected ? 5 : 3.5} fill={isSelected ? '#be185d' : '#ffffff'} stroke="#db2777" strokeWidth={isSelected ? 2.8 : 2} />
+                              <text x={gsPt.x} y={gsPt.y - 17} textAnchor="middle" fontSize="9" fontWeight="800" fill="#9d174d">
+                                {gsPt.val.toLocaleString('en-IN')}
+                              </text>
+                              <text x={gsPt.x} y={gsPt.y - 7} textAnchor="middle" fontSize="8" fontWeight="700" fill="#db2777">
+                                {gsPt.pctVal}%
+                              </text>
+                            </g>
+                          </>
+                        )}
+                        {showStaff && (
+                          <>
+                            <g>
+                              <title>{`${d.label} Boys Staff: ${bsfPt.val.toLocaleString('en-IN')} (${bsfPt.pctVal}%)`}</title>
+                              <circle cx={bsfPt.x} cy={bsfPt.y} r={isSelected ? 4.5 : 3.2} fill={isSelected ? '#0f766e' : '#ffffff'} stroke="#0d9488" strokeWidth={isSelected ? 2.5 : 1.8} />
+                              <text x={bsfPt.x} y={bsfPt.y - 15} textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#0f766e">
+                                {bsfPt.val.toLocaleString('en-IN')}
+                              </text>
+                              <text x={bsfPt.x} y={bsfPt.y - 6} textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#0d9488">
+                                {bsfPt.pctVal}%
+                              </text>
+                            </g>
+                            <g>
+                              <title>{`${d.label} Girls Staff: ${gsfPt.val.toLocaleString('en-IN')} (${gsfPt.pctVal}%)`}</title>
+                              <circle cx={gsfPt.x} cy={gsfPt.y} r={isSelected ? 4.5 : 3.2} fill={isSelected ? '#b45309' : '#ffffff'} stroke="#d97706" strokeWidth={isSelected ? 2.5 : 1.8} />
+                              <text x={gsfPt.x} y={gsfPt.y + 10} textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#b45309">
+                                {gsfPt.val.toLocaleString('en-IN')}
+                              </text>
+                              <text x={gsfPt.x} y={gsfPt.y + 19} textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#d97706">
+                                {gsfPt.pctVal}%
+                              </text>
+                            </g>
+                          </>
+                        )}
                         <text x={bsPt.x} y={svgH - 10} textAnchor="middle" fontSize="10" fontWeight={isSelected ? '800' : '600'} fill={isSelected ? '#14245C' : '#64748b'}>
                           {d.label}
                         </text>
