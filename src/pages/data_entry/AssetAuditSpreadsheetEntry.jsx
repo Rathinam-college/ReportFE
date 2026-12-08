@@ -1,6 +1,7 @@
 import React from 'react';
-import { ClipboardList, Calendar } from 'lucide-react';
+import { ClipboardList } from 'lucide-react';
 import MonthlyAttachmentsDashboardSection from '../../components/attachments/MonthlyAttachmentsDashboardSection';
+import YearMonthFilter from '../../components/common/YearMonthFilter';
 
 export default function AssetAuditSpreadsheetEntry({
   activePeriodObj,
@@ -48,31 +49,15 @@ export default function AssetAuditSpreadsheetEntry({
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          <Calendar size={15} color="#F5A524" />
-          <select
-            value={editingPeriodId || ''}
-            onChange={(e) => setEditingPeriodId?.(Number(e.target.value))}
-            style={{
-              padding: '7px 12px',
-              borderRadius: '8px',
-              border: '1px solid rgba(255,255,255,0.2)',
-              backgroundColor: 'rgba(255,255,255,0.12)',
-              color: '#ffffff',
-              fontSize: '12.5px',
-              fontWeight: '700',
-              cursor: 'pointer'
-            }}
-          >
-            {periods.length === 0 ? (
-              <option value="" style={{ color: '#0f172a' }}>No billing periods</option>
-            ) : (
-              periods.map(p => (
-                <option key={p.id} value={p.id} style={{ color: '#0f172a' }}>
-                  {p.period_label}
-                </option>
-              ))
-            )}
-          </select>
+          <YearMonthFilter
+            periods={periods}
+            activePeriod={editingPeriodId}
+            setActivePeriod={setEditingPeriodId}
+            allowAll={false}
+            valueAsNumber
+            variant="dark"
+            getPeriodBadge={(p) => (p.is_closed ? 'Locked' : '')}
+          />
         </div>
       </div>
 

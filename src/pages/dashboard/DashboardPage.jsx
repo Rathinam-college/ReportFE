@@ -6,9 +6,11 @@ import { getAssetUrl } from '../../utils/api';
 import { 
   Calendar, Layers, PieChart as PieIcon, Calculator, FileSpreadsheet, 
   TrendingUp, Hash, Users, ArrowRight, Table, BarChart3, CheckCircle2,
-  Maximize2, Minimize2, Download, Check, Search, LayoutGrid 
+  Maximize2, Minimize2, Download, Check, Search, LayoutGrid
 } from 'lucide-react';
 import Footer from '../../components/common/Footer';
+import YearMonthFilter from '../../components/common/YearMonthFilter';
+import ModuleHeaderBadge from '../../components/common/ModuleHeaderBadge';
 
 // 12 Chart Components & Master Selector
 import ChartSelectorBar from './charts/ChartSelectorBar';
@@ -847,7 +849,8 @@ export default function DashboardPage({
           flexWrap: 'wrap',
           gap: '12px'
         }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+            <ModuleHeaderBadge module="food" title="Food Operations Dashboard" />
             <h1 style={{
               fontSize: '21px',
               fontWeight: '800',
@@ -929,69 +932,17 @@ export default function DashboardPage({
           flexWrap: 'wrap',
           gap: '12px'
         }}>
-          {/* Month Chips */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              onClick={() => setActivePeriod('all')}
-              style={{
-                minHeight: '40px',
-                padding: '6px 14px',
-                borderRadius: '10px',
-                fontSize: '12.5px',
-                fontWeight: '700',
-                border: activePeriod === 'all' ? '1px solid var(--primary, #14245C)' : '1px solid #E1E6F2',
-                backgroundColor: activePeriod === 'all' ? 'var(--primary, #14245C)' : 'var(--bg-canvas, #F3F6FB)',
-                color: activePeriod === 'all' ? '#ffffff' : 'var(--primary, #14245C)',
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px'
-              }}
-            >
-              <span>All months ({periods.length})</span>
-            </button>
-
-            {periods.map((p) => {
-              const isSel = String(p.id) === String(activePeriod);
+          {/* Year -> Month Filter */}
+          <YearMonthFilter
+            periods={periods}
+            activePeriod={activePeriod}
+            setActivePeriod={setActivePeriod}
+            allLabel={`All months (${periods.length})`}
+            getPeriodBadge={(p) => {
               const pMonthTotal = effectiveMatrix?.grand_total?.amounts?.[p.id] ?? effectiveMatrix?.grand_total?.amounts?.[String(p.id)] ?? 0;
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => setActivePeriod(String(p.id))}
-                  style={{
-                    minHeight: '40px',
-                    padding: '6px 13px',
-                    borderRadius: '10px',
-                    fontSize: '12.5px',
-                    fontWeight: isSel ? '700' : '600',
-                    border: isSel ? '1px solid var(--primary, #14245C)' : '1px solid #E1E6F2',
-                    backgroundColor: isSel ? 'var(--primary, #14245C)' : '#ffffff',
-                    color: isSel ? '#ffffff' : '#334155',
-                    cursor: 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '6px'
-                  }}
-                >
-                  <span>{p.period_label || p.period_code}</span>
-                  {pMonthTotal > 0 && (
-                    <span style={{
-                      fontSize: '10.5px',
-                      fontWeight: '700',
-                      padding: '2px 6px',
-                      borderRadius: '6px',
-                      backgroundColor: isSel ? 'rgba(255,255,255,0.18)' : 'var(--bg-canvas, #F3F6FB)',
-                      color: isSel ? 'var(--accent, #F5A524)' : '#64748b'
-                    }}>
-                      {formatIndianCompact(pMonthTotal)}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+              return pMonthTotal > 0 ? formatIndianCompact(pMonthTotal) : '';
+            }}
+          />
 
           {/* Right Controls: Category Dropdown, Units Toggle, View Toggle */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>

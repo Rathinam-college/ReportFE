@@ -7,6 +7,7 @@ import {
   Calendar, Layers, Download, Lock, Unlock, Eye, Sparkles, Camera, Copy
 } from 'lucide-react';
 import CctvCameraStatusPanel from './CctvCameraStatusPanel';
+import YearMonthFilter from '../../components/common/YearMonthFilter';
 
 export const CANONICAL_CCTV_PARAMETERS = [
   // 1. Projects (Section 1 - Green)
@@ -374,42 +375,16 @@ export default function CctvSpreadsheetEntry({
         flexDirection: 'column',
         gap: '10px'
       }}>
-        {/* Row 1: Month Chips + Actions (Attach Link, Upload, Clone, Lock, Save) */}
+        {/* Row 1: Year -> Month Selector + Actions (Attach Link, Upload, Clone, Lock, Save) */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-            <span style={{ fontSize: '11px', fontWeight: '800', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.06em', marginRight: '4px' }}>
-              Month
-            </span>
-            {periods.map((p) => {
-              const isSel = String(p.id) === String(editingPeriodId);
-              const pLocked = !!p.is_closed;
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => setEditingPeriodId && setEditingPeriodId(p.id)}
-                  style={{
-                    minHeight: '34px',
-                    padding: '5px 12px',
-                    borderRadius: '9999px',
-                    fontSize: '12px',
-                    fontWeight: isSel ? '800' : '600',
-                    border: isSel ? '1px solid #14245C' : '1px solid #E1E6F2',
-                    backgroundColor: isSel ? '#14245C' : '#ffffff',
-                    color: isSel ? '#ffffff' : '#334155',
-                    cursor: 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '5px',
-                    whiteSpace: 'nowrap'
-                  }}
-                >
-                  <span>{p.period_label}</span>
-                  {pLocked && <Lock size={11} color={isSel ? '#F5A524' : '#A32626'} />}
-                </button>
-              );
-            })}
-          </div>
+          <YearMonthFilter
+            periods={periods}
+            activePeriod={editingPeriodId}
+            setActivePeriod={(val) => setEditingPeriodId && setEditingPeriodId(val)}
+            allowAll={false}
+            valueAsNumber
+            getPeriodBadge={(p) => (p.is_closed ? 'Locked' : '')}
+          />
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
             <button

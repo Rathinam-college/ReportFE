@@ -4,6 +4,7 @@ import { formatINR } from '../../utils/formatters';
 import { Plus, Copy, Lock, Unlock, CheckCircle2, AlertTriangle, RefreshCw, Paperclip } from 'lucide-react';
 import MatrixTable from './MatrixTable';
 import AddMonthModal from './AddMonthModal';
+import YearMonthFilter from '../../components/common/YearMonthFilter';
 
 const MODULE_LABELS = {
   food: 'Food',
@@ -154,39 +155,15 @@ export default function DataEntryPage({
         flexWrap: 'wrap',
         gap: '10px'
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-          <span style={{ fontSize: '11px', fontWeight: '800', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.06em', marginRight: '4px' }}>
-            Month
-          </span>
-          {periods.map((p) => {
-            const isSel = String(p.id) === String(editingPeriodId);
-            const pLocked = !!p.is_closed;
-            return (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => setEditingPeriodId(p.id)}
-                style={{
-                  minHeight: '34px',
-                  padding: '5px 12px',
-                  borderRadius: '9999px',
-                  fontSize: '12px',
-                  fontWeight: isSel ? '800' : '600',
-                  border: isSel ? '1px solid #14245C' : '1px solid #E1E6F2',
-                  backgroundColor: isSel ? '#14245C' : '#ffffff',
-                  color: isSel ? '#ffffff' : '#334155',
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '5px',
-                  whiteSpace: 'nowrap'
-                }}
-              >
-                <span>{p.period_label}</span>
-                {pLocked && <Lock size={11} color={isSel ? '#F5A524' : '#A32626'} />}
-              </button>
-            );
-          })}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <YearMonthFilter
+            periods={periods}
+            activePeriod={editingPeriodId}
+            setActivePeriod={setEditingPeriodId}
+            allowAll={false}
+            valueAsNumber
+            getPeriodBadge={(p) => (p.is_closed ? 'Locked' : '')}
+          />
           {entryMessage?.type === 'success' && (
             <span style={{
               fontSize: '11.5px',

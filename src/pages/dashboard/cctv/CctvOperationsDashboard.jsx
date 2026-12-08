@@ -1,12 +1,14 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { formatINR } from '../../../utils/formatters';
 import {
-  Video, Download, RefreshCw,
+  Download, RefreshCw,
   Search, Layers, ArrowRight, ArrowLeft,
   Wifi, ShieldCheck, VideoOff, AlertTriangle
 } from 'lucide-react';
 import { CANONICAL_CCTV_PARAMETERS } from '../../data_entry/CctvSpreadsheetEntry';
 import MonthlyAttachmentsDashboardSection from '../../../components/attachments/MonthlyAttachmentsDashboardSection';
+import YearMonthFilter from '../../../components/common/YearMonthFilter';
+import ModuleHeaderBadge from '../../../components/common/ModuleHeaderBadge';
 import './CctvOperationsDashboard.css';
 
 const DOMAIN_COLORS = {
@@ -494,19 +496,7 @@ export default function CctvOperationsDashboard({
                 <span>← Back to dashboard</span>
               </button>
             )}
-            <div style={{
-              width: '44px',
-              height: '44px',
-              borderRadius: '12px',
-              backgroundColor: 'var(--nav)',
-              color: 'var(--accent)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0
-            }}>
-              <Video size={20} />
-            </div>
+            <ModuleHeaderBadge module="cctv" title="CCTV & Surveillance Operations" />
             <div>
               <h1 style={{ fontSize: '19px', fontWeight: '800', color: 'var(--nav)', margin: 0, letterSpacing: '-0.02em' }}>
                 {showCameraDetailsPage
@@ -564,7 +554,7 @@ export default function CctvOperationsDashboard({
           </div>
         </div>
 
-        {/* Row 2: MONTH chips */}
+        {/* Row 2: Year -> Month filter */}
         <div style={{
           display: 'flex',
           alignItems: 'center',
@@ -573,62 +563,16 @@ export default function CctvOperationsDashboard({
           borderTop: '1px solid #EDF0F8',
           paddingTop: '12px'
         }}>
-          <span style={{ fontSize: '11px', fontWeight: '800', color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.06em', marginRight: '2px' }}>
-            MONTH
-          </span>
-          <button
-            type="button"
-            onClick={() => setActivePeriod('all')}
-            style={{
-              minHeight: '38px',
-              padding: '6px 14px',
-              borderRadius: '9999px',
-              fontSize: '12.5px',
-              fontWeight: isAllMonths ? '800' : '600',
-              backgroundColor: isAllMonths ? 'var(--nav)' : 'var(--bg)',
-              color: isAllMonths ? '#FFFFFF' : 'var(--ink)',
-              border: isAllMonths ? '1px solid var(--nav)' : '1px solid var(--line)'
+          <YearMonthFilter
+            periods={periods}
+            activePeriod={activePeriod}
+            setActivePeriod={setActivePeriod}
+            allLabel="All months (spreadsheet view)"
+            getPeriodBadge={(p) => {
+              const entryForMonth = entriesMap[p.id];
+              return entryForMonth?.total_expenses ? formatINR(entryForMonth.total_expenses) : '₹0';
             }}
-          >
-            All months (spreadsheet view)
-          </button>
-          {periods.map((p) => {
-            const isSel = String(activePeriod) === String(p.id);
-            const entryForMonth = entriesMap[p.id];
-            const spend = entryForMonth?.total_expenses ? formatINR(entryForMonth.total_expenses) : '₹0';
-            return (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => setActivePeriod(String(p.id))}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '7px',
-                  minHeight: '38px',
-                  padding: '5px 13px',
-                  borderRadius: '9999px',
-                  fontSize: '12.5px',
-                  fontWeight: isSel ? '800' : '600',
-                  backgroundColor: isSel ? 'var(--nav)' : '#FFFFFF',
-                  color: isSel ? '#FFFFFF' : 'var(--ink)',
-                  border: isSel ? '1px solid var(--nav)' : '1px solid var(--line)'
-                }}
-              >
-                <span>{p.period_label || p.label || `Month ${p.id}`}</span>
-                <span style={{
-                  fontSize: '10.5px',
-                  fontWeight: '800',
-                  padding: '2px 8px',
-                  borderRadius: '9999px',
-                  backgroundColor: isSel ? 'var(--accent)' : 'var(--bg)',
-                  color: 'var(--nav)'
-                }}>
-                  {spend}
-                </span>
-              </button>
-            );
-          })}
+          />
         </div>
 
         {/* Row 3: Search, Section, Charts/Tables View (single page) */}

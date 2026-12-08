@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-  ShoppingCart, ArrowUpRight, RefreshCw, Search
+  ArrowUpRight, RefreshCw, Search
 } from 'lucide-react';
 import MonthlyAttachmentsDashboardSection from '../../../components/attachments/MonthlyAttachmentsDashboardSection';
+import YearMonthFilter from '../../../components/common/YearMonthFilter';
+import ModuleHeaderBadge from '../../../components/common/ModuleHeaderBadge';
 
 const SERIES_COLORS = [
   '#14245C', '#2F4BB8', '#0FA3A3', '#18A058', '#E5A100',
@@ -341,19 +343,7 @@ export default function PurchaseOperationsDashboard({
         {/* Row 1: Title + Search + Segmented Metric Switch + Actions */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <div style={{
-              width: '42px',
-              height: '42px',
-              borderRadius: '12px',
-              backgroundColor: '#14245C',
-              color: '#F5A524',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0
-            }}>
-              <ShoppingCart size={20} />
-            </div>
+            <ModuleHeaderBadge module="purchase" title="Purchase & Procurement Operations" />
             <div>
               <h1 style={{ fontSize: '19px', fontWeight: '800', color: '#14245C', margin: 0, letterSpacing: '-0.02em' }}>
                 Purchase Operations · {viewMode === 'chart' ? 'Chart view' : 'Table view'}
@@ -492,51 +482,12 @@ export default function PurchaseOperationsDashboard({
           borderTop: '1px solid #EDF0F8',
           paddingTop: '12px'
         }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            <span style={{ fontSize: '11px', fontWeight: '800', color: '#5A6590', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-              MONTH
-            </span>
-            <button
-              type="button"
-              onClick={() => setActivePeriod('all')}
-              style={{
-                minHeight: '34px',
-                padding: '6px 14px',
-                borderRadius: '9999px',
-                fontSize: '12px',
-                fontWeight: isAllMonths ? '800' : '600',
-                backgroundColor: isAllMonths ? '#14245C' : '#F3F5FA',
-                color: isAllMonths ? '#FFFFFF' : '#10183A',
-                border: isAllMonths ? '1px solid #14245C' : '1px solid #E1E6F2',
-                cursor: 'pointer'
-              }}
-            >
-              All months
-            </button>
-            {periods.map((p) => {
-              const isSel = String(activePeriod) === String(p.id);
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => setActivePeriod(String(p.id))}
-                  style={{
-                    minHeight: '34px',
-                    padding: '6px 14px',
-                    borderRadius: '9999px',
-                    fontSize: '12px',
-                    fontWeight: isSel ? '800' : '600',
-                    backgroundColor: isSel ? '#14245C' : '#FFFFFF',
-                    color: isSel ? '#FFFFFF' : '#10183A',
-                    border: isSel ? '1px solid #14245C' : '1px solid #E1E6F2',
-                    cursor: 'pointer'
-                  }}
-                >
-                  {p.period_label || p.label || `Month ${p.id}`}
-                </button>
-              );
-            })}
-          </div>
+          <YearMonthFilter
+            periods={periods}
+            activePeriod={activePeriod}
+            setActivePeriod={setActivePeriod}
+            allLabel="All months"
+          />
 
           <div
             role="group"

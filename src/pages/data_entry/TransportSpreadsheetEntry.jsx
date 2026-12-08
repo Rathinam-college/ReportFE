@@ -3,6 +3,7 @@ import { formatINR } from '../../utils/formatters';
 import TransportVehicleExpensesTable from './TransportVehicleExpensesTable';
 import MonthlyAttachmentsModal from '../../components/attachments/MonthlyAttachmentsModal';
 import { RemarkInlineInput, MonthRemarksSection } from '../../components/common/EntryRemarkControl';
+import YearMonthFilter from '../../components/common/YearMonthFilter';
 import { 
   Save, RefreshCw, CheckCircle2, Zap, Bus, 
   AlertCircle, Check, Copy, Settings,
@@ -1468,40 +1469,15 @@ export default function TransportSpreadsheetEntry({
         flexWrap: 'wrap',
         gap: '12px'
       }}>
-        {/* Focus Month Selector */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          <span style={{ fontSize: '12px', fontWeight: '800', color: '#0369a1', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-            📅 Focus Month:
-          </span>
-          {visiblePeriods.map(p => {
-            const isSel = String(p.id) === currPeriodIdStr;
-            return (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => setEditingPeriodId(p.id)}
-                style={{
-                  padding: '6px 18px',
-                  borderRadius: '9999px',
-                  fontSize: '12px',
-                  fontWeight: isSel ? '800' : '600',
-                  border: 'none',
-                  backgroundColor: isSel ? '#0aa0e8' : '#ffffff',
-                  color: isSel ? '#ffffff' : '#6e768e',
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  boxShadow: isSel ? '0 4px 12px rgba(10, 160, 232, 0.35)' : 'none',
-                  transition: 'all 0.15s ease'
-                }}
-              >
-                <span>{p.period_label}</span>
-                {isSel && <span style={{ fontSize: '11px', color: '#ffffff' }}>★</span>}
-              </button>
-            );
-          })}
-        </div>
+        {/* Focus Month Selector (Year -> Month) */}
+        <YearMonthFilter
+          periods={visiblePeriods}
+          activePeriod={editingPeriodId}
+          setActivePeriod={setEditingPeriodId}
+          allowAll={false}
+          valueAsNumber
+          getPeriodBadge={(p) => (p.is_closed ? 'Locked' : '')}
+        />
 
         {/* Page 1 vs Page 2 Entry Toggle */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>

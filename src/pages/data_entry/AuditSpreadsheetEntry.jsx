@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import {
-  ClipboardCheck, Calendar, Plus, Trash2, Save, Lock, CheckCircle2, AlertCircle, RefreshCw
+  ClipboardCheck, Plus, Trash2, Save, Lock, CheckCircle2, AlertCircle, RefreshCw
 } from 'lucide-react';
 import MonthlyAttachmentsDashboardSection from '../../components/attachments/MonthlyAttachmentsDashboardSection';
+import YearMonthFilter from '../../components/common/YearMonthFilter';
 
 const SCORE_FIELDS = [
   { key: 'admin_score', label: 'ADMIN' },
@@ -407,33 +408,15 @@ export default function AuditSpreadsheetEntry({
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <Calendar size={15} color="#F5A524" />
-            <select
-              value={editingPeriodId || ''}
-              onChange={(e) => setEditingPeriodId?.(Number(e.target.value))}
-              style={{
-                padding: '7px 12px',
-                borderRadius: '8px',
-                border: '1px solid rgba(255,255,255,0.2)',
-                backgroundColor: 'rgba(255,255,255,0.12)',
-                color: '#ffffff',
-                fontSize: '12.5px',
-                fontWeight: '700',
-                cursor: 'pointer'
-              }}
-            >
-              {periods.length === 0 ? (
-                <option value="" style={{ color: '#0f172a' }}>No billing periods</option>
-              ) : (
-                periods.map(p => (
-                  <option key={p.id} value={p.id} style={{ color: '#0f172a' }}>
-                    {p.period_label}
-                  </option>
-                ))
-              )}
-            </select>
-          </div>
+          <YearMonthFilter
+            periods={periods}
+            activePeriod={editingPeriodId}
+            setActivePeriod={setEditingPeriodId}
+            allowAll={false}
+            valueAsNumber
+            variant="dark"
+            getPeriodBadge={(p) => (p.is_closed ? 'Locked' : '')}
+          />
 
           <button
             type="button"

@@ -250,3 +250,213 @@ input, select, textarea {
     gap: 8px !important;
   }
 }
+
+/* Creative Animated Department Header Badges (All 8 Modules) */
+.module-header-badge {
+  position: relative;
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+  background: linear-gradient(135deg, #14245C 0%, #1F398D 100%);
+  border: 1px solid rgba(245, 165, 36, 0.34);
+  box-shadow: 0 4px 12px rgba(20, 36, 92, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  overflow: hidden;
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s ease;
+}
+
+.module-header-badge:hover {
+  transform: translateY(-1.5px) scale(1.05);
+  box-shadow: 0 6px 18px rgba(245, 165, 36, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.module-badge-glow {
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(245, 165, 36, 0.55) 0%, rgba(245, 165, 36, 0) 72%);
+  bottom: 2px;
+  pointer-events: none;
+  animation: mhbGlowPulse 2.6s ease-in-out infinite;
+}
+
+.mhb-steam {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: mhbSteamRise 2.2s ease-in-out infinite;
+}
+.mhb-steam-1 { animation-delay: 0s; }
+.mhb-steam-2 { animation-delay: 0.65s; }
+.mhb-steam-3 { animation-delay: 1.3s; }
+
+.mhb-float-slow {
+  animation: mhbFloatSlow 3.2s ease-in-out infinite;
+}
+
+.mhb-beacon {
+  animation: mhbGlowPulse 2s ease-in-out infinite;
+}
+
+.mhb-win {
+  animation: mhbWindowFlicker 3.6s ease-in-out infinite;
+}
+.mhb-win-1 { animation-delay: 0s; }
+.mhb-win-2 { animation-delay: 0.7s; }
+.mhb-win-3 { animation-delay: 1.4s; }
+.mhb-win-4 { animation-delay: 2.1s; }
+.mhb-win-5 { animation-delay: 2.8s; }
+
+.mhb-bus-glide,
+.mhb-cart-glide {
+  animation: mhbHorizontalGlide 2.4s ease-in-out infinite;
+}
+
+.mhb-speed {
+  animation: mhbSpeedStreak 1.4s ease-in-out infinite;
+}
+.mhb-speed-1 { animation-delay: 0s; }
+.mhb-speed-2 { animation-delay: 0.5s; }
+
+.mhb-wheel {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mhbWheelSpin 2.4s linear infinite;
+}
+
+.mhb-cctv-pan {
+  transform-box: fill-box;
+  transform-origin: 18% 55%;
+  animation: mhbCctvPan 3.6s ease-in-out infinite;
+}
+
+.mhb-rec-dot {
+  animation: mhbRecBlink 1.3s ease-in-out infinite;
+}
+
+.mhb-signal {
+  animation: mhbSignalWave 2s ease-in-out infinite;
+}
+.mhb-signal-1 { animation-delay: 0.35s; }
+.mhb-signal-2 { animation-delay: 0s; }
+
+.mhb-scan-y {
+  animation: mhbScanY 2.5s ease-in-out infinite;
+}
+
+.mhb-badge-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mhbPopSoft 2.8s ease-in-out infinite;
+}
+
+.mhb-sparkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mhbSparkleRise 2s ease-in-out infinite;
+}
+.mhb-sparkle-1 { animation-delay: 0s; }
+.mhb-sparkle-2 { animation-delay: 0.7s; }
+
+.mhb-loupe-scan {
+  animation: mhbLoupeOrbit 3.4s ease-in-out infinite;
+}
+
+@keyframes mhbGlowPulse {
+  0%, 100% { opacity: 0.42; transform: scale(0.92); }
+  50% { opacity: 0.88; transform: scale(1.1); }
+}
+
+@keyframes mhbSteamRise {
+  0% { opacity: 0; transform: translateY(3px) translateX(0px) scaleY(0.82); }
+  28% { opacity: 0.95; }
+  65% { opacity: 0.72; transform: translateY(-2.5px) translateX(0.9px) scaleY(1.04); }
+  100% { opacity: 0; transform: translateY(-5.5px) translateX(-0.7px) scaleY(1.08); }
+}
+
+@keyframes mhbFloatSlow {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-1.2px); }
+}
+
+@keyframes mhbWindowFlicker {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+
+@keyframes mhbHorizontalGlide {
+  0%, 100% { transform: translateX(0px) translateY(0px); }
+  50% { transform: translateX(1.3px) translateY(-0.7px); }
+}
+
+@keyframes mhbSpeedStreak {
+  0% { opacity: 0.25; transform: translateX(2px); }
+  50% { opacity: 0.95; transform: translateX(-1px); }
+  100% { opacity: 0.25; transform: translateX(2px); }
+}
+
+@keyframes mhbWheelSpin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes mhbCctvPan {
+  0%, 100% { transform: rotate(-6deg); }
+  50% { transform: rotate(9deg); }
+}
+
+@keyframes mhbRecBlink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
+
+@keyframes mhbSignalWave {
+  0%, 100% { opacity: 0.3; }
+  50% { opacity: 1; }
+}
+
+@keyframes mhbScanY {
+  0%, 100% { transform: translateY(0px); opacity: 0.45; }
+  50% { transform: translateY(10px); opacity: 0.95; }
+}
+
+@keyframes mhbPopSoft {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.09); }
+}
+
+@keyframes mhbSparkleRise {
+  0%, 100% { opacity: 0.35; transform: translateY(1.5px) scale(0.85); }
+  50% { opacity: 1; transform: translateY(-1.5px) scale(1.1); }
+}
+
+@keyframes mhbLoupeOrbit {
+  0%, 100% { transform: translate(-1.5px, 1px); }
+  50% { transform: translate(1.2px, -1.5px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .module-badge-glow,
+  .mhb-steam,
+  .mhb-float-slow,
+  .mhb-beacon,
+  .mhb-win,
+  .mhb-bus-glide,
+  .mhb-cart-glide,
+  .mhb-speed,
+  .mhb-wheel,
+  .mhb-cctv-pan,
+  .mhb-rec-dot,
+  .mhb-signal,
+  .mhb-scan-y,
+  .mhb-badge-pop,
+  .mhb-sparkle,
+  .mhb-loupe-scan {
+    animation: none !important;
+    opacity: 0.92;
+    transform: none;
+  }
+}

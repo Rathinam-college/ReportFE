@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { formatINR } from '../../../utils/formatters';
 import { RemarkToggleButton, RemarkNoteBar, MonthRemarksSection } from '../../../components/common/EntryRemarkControl';
+import YearMonthFilter from '../../../components/common/YearMonthFilter';
 import { 
   Save, RefreshCw, CheckCircle2, AlertCircle, Plus, Copy, Lock, Unlock,
   LayoutGrid, Table, Home, BedDouble, Users, Droplets, Wrench, ShieldCheck,
@@ -446,52 +447,15 @@ export default function HostelCardSpreadsheet({
           padding: '4px 2px'
         }}
       >
-        {/* Month Pills (Horizontally Scrollable) */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            overflowX: 'auto',
-            paddingBottom: '4px',
-            maxWidth: '100%',
-            scrollbarWidth: 'none'
-          }}
-        >
-          {periods.map((p) => {
-            const isSel = String(p.id) === currPeriodIdStr;
-            const pLocked = !!p.is_closed;
-
-            return (
-              <button
-                key={p.id}
-                type="button"
-                aria-pressed={isSel}
-                onClick={() => setEditingPeriodId(p.id)}
-                style={{
-                  padding: '7px 18px',
-                  borderRadius: '9999px',
-                  fontSize: '12.5px',
-                  fontWeight: isSel ? '800' : '600',
-                  border: 'none',
-                  cursor: 'pointer',
-                  backgroundColor: isSel ? '#0aa0e8' : 'var(--bg-pill, #e9eefb)',
-                  color: isSel ? '#ffffff' : 'var(--text-muted, #66708f)',
-                  boxShadow: isSel ? '0 4px 12px rgba(10, 160, 232, 0.35)' : 'none',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  whiteSpace: 'nowrap',
-                  transition: 'all 0.18s ease'
-                }}
-              >
-                <span>{p.period_label || p.period_code}</span>
-                {isSel && <span style={{ fontSize: '11px', color: '#ffffff' }}>★</span>}
-                {pLocked && <Lock size={12} color={isSel ? '#ffffff' : '#e11d48'} />}
-              </button>
-            );
-          })}
-        </div>
+        {/* Year -> Month Selector */}
+        <YearMonthFilter
+          periods={periods}
+          activePeriod={editingPeriodId}
+          setActivePeriod={setEditingPeriodId}
+          allowAll={false}
+          valueAsNumber
+          getPeriodBadge={(p) => (p.is_closed ? 'Locked' : '')}
+        />
 
         {/* Right Controls: View Toggle and Lock */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>

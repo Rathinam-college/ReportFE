@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Package, ArrowUpRight, RefreshCw, Search, Paperclip } from 'lucide-react';
 import MonthlyAttachmentsDashboardSection from '../../../components/attachments/MonthlyAttachmentsDashboardSection';
+import YearMonthFilter from '../../../components/common/YearMonthFilter';
+import ModuleHeaderBadge from '../../../components/common/ModuleHeaderBadge';
 
 export default function StoreOperationsDashboard({
   periods = [],
@@ -34,19 +36,7 @@ export default function StoreOperationsDashboard({
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '14px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-            <div style={{
-              width: '42px',
-              height: '42px',
-              borderRadius: '12px',
-              backgroundColor: '#14245C',
-              color: '#F5A524',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0
-            }}>
-              <Package size={21} />
-            </div>
+            <ModuleHeaderBadge module="store" title="Store & Inventory Operations" />
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                 <h1 style={{ fontSize: '20px', fontWeight: '800', color: '#14245C', margin: 0, letterSpacing: '-0.02em' }}>
@@ -126,51 +116,12 @@ export default function StoreOperationsDashboard({
           borderTop: '1px solid #EDF0F8',
           paddingTop: '12px'
         }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', flex: 1 }}>
-            <span style={{ fontSize: '11px', fontWeight: '800', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-              MONTH
-            </span>
-            <button
-              type="button"
-              onClick={() => setActivePeriod('all')}
-              style={{
-                minHeight: '36px',
-                padding: '6px 14px',
-                borderRadius: '9999px',
-                fontSize: '12px',
-                fontWeight: isAllMonths ? '800' : '600',
-                backgroundColor: isAllMonths ? '#14245C' : '#F3F5FA',
-                color: isAllMonths ? '#ffffff' : '#334155',
-                border: isAllMonths ? '1px solid #14245C' : '1px solid #E1E6F2',
-                cursor: 'pointer'
-              }}
-            >
-              All months
-            </button>
-            {periods.map(p => {
-              const isSel = String(activePeriod) === String(p.id);
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => setActivePeriod(String(p.id))}
-                  style={{
-                    minHeight: '36px',
-                    padding: '6px 14px',
-                    borderRadius: '9999px',
-                    fontSize: '12px',
-                    fontWeight: isSel ? '800' : '600',
-                    backgroundColor: isSel ? '#14245C' : '#ffffff',
-                    color: isSel ? '#ffffff' : '#334155',
-                    border: isSel ? '1px solid #14245C' : '1px solid #E1E6F2',
-                    cursor: 'pointer'
-                  }}
-                >
-                  {p.period_label || p.label || `Month ${p.id}`}
-                </button>
-              );
-            })}
-          </div>
+          <YearMonthFilter
+            periods={periods}
+            activePeriod={activePeriod}
+            setActivePeriod={setActivePeriod}
+            allLabel="All months"
+          />
 
           <div style={{ position: 'relative', minWidth: '220px' }}>
             <Search size={14} color="#64748b" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />

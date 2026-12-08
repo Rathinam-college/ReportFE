@@ -16,6 +16,8 @@ import HostelDashboardDataTable from '../HostelDashboardDataTable';
 import MonthlyAttachmentsModal from '../../../components/attachments/MonthlyAttachmentsModal';
 import MonthlyAttachmentsDashboardSection from '../../../components/attachments/MonthlyAttachmentsDashboardSection';
 import DashboardRemarksBanner, { extractPeriodRecordRemarks } from '../../../components/common/DashboardRemarksBanner';
+import YearMonthFilter from '../../../components/common/YearMonthFilter';
+import ModuleHeaderBadge from '../../../components/common/ModuleHeaderBadge';
 
 export default function HostelOperationsDashboard({
   computedMatrix = {},
@@ -180,7 +182,8 @@ export default function HostelOperationsDashboard({
           flexWrap: 'wrap',
           gap: '12px'
         }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+            <ModuleHeaderBadge module="hostel" title="Hostel Operations Dashboard" />
             <h1 style={{
               fontSize: '21px',
               fontWeight: '800',
@@ -288,53 +291,13 @@ export default function HostelOperationsDashboard({
           paddingTop: '6px',
           borderTop: '1px solid #F1F5F9'
         }}>
-          {/* MONTH chips */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', flex: 1 }}>
-            <span style={{ fontSize: '11px', fontWeight: '800', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.06em', marginRight: '2px' }}>
-              MONTH
-            </span>
-            <button
-              type="button"
-              onClick={() => setActivePeriod && setActivePeriod('all')}
-              style={{
-                minHeight: '34px',
-                padding: '5px 12px',
-                borderRadius: '8px',
-                fontSize: '12px',
-                fontWeight: '700',
-                border: isAllMonths ? '1px solid var(--primary, #14245C)' : '1px solid #E1E6F2',
-                backgroundColor: isAllMonths ? 'var(--primary, #14245C)' : '#ffffff',
-                color: isAllMonths ? '#ffffff' : '#475569',
-                cursor: 'pointer'
-              }}
-            >
-              All months
-            </button>
-            {effectivePeriods.map(p => {
-              const isSel = !isAllMonths && String(p.id) === String(activePeriod);
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => setActivePeriod && setActivePeriod(String(p.id))}
-                  style={{
-                    minHeight: '34px',
-                    padding: '5px 11px',
-                    borderRadius: '8px',
-                    fontSize: '12px',
-                    fontWeight: isSel ? '700' : '600',
-                    border: isSel ? '1px solid var(--primary, #14245C)' : '1px solid #E1E6F2',
-                    backgroundColor: isSel ? 'var(--primary, #14245C)' : '#ffffff',
-                    color: isSel ? '#ffffff' : '#475569',
-                    cursor: 'pointer',
-                    whiteSpace: 'nowrap'
-                  }}
-                >
-                  {p.period_label || p.period_code}
-                </button>
-              );
-            })}
-          </div>
+          {/* Year -> Month Filter */}
+          <YearMonthFilter
+            periods={effectivePeriods}
+            activePeriod={activePeriod}
+            setActivePeriod={setActivePeriod}
+            allLabel="All months"
+          />
         </div>
       </div>
 

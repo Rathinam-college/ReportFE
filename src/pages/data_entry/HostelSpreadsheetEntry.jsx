@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { formatINR } from '../../utils/formatters';
 import MonthlyAttachmentsModal from '../../components/attachments/MonthlyAttachmentsModal';
+import YearMonthFilter from '../../components/common/YearMonthFilter';
 import {
-  Save, RefreshCw, CheckCircle2, AlertCircle, Copy, Lock, Unlock, Paperclip, Star
+  Save, RefreshCw, CheckCircle2, AlertCircle, Copy, Lock, Unlock, Paperclip
 } from 'lucide-react';
 import HostelDailyOccupancyPanel from './HostelDailyOccupancyPanel';
 import './HostelSpreadsheetEntry.css';
@@ -585,28 +586,16 @@ export default function HostelSpreadsheetEntry({
           </div>
         </div>
 
-        {/* Row 2: BILLING PERIOD chips */}
+        {/* Row 2: BILLING PERIOD Year -> Month Selector */}
         <div className="hostel-period-row">
-          <span className="hostel-period-label">BILLING PERIOD</span>
-          <div className="hostel-period-chips">
-            {periods.map((p) => {
-              const isSel = String(p.id) === currPeriodIdStr;
-              const pLocked = !!p.is_closed;
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  aria-pressed={isSel}
-                  onClick={() => setEditingPeriodId(p.id)}
-                  className={`hostel-period-chip ${isSel ? 'hostel-period-chip--active' : ''}`}
-                >
-                  <span>{p.period_label}</span>
-                  {isSel && <Star size={11} fill="#F5A524" color="#F5A524" />}
-                  {pLocked && <Lock size={11} color={isSel ? '#F5A524' : '#A32626'} />}
-                </button>
-              );
-            })}
-          </div>
+          <YearMonthFilter
+            periods={periods}
+            activePeriod={editingPeriodId}
+            setActivePeriod={setEditingPeriodId}
+            allowAll={false}
+            valueAsNumber
+            getPeriodBadge={(p) => (p.is_closed ? 'Locked' : '')}
+          />
         </div>
 
         {/* Row 3: Live Formula Strip */}

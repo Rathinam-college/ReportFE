@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { formatINR } from '../../utils/formatters';
 import { RemarkInlineInput } from '../../components/common/EntryRemarkControl';
+import YearMonthFilter from '../../components/common/YearMonthFilter';
 
 export const TRANSPORT_BRANCH_LIST = [
   { id: 'Common', label: 'Common Fleet', icon: '🚌', badgeColor: '#d97706', badgeBg: '#fef3c7' },
@@ -567,36 +568,20 @@ export default function TransportVehicleExpensesTable({
             />
           </div>
 
-          {/* Standalone Month Selector Dropdown (Hidden when embedded in Data Entry page) */}
+          {/* Standalone Year -> Month Selector (Hidden when embedded in Data Entry page) */}
           {!embedded && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', backgroundColor: 'rgba(255,255,255,0.2)', padding: '4px 8px', borderRadius: '6px' }}>
-              <span style={{ fontSize: '11px', fontWeight: '700', color: '#ffffff' }}>Month:</span>
-              <select
-                value={selectedPeriodId || ''}
-                onChange={(e) => {
-                  const pid = Number(e.target.value);
-                  setSelectedPeriodId(pid);
-                  if (onPeriodChange) onPeriodChange(pid);
-                }}
-                style={{
-                  backgroundColor: '#ffffff',
-                  color: '#0f172a',
-                  border: 'none',
-                  borderRadius: '4px',
-                  padding: '4px 8px',
-                  fontSize: '12px',
-                  fontWeight: '700',
-                  cursor: 'pointer',
-                  outline: 'none'
-                }}
-              >
-                {visiblePeriods.map(p => (
-                  <option key={p.id} value={p.id}>
-                    {p.period_label} ({p.period_code})
-                  </option>
-                ))}
-              </select>
-            </div>
+            <YearMonthFilter
+              periods={visiblePeriods}
+              activePeriod={selectedPeriodId}
+              setActivePeriod={(pid) => {
+                setSelectedPeriodId(pid);
+                if (onPeriodChange) onPeriodChange(pid);
+              }}
+              allowAll={false}
+              valueAsNumber
+              variant="dark"
+              getPeriodBadge={(p) => (p.is_closed ? 'Locked' : '')}
+            />
           )}
 
           {handleToggleLock && (
