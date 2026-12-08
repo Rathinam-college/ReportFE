@@ -84,43 +84,55 @@ export default function HostelPowerWaterSection({
     }
     const list = displayPeriods.map((p) => getMetrics(allCensusMap[String(p.id)] || {}));
     const sum = (k) => list.reduce((s, m) => s + m[k], 0);
-    const avg = (k) => (list.length > 0 ? sum(k) / list.length : 0);
+    const countNonZero = (k) => list.filter((m) => m[k] > 0).length;
+    const monthsCount = Math.max(1, list.length);
+    const avgFromTotal = (k) => {
+      const cnt = countNonZero(k) || monthsCount;
+      return sum(k) / cnt;
+    };
+
     const pUnits = sum('power_units');
     const pCost = sum('power_cost');
     const nwLtr = sum('normal_water_litres');
     const nwCost = sum('normal_water_cost');
     const dwLtr = sum('drinking_water_litres');
     const dwCost = sum('drinking_water_cost');
-    const avgOcc = avg('occupants');
-    const avgStu = avg('students');
-    const avgSqFt = list.find((m) => m.sq_feet > 0)?.sq_feet || 0;
-    const monthsCount = Math.max(1, list.length);
 
     return {
       power_units: pUnits,
       power_cost: pCost,
-      occupants: Math.round(avgOcc),
-      sq_feet: avgSqFt,
-      power_cost_sqft: avgSqFt > 0 ? pCost / avgSqFt : 0,
-      units_per_occupant: avgOcc > 0 ? pUnits / avgOcc / monthsCount : 0,
-      power_cost_occupant: avgOcc > 0 ? pCost / avgOcc / monthsCount : 0,
+      total_occupants: sum('occupants'),
+      total_sq_feet: sum('sq_feet'),
+      total_power_cost_sqft: sum('power_cost_sqft'),
+      total_units_per_occupant: sum('units_per_occupant'),
+      total_power_cost_occupant: sum('power_cost_occupant'),
+      occupants: Math.round(avgFromTotal('occupants')),
+      sq_feet: avgFromTotal('sq_feet'),
+      power_cost_sqft: avgFromTotal('power_cost_sqft'),
+      units_per_occupant: avgFromTotal('units_per_occupant'),
+      power_cost_occupant: avgFromTotal('power_cost_occupant'),
       normal_water_litres: nwLtr,
       normal_water_cost: nwCost,
-      students: Math.round(avgStu),
-      normal_water_ltr_day: avgOcc > 0 ? nwLtr / avgOcc / (30 * monthsCount) : 0,
-      normal_water_cost_day: avgOcc > 0 ? nwCost / avgOcc / (30 * monthsCount) : 0,
+      total_normal_water_ltr_day: sum('normal_water_ltr_day'),
+      total_normal_water_cost_day: sum('normal_water_cost_day'),
+      students: Math.round(avgFromTotal('students')),
+      normal_water_ltr_day: avgFromTotal('normal_water_ltr_day'),
+      normal_water_cost_day: avgFromTotal('normal_water_cost_day'),
       drinking_water_litres: dwLtr,
       drinking_water_cost: dwCost,
-      drinking_water_ltr_day: avgOcc > 0 ? dwLtr / avgOcc / (30 * monthsCount) : 0,
-      drinking_water_cost_day: avgOcc > 0 ? dwCost / avgOcc / (30 * monthsCount) : 0,
-      // Monthly averages
-      avg_power_units: pUnits / monthsCount,
-      avg_power_cost: pCost / monthsCount,
-      avg_power_cost_sqft: avgSqFt > 0 ? (pCost / monthsCount) / avgSqFt : 0,
-      avg_normal_water_litres: nwLtr / monthsCount,
-      avg_normal_water_cost: nwCost / monthsCount,
-      avg_drinking_water_litres: dwLtr / monthsCount,
-      avg_drinking_water_cost: dwCost / monthsCount,
+      total_drinking_water_ltr_day: sum('drinking_water_ltr_day'),
+      total_drinking_water_cost_day: sum('drinking_water_cost_day'),
+      drinking_water_ltr_day: avgFromTotal('drinking_water_ltr_day'),
+      drinking_water_cost_day: avgFromTotal('drinking_water_cost_day'),
+      // Monthly averages derived directly from Total / months
+      avg_power_units: avgFromTotal('power_units'),
+      avg_power_cost: avgFromTotal('power_cost'),
+      avg_power_cost_sqft: avgFromTotal('power_cost_sqft'),
+      avg_power_cost_occupant: avgFromTotal('power_cost_occupant'),
+      avg_normal_water_litres: avgFromTotal('normal_water_litres'),
+      avg_normal_water_cost: avgFromTotal('normal_water_cost'),
+      avg_drinking_water_litres: avgFromTotal('drinking_water_litres'),
+      avg_drinking_water_cost: avgFromTotal('drinking_water_cost'),
     };
   }, [isAllMonths, census, displayPeriods, allCensusMap]);
 
@@ -157,36 +169,36 @@ export default function HostelPowerWaterSection({
           key: 'occupants',
           label: 'No of Students+ staff in Hostel',
           fmt: (m) => Math.round(m.occupants).toLocaleString('en-IN'),
-          fmtTotal: () => '—',
+          fmtTotal: (s) => Math.round(s.total_occupants).toLocaleString('en-IN'),
           fmtAvg: (s) => (s.occupants > 0 ? Math.round(s.occupants).toLocaleString('en-IN') : '—'),
         },
         {
           key: 'sq_feet',
           label: 'Sq feet Hostel',
           fmt: (m) => `${Math.round(m.sq_feet).toLocaleString('en-IN')} sq.ft`,
-          fmtTotal: () => '—',
-          fmtAvg: () => '—',
+          fmtTotal: (s) => `${Math.round(s.total_sq_feet).toLocaleString('en-IN')} sq.ft`,
+          fmtAvg: (s) => (s.sq_feet > 0 ? `${Math.round(s.sq_feet).toLocaleString('en-IN')} sq.ft` : '—'),
         },
         {
           key: 'power_cost_sqft',
           label: 'Power cost per sq feet',
           fmt: (m) => `₹ ${formatDec(m.power_cost_sqft, 2)}`,
-          fmtTotal: (s) => `₹ ${formatDec(s.power_cost_sqft, 2)}`,
+          fmtTotal: (s) => `₹ ${formatDec(s.total_power_cost_sqft, 2)}`,
           fmtAvg: (s) => `₹ ${formatDec(s.avg_power_cost_sqft, 2)}`,
         },
         {
           key: 'units_per_occupant',
           label: 'Units per occupant per month - Hostel',
           fmt: (m) => `${formatDec(m.units_per_occupant, 1)} kWh`,
-          fmtTotal: () => '—',
+          fmtTotal: (s) => `${formatDec(s.total_units_per_occupant, 1)} kWh`,
           fmtAvg: (s) => `${formatDec(s.units_per_occupant, 1)} kWh`,
         },
         {
           key: 'power_cost_occupant',
           label: 'Power cost Per occupant per month - Hostel',
           fmt: (m) => formatINR(m.power_cost_occupant),
-          fmtTotal: () => '—',
-          fmtAvg: (s) => formatINR(s.power_cost_occupant),
+          fmtTotal: (s) => formatINR(s.total_power_cost_occupant),
+          fmtAvg: (s) => formatINR(s.avg_power_cost_occupant ?? s.power_cost_occupant),
         },
       ],
     },
@@ -222,21 +234,21 @@ export default function HostelPowerWaterSection({
           key: 'students_nw',
           label: 'No of Staff + Students in Hostels',
           fmt: (m) => Math.round(m.occupants).toLocaleString('en-IN'),
-          fmtTotal: () => '—',
+          fmtTotal: (s) => Math.round(s.total_occupants).toLocaleString('en-IN'),
           fmtAvg: (s) => (s.occupants > 0 ? Math.round(s.occupants).toLocaleString('en-IN') : '—'),
         },
         {
           key: 'normal_water_ltr_day',
           label: 'Normal water Ltr per student per day - Hostels',
           fmt: (m) => `${formatDec(m.normal_water_ltr_day, 2)} L`,
-          fmtTotal: () => '—',
+          fmtTotal: (s) => `${formatDec(s.total_normal_water_ltr_day, 2)} L`,
           fmtAvg: (s) => `${formatDec(s.normal_water_ltr_day, 2)} L`,
         },
         {
           key: 'normal_water_cost_day',
           label: 'Normal Water cost Per student per day Hostels',
           fmt: (m) => `₹ ${formatDec(m.normal_water_cost_day, 2)}`,
-          fmtTotal: () => '—',
+          fmtTotal: (s) => `₹ ${formatDec(s.total_normal_water_cost_day, 2)}`,
           fmtAvg: (s) => `₹ ${formatDec(s.normal_water_cost_day, 2)}`,
         },
       ],
@@ -273,21 +285,21 @@ export default function HostelPowerWaterSection({
           key: 'students_dw',
           label: 'No of Staff + Students in Hostels',
           fmt: (m) => Math.round(m.occupants).toLocaleString('en-IN'),
-          fmtTotal: () => '—',
+          fmtTotal: (s) => Math.round(s.total_occupants).toLocaleString('en-IN'),
           fmtAvg: (s) => (s.occupants > 0 ? Math.round(s.occupants).toLocaleString('en-IN') : '—'),
         },
         {
           key: 'drinking_water_ltr_day',
           label: 'Drinking water Litres per student per day- Hostels',
           fmt: (m) => `${formatDec(m.drinking_water_ltr_day, 2)} L`,
-          fmtTotal: () => '—',
+          fmtTotal: (s) => `${formatDec(s.total_drinking_water_ltr_day, 2)} L`,
           fmtAvg: (s) => `${formatDec(s.drinking_water_ltr_day, 2)} L`,
         },
         {
           key: 'drinking_water_cost_day',
           label: 'Drinking Water cost Per student per day Hostels',
           fmt: (m) => `₹ ${formatDec(m.drinking_water_cost_day, 2)}`,
-          fmtTotal: () => '—',
+          fmtTotal: (s) => `₹ ${formatDec(s.total_drinking_water_cost_day, 2)}`,
           fmtAvg: (s) => `₹ ${formatDec(s.drinking_water_cost_day, 2)}`,
         },
       ],

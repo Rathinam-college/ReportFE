@@ -190,20 +190,38 @@ export default function FoodPowerWaterEntrySection({
     };
 
     return {
-      power_units: sumField('power_units'),
-      power_cost: sumField('power_cost'),
-      students_staff_count: avgField('students_staff_count'),
-      units_per_occ: avgField('units_per_occ'),
-      power_cost_per_occ: avgField('power_cost_per_occ'),
-      normal_water_litres: sumField('normal_water_litres'),
-      normal_water_cost: sumField('normal_water_cost'),
-      students_count: avgField('students_count'),
-      nw_ltr_per_day: avgField('nw_ltr_per_day'),
-      nw_cost_per_day: avgField('nw_cost_per_day'),
-      drinking_water_litres: sumField('drinking_water_litres'),
-      drinking_water_cost: sumField('drinking_water_cost'),
-      dw_ltr_per_day: avgField('dw_ltr_per_day'),
-      dw_cost_per_day: avgField('dw_cost_per_day'),
+      totals: {
+        power_units: sumField('power_units'),
+        power_cost: sumField('power_cost'),
+        students_staff_count: sumField('students_staff_count'),
+        units_per_occ: sumField('units_per_occ'),
+        power_cost_per_occ: sumField('power_cost_per_occ'),
+        normal_water_litres: sumField('normal_water_litres'),
+        normal_water_cost: sumField('normal_water_cost'),
+        students_count: sumField('students_count'),
+        nw_ltr_per_day: sumField('nw_ltr_per_day'),
+        nw_cost_per_day: sumField('nw_cost_per_day'),
+        drinking_water_litres: sumField('drinking_water_litres'),
+        drinking_water_cost: sumField('drinking_water_cost'),
+        dw_ltr_per_day: sumField('dw_ltr_per_day'),
+        dw_cost_per_day: sumField('dw_cost_per_day'),
+      },
+      avgs: {
+        power_units: avgField('power_units'),
+        power_cost: avgField('power_cost'),
+        students_staff_count: avgField('students_staff_count'),
+        units_per_occ: avgField('units_per_occ'),
+        power_cost_per_occ: avgField('power_cost_per_occ'),
+        normal_water_litres: avgField('normal_water_litres'),
+        normal_water_cost: avgField('normal_water_cost'),
+        students_count: avgField('students_count'),
+        nw_ltr_per_day: avgField('nw_ltr_per_day'),
+        nw_cost_per_day: avgField('nw_cost_per_day'),
+        drinking_water_litres: avgField('drinking_water_litres'),
+        drinking_water_cost: avgField('drinking_water_cost'),
+        dw_ltr_per_day: avgField('dw_ltr_per_day'),
+        dw_cost_per_day: avgField('dw_cost_per_day'),
+      },
       monthsCount: cnt
     };
   }, [periods, periodMetricsMap]);
@@ -411,10 +429,21 @@ export default function FoodPowerWaterEntrySection({
                   textAlign: 'right',
                   fontWeight: '800',
                   minWidth: '125px',
-                  backgroundColor: '#0f172a',
-                  color: '#F5A524'
+                  backgroundColor: '#14245C',
+                  color: '#F5A524',
+                  borderRight: '1px solid rgba(255,255,255,0.18)'
                 }}>
-                  Total / Avg
+                  Total
+                </th>
+                <th style={{
+                  padding: '11px 14px',
+                  textAlign: 'right',
+                  fontWeight: '800',
+                  minWidth: '120px',
+                  backgroundColor: '#0F6B3A',
+                  color: '#ffffff'
+                }}>
+                  Avg ({summaryTotals.monthsCount} mo)
                 </th>
               </tr>
             </thead>
@@ -494,9 +523,19 @@ export default function FoodPowerWaterEntrySection({
                       textAlign: 'right',
                       fontWeight: '800',
                       color: '#14245C',
-                      backgroundColor: 'rgba(241, 245, 249, 0.85)'
+                      backgroundColor: 'rgba(241, 245, 249, 0.9)',
+                      borderRight: '1px solid #cbd5e1'
                     }}>
-                      {renderVal(summaryTotals[rowCfg.key], rowCfg.format)}
+                      {renderVal(summaryTotals.totals?.[rowCfg.key], rowCfg.format)}
+                    </td>
+                    <td style={{
+                      padding: '9px 14px',
+                      textAlign: 'right',
+                      fontWeight: '800',
+                      color: '#0F6B3A',
+                      backgroundColor: 'rgba(236, 253, 245, 0.9)'
+                    }}>
+                      {renderVal(summaryTotals.avgs?.[rowCfg.key], rowCfg.format)}
                     </td>
                   </tr>
                 );
