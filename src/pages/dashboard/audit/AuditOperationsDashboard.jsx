@@ -366,8 +366,9 @@ export default function AuditOperationsDashboard({
                       const allNaRows = filterByDept(summaryData.non_academic_report);
                       const deptMap = new Map();
                       allNaRows.forEach((r) => {
-                        const key = String(r.department || '').trim();
-                        if (!key) return;
+                        const rawDept = String(r.department || '').trim();
+                        if (!rawDept) return;
+                        const key = rawDept === 'RGU(Chanakya & CV raman block)' ? 'RGU (Chanakya & CV raman block)' : rawDept;
                         if (!deptMap.has(key)) {
                           deptMap.set(key, {
                             s_no: r.s_no,
@@ -378,7 +379,11 @@ export default function AuditOperationsDashboard({
                         }
                         const entry = deptMap.get(key);
                         if (!entry.auditees && r.auditees) entry.auditees = r.auditees;
-                        entry.byPeriod[String(r.period_id)] = r;
+                        const pidKey = String(r.period_id);
+                        const prevRec = entry.byPeriod[pidKey];
+                        if (!prevRec || Number(r.total_score || 0) > Number(prevRec.total_score || 0)) {
+                          entry.byPeriod[pidKey] = r;
+                        }
                       });
                       const deptList = Array.from(deptMap.values()).sort((a, b) => Number(a.s_no || 0) - Number(b.s_no || 0));
 
