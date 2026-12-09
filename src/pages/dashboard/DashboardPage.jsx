@@ -6,7 +6,7 @@ import { getAssetUrl } from '../../utils/api';
 import { 
   Calendar, Layers, PieChart as PieIcon, Calculator, FileSpreadsheet, 
   TrendingUp, Hash, Users, ArrowRight, Table, BarChart3, CheckCircle2,
-  Maximize2, Minimize2, Download, Check, Search, LayoutGrid
+  Maximize2, Minimize2, Download, Check, Search, LayoutGrid, Presentation
 } from 'lucide-react';
 import Footer from '../../components/common/Footer';
 import YearMonthFilter from '../../components/common/YearMonthFilter';
@@ -42,6 +42,7 @@ import StoreOperationsDashboard from './store/StoreOperationsDashboard';
 import AssetAuditOperationsDashboard from './asset_audit/AssetAuditOperationsDashboard';
 import FoodBudgetChartSection from './food/FoodBudgetChartSection';
 import FoodPowerWaterSection from './food/FoodPowerWaterSection';
+import PresentationsDashboardSection from '../../components/presentations/PresentationsDashboardSection';
 
 // Helper to determine the period of the latest recorded entry across modules
 export const getLastEnteredPeriod = (periods = [], matrix = null, module = 'food', branch = null) => {
@@ -122,7 +123,8 @@ export default function DashboardPage({
   setCompareTargetPeriod,
   onOpenDataEntry,
   remarksDraft = {},
-  currentUser = null
+  currentUser = null,
+  onNavigateInternal = null
 }) {
   const currentModule = selectedModule || 'food';
 
@@ -151,6 +153,7 @@ export default function DashboardPage({
   // Attachments State
   const [showAttachmentsModal, setShowAttachmentsModal] = useState(false);
   const [attachmentsSummary, setAttachmentsSummary] = useState({});
+  const [foodSlideshowSignal, setFoodSlideshowSignal] = useState(0);
 
   const fetchAttachmentsSummary = () => {
     fetch(`/api/attachments/summary?module=${currentModule}`)
@@ -898,6 +901,33 @@ export default function DashboardPage({
               />
             </div>
 
+            {/* Food Slideshow Quick Launch */}
+            <button
+              type="button"
+              onClick={() => {
+                setFoodSlideshowSignal(s => s + 1);
+                document.getElementById('food-presentations-section')?.scrollIntoView({ behavior: 'smooth' });
+              }}
+              style={{
+                minHeight: '40px',
+                padding: '8px 16px',
+                borderRadius: '10px',
+                backgroundColor: '#F5A524',
+                color: '#14245C',
+                border: 'none',
+                fontSize: '13px',
+                fontWeight: '800',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '7px',
+                cursor: 'pointer',
+                boxShadow: '0 2px 8px rgba(245, 165, 36, 0.28)'
+              }}
+            >
+              <Presentation size={15} />
+              <span>Slideshow</span>
+            </button>
+
             {/* Download Report */}
             <button
               type="button"
@@ -1145,6 +1175,19 @@ export default function DashboardPage({
               currentUser={currentUser}
             />
           </>
+        )}
+
+        {/* FOOD PRESENTATIONS & WEBSITE SLIDESHOW FUNCTION (Always visible on Food Dashboard) */}
+        {currentModule === 'food' && (
+          <PresentationsDashboardSection
+            module="food"
+            mode="dashboard"
+            periodId={activePeriod}
+            periods={periods}
+            currentUser={currentUser}
+            onNavigateInternal={onNavigateInternal}
+            launchLatestSignal={foodSlideshowSignal}
+          />
         )}
       </div>
 

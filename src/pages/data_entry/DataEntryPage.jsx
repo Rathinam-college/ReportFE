@@ -54,7 +54,8 @@ export default function DataEntryPage({
   setNewMonthForm,
   handleStartDateChange,
   handleAddNewMonth,
-  fetchData
+  fetchData,
+  onNavigateInternal = null
 }) {
   const [showAttachmentsModal, setShowAttachmentsModal] = useState(false);
   const [attachmentCount, setAttachmentCount] = useState(0);
@@ -308,6 +309,7 @@ export default function DataEntryPage({
           permissions={permissions}
           userPermissions={userPermissions}
           entryMessage={entryMessage}
+          onNavigateInternal={onNavigateInternal}
         />
       </div>
 

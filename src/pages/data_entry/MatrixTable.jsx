@@ -47,7 +47,8 @@ export default function MatrixTable({
   currentUser = null,
   permissions = [],
   userPermissions = [],
-  entryMessage = null
+  entryMessage = null,
+  onNavigateInternal = null
 }) {
   if (!computedMatrix || !computedMatrix.categories) return null;
 
@@ -162,6 +163,8 @@ export default function MatrixTable({
           attachmentCount={attachmentCount}
           onOpenAttachments={onOpenAttachments}
           entryMessage={entryMessage}
+          currentUser={currentUser}
+          onNavigateInternal={onNavigateInternal}
         />
       )}
 
@@ -192,6 +195,8 @@ export default function MatrixTable({
           attachmentCount={attachmentCount}
           onOpenAttachments={onOpenAttachments}
           entryMessage={entryMessage}
+          currentUser={currentUser}
+          onNavigateInternal={onNavigateInternal}
         />
       )}
 
@@ -280,6 +285,8 @@ export default function MatrixTable({
           attachmentCount={attachmentCount}
           onOpenAttachments={onOpenAttachments}
           entryMessage={entryMessage}
+          currentUser={currentUser}
+          onNavigateInternal={onNavigateInternal}
         />
       )}
     </div>

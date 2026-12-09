@@ -12,6 +12,7 @@ import DashboardPage from './pages/dashboard/DashboardPage';
 import DataEntryPage from './pages/data_entry/DataEntryPage';
 import MasterDataPage from './pages/master_data/MasterDataPage';
 import SettingsPage from './pages/settings/SettingsPage';
+import PresentationSlideshowModal from './components/presentations/PresentationSlideshowModal';
 
 // Utilities
 import { getDonutSlicePath, DASH_COLORS } from './utils/formatters';
@@ -179,6 +180,17 @@ export default function App() {
   const [pagePermissions, setPagePermissions] = useState([]);
   const [userPagePermissions, setUserPagePermissions] = useState([]);
 
+  // Direct Presentation Share Link (#present=<token>)
+  const [sharedPresentationToken, setSharedPresentationToken] = useState(() => {
+    try {
+      const h = window.location.hash || '';
+      return h.startsWith('#present=') ? h.slice('#present='.length).trim() : '';
+    } catch {
+      return '';
+    }
+  });
+  const [sharedSlideshowDeck, setSharedSlideshowDeck] = useState(null);
+
   // --------------------------------------------------------------------------
   // DYNAMIC DOCUMENT TITLE: Report / <Page Name>
   // --------------------------------------------------------------------------
@@ -202,6 +214,7 @@ export default function App() {
   // Keeps the user on the same page when refreshing the browser
   // --------------------------------------------------------------------------
   useEffect(() => {
+    if (sharedPresentationToken) return;
     if (activeTab) {
       try {
         localStorage.setItem('rathinam_active_tab', activeTab);
@@ -221,11 +234,16 @@ export default function App() {
         console.error('Error syncing tab:', err);
       }
     }
-  }, [activeTab, dashboardSubTab, dataEntrySubTab, masterDataSubTab]);
+  }, [activeTab, dashboardSubTab, dataEntrySubTab, masterDataSubTab, sharedPresentationToken]);
 
   useEffect(() => {
     const handleHashChange = () => {
-      const [hashTab, hashSub] = window.location.hash.replace('#', '').toLowerCase().split('/');
+      const rawHash = window.location.hash || '';
+      if (rawHash.startsWith('#present=')) {
+        setSharedPresentationToken(rawHash.slice('#present='.length).trim());
+        return;
+      }
+      const [hashTab, hashSub] = rawHash.replace('#', '').toLowerCase().split('/');
       if (['dashboard', 'data_entry', 'master_data', 'settings'].includes(hashTab)) {
         setActiveTab(hashTab);
         if (hashSub) {
@@ -237,6 +255,35 @@ export default function App() {
     };
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
+  }, []);
+
+  useEffect(() => {
+    if (!sharedPresentationToken || !currentUser) {
+      setSharedSlideshowDeck(null);
+      return;
+    }
+    fetch(`/api/presentations/shared/${encodeURIComponent(sharedPresentationToken)}`)
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => {
+        if (d?.presentation) {
+          setSharedSlideshowDeck(d.presentation);
+        }
+      })
+      .catch(() => {});
+  }, [sharedPresentationToken, currentUser]);
+
+  const handleNavigateInternal = useCallback((target) => {
+    setSharedPresentationToken('');
+    setSharedSlideshowDeck(null);
+    const [hashTab, hashSub] = String(target || '').toLowerCase().split('/');
+    if (['dashboard', 'data_entry', 'master_data', 'settings'].includes(hashTab)) {
+      setActiveTab(hashTab);
+      if (hashSub) {
+        if (hashTab === 'dashboard') setDashboardSubTab(hashSub);
+        else if (hashTab === 'data_entry') setDataEntrySubTab(hashSub);
+        else if (hashTab === 'master_data') setMasterDataSubTab(hashSub);
+      }
+    }
   }, []);
 
   // Scroll to top whenever user navigates to another page or module
@@ -325,10 +372,12 @@ export default function App() {
       localStorage.setItem('rathinam_user', JSON.stringify(data.user));
       localStorage.setItem('rathinam_token', data.token);
 
-      // When login, first show dashboard page!
-      setActiveTab('dashboard');
-      localStorage.setItem('rathinam_active_tab', 'dashboard');
-      window.location.hash = 'dashboard';
+      // When login, first show dashboard page (unless opening a shared presentation link)
+      if (!sharedPresentationToken) {
+        setActiveTab('dashboard');
+        localStorage.setItem('rathinam_active_tab', 'dashboard');
+        window.location.hash = 'dashboard';
+      }
 
       fetchData();
     } catch (err) {
@@ -1841,6 +1890,7 @@ export default function App() {
             setCompareBasePeriod={setCompareBasePeriod}
             compareTargetPeriod={compareTargetPeriod}
             setCompareTargetPeriod={setCompareTargetPeriod}
+            onNavigateInternal={handleNavigateInternal}
             onOpenDataEntry={(mod, periodId, branch) => {
               if (mod) setDataEntrySubTab(mod);
               else setDataEntrySubTab(dashboardSubTab || 'food');
@@ -1892,6 +1942,7 @@ export default function App() {
             handleStartDateChange={handleStartDateChange}
             handleAddNewMonth={handleAddNewMonth}
             fetchData={fetchData}
+            onNavigateInternal={handleNavigateInternal}
           />
         )}
 
@@ -1977,6 +2028,21 @@ export default function App() {
 
       {/* 5. GLOBAL FOOTER */}
       <Footer />
+
+      {/* Direct Shared Presentation Link Viewer (#present=<token>) */}
+      {sharedSlideshowDeck && (
+        <PresentationSlideshowModal
+          isOpen={Boolean(sharedSlideshowDeck)}
+          presentation={sharedSlideshowDeck}
+          initialSlideIndex={0}
+          onClose={() => {
+            setSharedPresentationToken('');
+            setSharedSlideshowDeck(null);
+            window.location.hash = `${activeTab}/${activeTab === 'dashboard' ? dashboardSubTab : dataEntrySubTab}`;
+          }}
+          onNavigateInternal={handleNavigateInternal}
+        />
+      )}
 
         </div>
     </div>

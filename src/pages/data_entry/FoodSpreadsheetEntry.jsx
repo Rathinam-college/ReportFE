@@ -3,11 +3,12 @@ import { formatINR } from '../../utils/formatters';
 import { evaluateFormula } from '../../utils/formulaEngine';
 import { 
   Save, RefreshCw, FileSpreadsheet, CheckCircle2, Zap, Utensils, 
-  AlertCircle, FileText, Check, Plus, Trash2, Edit2, Layers, Table, Users, Award, Wallet
+  AlertCircle, FileText, Check, Plus, Trash2, Edit2, Layers, Table, Users, Award, Wallet, Presentation
 } from 'lucide-react';
 import FoodCardSpreadsheet from './cards/FoodCardSpreadsheet';
 import FoodBudgetEntrySection from './food_budget/FoodBudgetEntrySection';
 import FoodPowerWaterEntrySection from './FoodPowerWaterEntrySection';
+import PresentationsDashboardSection from '../../components/presentations/PresentationsDashboardSection';
 import { RemarkInlineInput } from '../../components/common/EntryRemarkControl';
 
 export default function FoodSpreadsheetEntry({
@@ -29,9 +30,11 @@ export default function FoodSpreadsheetEntry({
   handleDeleteCostHead,
   openAddCategoryModal,
   handleCloneFromPrev,
-  handleToggleLock
+  handleToggleLock,
+  currentUser = null,
+  onNavigateInternal = null
 }) {
-  const [activeSubTab, setActiveSubTab] = useState('excel_grid'); // 'excel_grid' | 'budget'
+  const [activeSubTab, setActiveSubTab] = useState('excel_grid'); // 'excel_grid' | 'budget' | 'power_water' | 'presentations'
   const [localMessage, setLocalMessage] = useState(null);
   const [isSavingLocal, setIsSavingLocal] = useState(false);
 
@@ -453,24 +456,54 @@ export default function FoodSpreadsheetEntry({
         >
           Power & Water Entry
         </button>
+        <button
+          type="button"
+          onClick={() => setActiveSubTab('presentations')}
+          style={{
+            minHeight: '36px',
+            padding: '6px 14px',
+            borderRadius: '8px',
+            fontSize: '12px',
+            fontWeight: activeSubTab === 'presentations' ? '800' : '700',
+            border: 'none',
+            cursor: 'pointer',
+            backgroundColor: activeSubTab === 'presentations' ? '#14245C' : 'transparent',
+            color: activeSubTab === 'presentations' ? '#F5A524' : '#475569',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px'
+          }}
+        >
+          <Presentation size={14} />
+          <span>Presentations (PPT)</span>
+        </button>
       </div>
     </div>
   );
 
-  if (activeSubTab === 'budget' || activeSubTab === 'power_water') {
+  if (activeSubTab === 'budget' || activeSubTab === 'power_water' || activeSubTab === 'presentations') {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', width: '100%', fontFamily: 'Plus Jakarta Sans, sans-serif' }}>
         {subTabBar}
 
         {activeSubTab === 'budget' ? (
           <FoodBudgetEntrySection periods={periods} onRefreshData={fetchData} editingPeriodId={editingPeriodId} />
-        ) : (
+        ) : activeSubTab === 'power_water' ? (
           <FoodPowerWaterEntrySection
             periods={periods}
             editingPeriodId={editingPeriodId}
             activePeriodObj={activePeriodObj}
             handleToggleLock={handleToggleLock}
             onRefreshData={fetchData}
+          />
+        ) : (
+          <PresentationsDashboardSection
+            module="food"
+            mode="entry"
+            periodId={editingPeriodId}
+            periods={periods}
+            currentUser={currentUser}
+            onNavigateInternal={onNavigateInternal}
           />
         )}
       </div>
