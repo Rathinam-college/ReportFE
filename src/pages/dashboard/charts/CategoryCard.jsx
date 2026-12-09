@@ -272,12 +272,12 @@ export default function CategoryCard({
 
         {/* Big Amount: Category Total for Selection */}
         <div
-          title={isAllMonths && isNonAdditiveCategory ? 'Total not applicable across cycles' : (isPersonCategory ? formatPerson(selectedAmount) : formatFull(selectedAmount))}
+          title={isAllMonths && isNonAdditiveCategory && !category?.allowAllMonthsValue ? 'Total not applicable across cycles' : (isPersonCategory ? formatPerson(selectedAmount) : formatFull(selectedAmount))}
           style={{
             marginTop: '4px'
           }}
         >
-          {isAllMonths && isNonAdditiveCategory ? (
+          {isAllMonths && isNonAdditiveCategory && !category?.allowAllMonthsValue ? (
             <div style={{
               fontSize: '24px',
               fontWeight: '800',

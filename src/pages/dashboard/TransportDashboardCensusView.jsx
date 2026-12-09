@@ -31,6 +31,7 @@ export default function TransportDashboardCensusView({
       const realBranches = ['Common', 'RPS', 'KPM', 'University'];
       let totVeh = [];
       let totPassengers = 0;
+      let totStudents = 0;
       let totAppKms = 0;
       let totActKms = 0;
       let totAddKms = 0;
@@ -59,6 +60,7 @@ export default function TransportDashboardCensusView({
         const m = computedMatrix?.transport_census_by_branch?.[b]?.[pStr] || {};
         if (m.vehicles_count && m.vehicles_count !== '0') totVeh.push(`${b}: ${m.vehicles_count}`);
         totPassengers += num(m.passengers_count, 0);
+        totStudents += num(m.students_count_income, 0) || num(m.students_count_fee, 0) || num(m.students_count, 0);
         totAppKms += num(m.approved_kms, 0);
         totActKms += num(m.actual_kms, 0);
         totAddKms += num(m.additional_kms, 0);
@@ -94,6 +96,7 @@ export default function TransportDashboardCensusView({
       return {
         vehicles_count: totVeh.join(' / ') || '0 fleet',
         passengers_count: totPassengers,
+        students_count: totStudents,
         approved_kms: totAppKms,
         actual_kms: totActKms,
         excess_minus_kms_rps: totActKms - totAppKms,
@@ -121,8 +124,8 @@ export default function TransportDashboardCensusView({
         incidents_count: totInc,
         diesel_litres: totDiesel,
         cab_billing: totCab,
-        per_student_cost_expenses: totPassengers > 0 ? Math.round(totExpenses / totPassengers) : 0,
-        per_student_fee_year: totPassengers > 0 ? Math.round(totDemand / totPassengers) : 0,
+        per_student_cost_expenses: (totStudents || totPassengers) > 0 ? Math.round(totExpenses / (totStudents || totPassengers)) : 0,
+        per_student_fee_year: (totStudents || totPassengers) > 0 ? Math.round(totDemand / (totStudents || totPassengers)) : 0,
         fuel_cost_per_km: totActKms > 0 ? (totFuel / totActKms).toFixed(2) : '0.00',
         diesel_per_100km: totActKms > 0 ? ((totDiesel / totActKms) * 100).toFixed(2) : '0.00'
       };
@@ -132,6 +135,7 @@ export default function TransportDashboardCensusView({
     const m = computedMatrix?.transport_census_by_branch?.[branchId]?.[pStr] || {};
     const veh = String(m.vehicles_count ?? '0');
     const pass = num(m.passengers_count, 0);
+    const stuCount = num(m.students_count_income, 0) || num(m.students_count_fee, 0) || num(m.students_count, 0);
     const appKms = num(m.approved_kms, 0);
     const actKms = num(m.actual_kms, 0);
     const addKms = num(m.additional_kms, 0);
@@ -165,6 +169,7 @@ export default function TransportDashboardCensusView({
     return {
       vehicles_count: veh,
       passengers_count: pass,
+      students_count: stuCount,
       approved_kms: appKms,
       actual_kms: actKms,
       excess_minus_kms_rps: excessKms,
@@ -192,8 +197,8 @@ export default function TransportDashboardCensusView({
       incidents_count: num(m.incidents_count, 1),
       diesel_litres: diesel,
       cab_billing: cab,
-      per_student_cost_expenses: pass > 0 ? Math.round(totExpenses / pass) : 0,
-      per_student_fee_year: pass > 0 ? Math.round(demand / pass) : 0,
+      per_student_cost_expenses: (stuCount || pass) > 0 ? Math.round(totExpenses / (stuCount || pass)) : 0,
+      per_student_fee_year: (stuCount || pass) > 0 ? Math.round(demand / (stuCount || pass)) : 0,
       fuel_cost_per_km: actKms > 0 ? (fuel / actKms).toFixed(2) : '0.00',
       diesel_per_100km: actKms > 0 ? ((diesel / actKms) * 100).toFixed(2) : '0.00'
     };

@@ -594,10 +594,33 @@ export default function TransportSpreadsheetEntry({
   const handleResetToStandardDefaults = () => handleResetBranchDefaults(activeBranch);
 
   const periods = computedMatrix?.periods || [];
-  // Strict fleet-scoped periods: only show months belonging to the active fleet or 'all'
+  // Fleet-scoped periods: include months scoped to active fleet/'all' OR having actual DB census data for the branch
   const visiblePeriods = useMemo(() => {
-    return periods.filter(p => !p.branch || p.branch === 'all' || p.branch === activeBranch);
-  }, [periods, activeBranch]);
+    const asN = (v) => (Number(v) || 0);
+    const hasBranchData = (b, pidStr) => {
+      const d = computedMatrix?.transport_census_by_branch?.[b]?.[pidStr];
+      if (!d) return false;
+      return (
+        asN(d.students_count) > 0 ||
+        asN(d.students_count_income) > 0 ||
+        asN(d.students_count_fee) > 0 ||
+        asN(d.passengers_count) > 0 ||
+        asN(d.approved_kms) > 0 ||
+        asN(d.actual_kms) > 0 ||
+        asN(d.total_expenses) > 0 ||
+        asN(d.fuel_expenses) > 0 ||
+        asN(d.fee_demand) > 0 ||
+        asN(d.fee_collected) > 0
+      );
+    };
+    const branchesToCheck = activeBranch === 'all' ? ['Common', 'RPS', 'KPM', 'University'] : [activeBranch];
+    return periods.filter(p => (
+      !p.branch ||
+      p.branch === 'all' ||
+      p.branch === activeBranch ||
+      branchesToCheck.some(b => hasBranchData(b, String(p.id)))
+    ));
+  }, [periods, activeBranch, computedMatrix]);
 
   const currPeriodIdStr = String(editingPeriodId);
   const currentPeriod = periods.find(p => String(p.id) === currPeriodIdStr) || activePeriodObj;
@@ -701,20 +724,44 @@ export default function TransportSpreadsheetEntry({
     return isNaN(parsed) ? defaultVal : parsed;
   };
 
-  // Helper to get raw stored value for a given branch, period, and parameter key
-  const getParamRawValue = (branchId, periodIdStr, paramKey) => {
-    // 1. Check local unsaved draft for this SPECIFIC branch and period
-    const localVal = branchDrafts[branchId]?.[periodIdStr]?.[paramKey];
+  // Helper to read raw stored value for a single exact key
+  const readKeyFromSources = (branchId, periodIdStr, key) => {
+    const localVal = branchDrafts[branchId]?.[periodIdStr]?.[key];
     if (localVal !== undefined && localVal !== null) return localVal;
 
-    // 2. Check parent transportCensusDraft for this SPECIFIC branch and period
-    const parentVal = transportCensusDraft?.[branchId]?.[periodIdStr]?.[paramKey];
+    const parentVal = transportCensusDraft?.[branchId]?.[periodIdStr]?.[key];
     if (parentVal !== undefined && parentVal !== null) return parentVal;
 
-    // 3. Check computedMatrix.transport_census_by_branch from backend for this SPECIFIC branch and period
     const dbBranchData = computedMatrix?.transport_census_by_branch?.[branchId]?.[periodIdStr];
-    if (dbBranchData && dbBranchData[paramKey] !== undefined && dbBranchData[paramKey] !== null) {
-      return dbBranchData[paramKey];
+    if (dbBranchData && dbBranchData[key] !== undefined && dbBranchData[key] !== null) {
+      return dbBranchData[key];
+    }
+    return undefined;
+  };
+
+  // Helper to get raw stored value for a given branch, period, and parameter key
+  const getParamRawValue = (branchId, periodIdStr, paramKey) => {
+    const studentKeys = ['students_count_income', 'students_count_fee', 'students_count'];
+    const staffKeys = ['staff_count_income', 'staff_count'];
+    const aliasGroup = studentKeys.includes(paramKey) ? studentKeys : (staffKeys.includes(paramKey) ? staffKeys : null);
+
+    if (aliasGroup) {
+      // Preserve explicit in-progress draft edits (including empty string / 0) for the exact key
+      const draftExact = branchDrafts[branchId]?.[periodIdStr]?.[paramKey] ?? transportCensusDraft?.[branchId]?.[periodIdStr]?.[paramKey];
+      if (draftExact !== undefined && draftExact !== null) return draftExact;
+
+      let firstDefined;
+      for (const k of aliasGroup) {
+        const val = readKeyFromSources(branchId, periodIdStr, k);
+        if (val !== undefined && val !== null) {
+          if (firstDefined === undefined) firstDefined = val;
+          if (num(val, 0) > 0) return val;
+        }
+      }
+      if (firstDefined !== undefined) return firstDefined;
+    } else {
+      const val = readKeyFromSources(branchId, periodIdStr, paramKey);
+      if (val !== undefined) return val;
     }
 
     // 4. Default for new month / unentered values: clean zero (empty string for remarks)
@@ -731,6 +778,8 @@ export default function TransportSpreadsheetEntry({
       const branchMetricsList = realBranches.map(b => computeBranchMetrics(b, periodIdStr));
       const vehList = [];
       let totPassengers = 0;
+      let totStudents = 0;
+      let totStaff = 0;
       let totApprovedKms = 0;
       let totActualKms = 0;
       let totAdditionalKms = 0;
@@ -761,7 +810,11 @@ export default function TransportSpreadsheetEntry({
       branchMetricsList.forEach((m, idx) => {
         const bCode = realBranches[idx];
         if (m.vehicles_count) vehList.push(`${bCode}: ${m.vehicles_count}`);
-        totPassengers += num(m.passengers_count);
+        const mStudents = num(m.students_count, 0) || num(m.students_count_income, 0) || num(m.students_count_fee, 0);
+        const mStaff = num(m.staff_count, 0) || num(m.staff_count_income, 0);
+        totStudents += mStudents;
+        totStaff += mStaff;
+        totPassengers += num(m.passengers_count) || (mStudents + mStaff);
         totApprovedKms += num(m.approved_kms);
         totActualKms += num(m.actual_kms);
         totAdditionalKms += num(m.additional_kms);
@@ -815,8 +868,10 @@ export default function TransportSpreadsheetEntry({
         parking_fastag: 0,
         emi_cost: totEmi,
         total_expenses: totExpenses,
-        students_count_income: totPassengers,
-        staff_count_income: 0,
+        students_count: totStudents,
+        staff_count: totStaff,
+        students_count_income: totStudents,
+        staff_count_income: totStaff,
         fee_demand: totFeeDemand,
         fee_collected: totFeePaid,
         fee_unpaid: totFeeUnpaid,
@@ -839,13 +894,13 @@ export default function TransportSpreadsheetEntry({
         statutory_compliance: 1,
         incidents_count: totIncidents,
         diesel_litres: totDieselLitres,
-        students_count_fee: totPassengers,
+        students_count_fee: totStudents,
         demand_fee: totFeeDemand,
         fee_discount: totFeeDiscount,
         paid_fee: totFeePaid,
         unpaid_fee: totFeeUnpaid,
-        per_student_cost_expenses: totPassengers > 0 ? Math.round(totExpenses / totPassengers) : 0,
-        per_student_fee_year: totPassengers > 0 ? Math.round(totFeeDemand / totPassengers) : 0,
+        per_student_cost_expenses: totStudents > 0 ? Math.round(totExpenses / totStudents) : (totPassengers > 0 ? Math.round(totExpenses / totPassengers) : 0),
+        per_student_fee_year: totStudents > 0 ? Math.round(totFeeDemand / totStudents) : 0,
         demand_per_km_day: totActualKms > 0 ? (totFeeDemand / (totActualKms * 30)).toFixed(2) : '0.00',
         km_per_veh_day: (totActualKms > 0 && vehList.length > 0) ? (totActualKms / (vehList.length * 30)).toFixed(2) : '0.00',
         cumulative_demand_per_km: totActualKms > 0 ? (totFeeDemand / totActualKms).toFixed(2) : '0.00',
@@ -879,8 +934,9 @@ export default function TransportSpreadsheetEntry({
     const total_expenses = fuel_expenses + fc_cost + statutory_cost + repair_maintenance_cost + other_cost + cctv_replacement + employee_cost + parking_fastag + emi_cost;
 
     // Section 3: Revenue, Deductions & Income
-    const students_count_income = g('students_count_income');
-    const staff_count_income = g('staff_count_income');
+    const students_count = g('students_count_income') || g('students_count_fee') || g('students_count');
+    const students_count_income = students_count;
+    const staff_count_income = g('staff_count_income') || g('staff_count');
     const fee_demand = g('fee_demand');
     const fee_collected = g('fee_collected');
     const fee_unpaid = Math.max(0, fee_demand - fee_collected);
@@ -919,15 +975,16 @@ export default function TransportSpreadsheetEntry({
     const diesel_litres = g('diesel_litres');
 
     // Section 7: Student Transport Fee Analytics
-    const students_count_fee = g('students_count_fee') || students_count_income;
+    const students_count_fee = students_count;
     const demand_fee = g('demand_fee') || fee_demand;
     const fee_discount = g('fee_discount');
     const paid_fee = g('paid_fee') || fee_collected;
     const unpaid_fee = Math.max(0, demand_fee - fee_discount - paid_fee);
 
     // Formula: Per student cost expenses = Total Expenses / Students Count
-    const per_student_cost_expenses = students_count_income > 0 ? Math.round(total_expenses / students_count_income) : (passengers_count > 0 ? Math.round(total_expenses / passengers_count) : 0);
-    const per_student_fee_year = students_count_income > 0 ? Math.round(demand_fee / students_count_income) : 0;
+    const studentDenominator = students_count > 0 ? students_count : passengers_count;
+    const per_student_cost_expenses = studentDenominator > 0 ? Math.round(total_expenses / studentDenominator) : 0;
+    const per_student_fee_year = students_count > 0 ? Math.round(demand_fee / students_count) : 0;
     const demand_per_km_day = actual_kms > 0 ? (demand_fee / (actual_kms * 30)).toFixed(2) : '0.00';
     const numVehicles = parseFloat(vehicles_count) || 0;
     const km_per_veh_day = numVehicles > 0 && actual_kms > 0 ? (actual_kms / (numVehicles * 30)).toFixed(2) : '0.00';
@@ -949,6 +1006,8 @@ export default function TransportSpreadsheetEntry({
       employee_cost,
       emi_cost,
       total_expenses,
+      students_count,
+      staff_count: staff_count_income,
       students_count_income,
       staff_count_income,
       fee_demand,
@@ -993,19 +1052,30 @@ export default function TransportSpreadsheetEntry({
   // Handle cell edit in local state
   const handleCellEdit = (paramKey, value, periodIdStr = currPeriodIdStr) => {
     if (activeBranch === 'all') return; // Consolidated is calculated & read-only
+    const patch = { [paramKey]: value };
+    if (paramKey === 'students_count_income' || paramKey === 'students_count_fee' || paramKey === 'students_count') {
+      patch.students_count_income = value;
+      patch.students_count_fee = value;
+      patch.students_count = value;
+    } else if (paramKey === 'staff_count_income' || paramKey === 'staff_count') {
+      patch.staff_count_income = value;
+      patch.staff_count = value;
+    }
     setBranchDrafts(prev => ({
       ...prev,
       [activeBranch]: {
         ...(prev[activeBranch] || {}),
         [periodIdStr]: {
           ...((prev[activeBranch] || {})[periodIdStr] || {}),
-          [paramKey]: value
+          ...patch
         }
       }
     }));
     // Also notify parent if current editing period with activeBranch
     if (handleTransportCensusChange && periodIdStr === currPeriodIdStr) {
-      handleTransportCensusChange(activeBranch, paramKey, value, editingPeriodId);
+      Object.entries(patch).forEach(([k, v]) => {
+        handleTransportCensusChange(activeBranch, k, v, editingPeriodId);
+      });
     }
   };
 
@@ -1920,7 +1990,7 @@ export default function TransportSpreadsheetEntry({
                 const effectiveRowBg = isTotalRow ? (totalBgMap[param.param_key] || '#FFF1DD') : '#ffffff';
 
                 return (
-                  <React.Fragment key={param.id || param.param_key}>
+                  <React.Fragment key={param.param_key || `${param.id}-${param.s_no}`}>
                     {param.param_key === 'cumulative_demand_per_km' && (
                       <tr style={{ backgroundColor: '#FFF1DD', height: '24px', borderBottom: '1px solid #E1E6F2' }}>
                         <td style={{ borderRight: '1px solid #E1E6F2', backgroundColor: '#FFF1DD' }}>&nbsp;</td>
@@ -2905,7 +2975,7 @@ export default function TransportSpreadsheetEntry({
                 const rowStyle = getExcelRowStyle(param);
 
                 return (
-                  <React.Fragment key={param.id || param.param_key}>
+                  <React.Fragment key={param.param_key || `${param.id}-${param.s_no}`}>
                     {/* Blank Yellow Spacer Row matching row 46 of mockup */}
                     {param.param_key === 'cumulative_demand_per_km' && (
                       <tr style={{ backgroundColor: '#fef08a', height: '24px', borderBottom: '1px solid #000000' }}>

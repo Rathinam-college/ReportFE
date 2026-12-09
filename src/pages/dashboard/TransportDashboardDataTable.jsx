@@ -107,14 +107,34 @@ export default function TransportDashboardDataTable({
 
   // Helper to compute branch metrics (strictly from live database)
   const getParamValue = (branchId, periodIdStr, paramKey) => {
+    const resolveField = (d) => {
+      if (!d) return undefined;
+      if (paramKey === 'students_count' || paramKey === 'students_count_income' || paramKey === 'students_count_fee') {
+        const candidates = [d.students_count_income, d.students_count_fee, d.students_count];
+        for (const c of candidates) {
+          if (c !== undefined && c !== null && c !== '' && num(c, 0) > 0) return c;
+        }
+        return candidates.find(c => c !== undefined && c !== null && c !== '');
+      }
+      if (paramKey === 'staff_count' || paramKey === 'staff_count_income') {
+        const candidates = [d.staff_count_income, d.staff_count];
+        for (const c of candidates) {
+          if (c !== undefined && c !== null && c !== '' && num(c, 0) > 0) return c;
+        }
+        return candidates.find(c => c !== undefined && c !== null && c !== '');
+      }
+      return d[paramKey];
+    };
+
     if (branchId === 'all') {
       const realBranches = ['Common', 'RPS', 'KPM', 'University'];
       let tot = 0;
       let hasAny = false;
       realBranches.forEach(b => {
         const d = computedMatrix?.transport_census_by_branch?.[b]?.[periodIdStr] || {};
-        if (d[paramKey] !== undefined && d[paramKey] !== null && d[paramKey] !== '') {
-          tot += num(d[paramKey], 0);
+        const resolved = resolveField(d);
+        if (resolved !== undefined && resolved !== null && resolved !== '') {
+          tot += num(resolved, 0);
           hasAny = true;
         }
       });
@@ -123,8 +143,9 @@ export default function TransportDashboardDataTable({
       return tot;
     }
     const bData = computedMatrix?.transport_census_by_branch?.[branchId]?.[periodIdStr];
-    if (bData && bData[paramKey] !== undefined && bData[paramKey] !== null && bData[paramKey] !== '') {
-      return bData[paramKey];
+    const resolved = resolveField(bData);
+    if (resolved !== undefined && resolved !== null && resolved !== '') {
+      return resolved;
     }
     return '—';
   };

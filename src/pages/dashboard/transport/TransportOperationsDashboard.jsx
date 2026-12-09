@@ -66,10 +66,28 @@ export default function TransportOperationsDashboard({
     return (propPeriods && propPeriods.length > 0) ? propPeriods : (effectiveMatrix?.periods || []);
   }, [propPeriods, effectiveMatrix]);
 
-  // Strict fleet-scoped periods: only show months belonging to the active fleet or 'all'
+  const hasNonZeroBranchData = (branchId, pidStr) => {
+    const d = effectiveMatrix?.transport_census_by_branch?.[branchId]?.[pidStr];
+    if (!d) return false;
+    const asN = (v) => (Number(v) || 0);
+    return (
+      asN(d.students_count) > 0 ||
+      asN(d.students_count_income) > 0 ||
+      asN(d.students_count_fee) > 0 ||
+      asN(d.passengers_count) > 0 ||
+      asN(d.approved_kms) > 0 ||
+      asN(d.actual_kms) > 0 ||
+      asN(d.total_expenses) > 0 ||
+      asN(d.fuel_expenses) > 0 ||
+      asN(d.fee_demand) > 0 ||
+      asN(d.fee_collected) > 0
+    );
+  };
+
+  // Fleet-scoped periods: include months scoped to active fleet/'all' OR having actual data for that fleet
   const visiblePeriods = useMemo(() => {
-    return periods.filter(p => !p.branch || p.branch === 'all' || p.branch === activeBranch);
-  }, [periods, activeBranch]);
+    return periods.filter(p => !p.branch || p.branch === 'all' || p.branch === activeBranch || hasNonZeroBranchData(activeBranch, String(p.id)));
+  }, [periods, activeBranch, effectiveMatrix]);
 
   // Disallow consolidated 'all' branch in transport
   useEffect(() => {
@@ -222,10 +240,15 @@ export default function TransportOperationsDashboard({
   };
 
   // Helper to compute metrics for a branch and period
+  const resolveBranchStudentsCount = (d) => (
+    num(d?.students_count_income, 0) || num(d?.students_count_fee, 0) || num(d?.students_count, 0)
+  );
+
   const getBranchMetrics = (branchId, pStr) => {
     if (branchId === 'all') {
       const realBranches = ['University', 'RPS', 'KPM', 'Common'];
       let totPassengers = 0;
+      let totStudents = 0;
       let totAppKms = 0;
       let totActKms = 0;
       let totAddKms = 0;
@@ -252,6 +275,7 @@ export default function TransportOperationsDashboard({
       realBranches.forEach(b => {
         const m = effectiveMatrix?.transport_census_by_branch?.[b]?.[pStr] || {};
         totPassengers += num(m.passengers_count, 0);
+        totStudents += resolveBranchStudentsCount(m);
         totAppKms += num(m.approved_kms, 0);
         totActKms += num(m.actual_kms, 0);
         totAddKms += num(m.additional_kms, 0);
@@ -285,6 +309,7 @@ export default function TransportOperationsDashboard({
         vehicles_count: '58 Buses (All 4 Fleets)',
         bus_count_num: 58,
         passengers_count: totPassengers,
+        students_count: totStudents,
         approved_kms: totAppKms,
         actual_kms: totActKms,
         excess_minus_kms_rps: totActKms - totAppKms,
@@ -343,6 +368,7 @@ export default function TransportOperationsDashboard({
       vehicles_count: `${branchBusCount} Buses`,
       bus_count_num: branchBusCount,
       passengers_count: num(m.passengers_count, 0),
+      students_count: resolveBranchStudentsCount(m),
       approved_kms: appKms,
       actual_kms: actKms,
       excess_minus_kms_rps: actKms - appKms,
@@ -382,33 +408,47 @@ export default function TransportOperationsDashboard({
 
   // Effective metrics for a branch taking into account currently selected month
   const getBranchEffectiveMetrics = (branchId) => {
-    const branchVisiblePeriods = periods.filter(p => !p.branch || p.branch === 'all' || p.branch === branchId);
+    const branchVisiblePeriods = periods.filter(p => !p.branch || p.branch === 'all' || p.branch === branchId || hasNonZeroBranchData(branchId, String(p.id)));
     return getBranchMetrics(branchId, activePeriodIdStr || String(branchVisiblePeriods[branchVisiblePeriods.length - 1]?.id || periods[periods.length - 1]?.id || '1026'));
   };
 
   // Helper to extract parameter value for a specific branch and period
   const getParamVal = (branchId, periodIdStr, paramKey) => {
+    const pickAliasVal = (d) => {
+      if (paramKey === 'students_count' || paramKey === 'students_count_income' || paramKey === 'students_count_fee') {
+        return resolveBranchStudentsCount(d);
+      }
+      if (paramKey === 'staff_count' || paramKey === 'staff_count_income') {
+        return num(d?.staff_count_income, 0) || num(d?.staff_count, 0);
+      }
+      return d?.[paramKey] !== undefined && d?.[paramKey] !== null && d?.[paramKey] !== '' ? num(d[paramKey], 0) : null;
+    };
+
     if (branchId === 'all') {
       const realBranches = ['University', 'RPS', 'KPM', 'Common'];
       let tot = 0;
       let hasAny = false;
       realBranches.forEach(b => {
         const d = effectiveMatrix?.transport_census_by_branch?.[b]?.[periodIdStr] || {};
-        if (d[paramKey] !== undefined && d[paramKey] !== null && d[paramKey] !== '') {
-          tot += num(d[paramKey], 0);
-          hasAny = true;
+        const resolved = pickAliasVal(d);
+        if (resolved !== null && resolved !== undefined) {
+          tot += resolved;
+          if (resolved > 0 || (d[paramKey] !== undefined && d[paramKey] !== null && d[paramKey] !== '')) {
+            hasAny = true;
+          }
         }
       });
       return hasAny ? tot : 0;
     }
     const d = effectiveMatrix?.transport_census_by_branch?.[branchId]?.[periodIdStr] || {};
-    return num(d[paramKey], 0);
+    const resolved = pickAliasVal(d);
+    return resolved !== null && resolved !== undefined ? resolved : 0;
   };
 
   // Helper to calculate total across all periods for a parameter
   const getParamAllMonthsTotal = (branchId, paramKey) => {
     let tot = 0;
-    const branchVisiblePeriods = periods.filter(p => !p.branch || p.branch === 'all' || p.branch === branchId);
+    const branchVisiblePeriods = periods.filter(p => !p.branch || p.branch === 'all' || p.branch === branchId || hasNonZeroBranchData(branchId, String(p.id)));
     branchVisiblePeriods.forEach(p => {
       tot += getParamVal(branchId, String(p.id), paramKey);
     });
@@ -566,7 +606,7 @@ export default function TransportOperationsDashboard({
         const pid = String(p.id);
         let val = 0;
         if (def.id === 'students_count') {
-          val = getParamVal(activeBranch, pid, 'students_count') || getParamVal(activeBranch, pid, 'passengers_count') || getParamVal(activeBranch, pid, 'students_count_income');
+          val = getParamVal(activeBranch, pid, 'students_count');
         } else if (def.id === 'total_expenses') {
           val = getBranchMetrics(activeBranch, pid).total_expenses;
         } else {
@@ -576,8 +616,12 @@ export default function TransportOperationsDashboard({
         if (val > maxMonthlyAmount) maxMonthlyAmount = val;
       });
 
+      const latestNonZeroPersonVal = def.isPersonCategory
+        ? ([...visiblePeriods].reverse().map(p => monthlyAmounts[p.id] || 0).find(v => v > 0) || 0)
+        : 0;
+
       const curVal = isAllMonths
-        ? (def.isPersonCategory ? (monthlyAmounts[visiblePeriods[visiblePeriods.length - 1]?.id] || 0) : Object.values(monthlyAmounts).reduce((a, b) => a + b, 0))
+        ? (def.isPersonCategory ? latestNonZeroPersonVal : Object.values(monthlyAmounts).reduce((a, b) => a + b, 0))
         : (monthlyAmounts[activePeriod] ?? (def.id === 'total_expenses' ? metrics.total_expenses : (metrics[def.id] || 0)));
 
       return {
@@ -585,6 +629,7 @@ export default function TransportOperationsDashboard({
         categoryName: def.name,
         color: def.color,
         isPersonCategory: !!def.isPersonCategory,
+        allowAllMonthsValue: !!def.isPersonCategory,
         selectedAmount: curVal,
         selectedPercent: def.isPersonCategory ? 0 : (def.isTotalCard ? (curVal > 0 ? 100 : 0) : (curVal / denom) * 100),
         monthlyAmounts,
