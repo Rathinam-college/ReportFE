@@ -354,6 +354,33 @@ export default function TransportSpreadsheetEntry({
   const budgetEditDraft = budgetDrafts[activeBranch] || {};
   const activeBranchBudget = (branchBudgetsState && branchBudgetsState[activeBranch]) || DEFAULT_BRANCH_BUDGETS[activeBranch];
 
+  // Shared helpers separating operational Total Expenses from EMI & Total EMI identically across all 4 fleets
+  const isEmiBudgetItem = (item) => (
+    !item?.isTotal && !item?.isEmiTotal && String(item?.param || '').trim().toLowerCase().includes('emi')
+  );
+
+  const ensureEmiLineItems = (lineItems) => {
+    const list = Array.isArray(lineItems) ? lineItems : [];
+    const nonEmi = list.filter(it => !it.isTotal && !it.isEmiTotal && !isEmiBudgetItem(it));
+    const rawTotal = list.find(it => it.isTotal && !it.isEmiTotal) || {
+      param: 'Total Expenses',
+      amount: nonEmi.reduce((s, it) => s + Number(it.amount || 0), 0),
+      color: '#854d0e',
+      bg: '#fef08a',
+      isTotal: true
+    };
+    const emiItems = list.filter(it => isEmiBudgetItem(it)).map(it => ({ ...it, isBlank: false }));
+    if (emiItems.length === 0) {
+      emiItems.push({ param: 'EMI', amount: 0, color: '#64748b', bg: '#f8fafc', isBlank: false });
+    }
+    return {
+      nonEmi,
+      rawTotal: { ...rawTotal, param: rawTotal.param || 'Total Expenses', isTotal: true },
+      emiItems,
+      persisted: [...nonEmi, { ...rawTotal, param: rawTotal.param || 'Total Expenses', isTotal: true }, ...emiItems]
+    };
+  };
+
   // Per-branch actions
   const isBranchLocked = (bKey) => budgetLocks[bKey] !== false;
 
@@ -361,8 +388,9 @@ export default function TransportSpreadsheetEntry({
     const targetBranch = bKey || activeBranch;
     const bBudget = (branchBudgetsState && branchBudgetsState[targetBranch]) || DEFAULT_BRANCH_BUDGETS[targetBranch];
     if (!bBudget?.lineItems) return;
+    const { persisted } = ensureEmiLineItems(bBudget.lineItems);
     const initialDraft = {};
-    bBudget.lineItems.forEach(item => {
+    persisted.forEach(item => {
       initialDraft[item.param] = item.amount;
     });
     setBudgetDrafts(prev => ({ ...prev, [targetBranch]: initialDraft }));
@@ -389,17 +417,59 @@ export default function TransportSpreadsheetEntry({
     const bBudget = (branchBudgetsState && branchBudgetsState[bKey]) || DEFAULT_BRANCH_BUDGETS[bKey];
     if (!bBudget?.lineItems) return 0;
     const bDraft = budgetDrafts[bKey] || {};
-    return bBudget.lineItems.reduce((sum, item) => {
-      if (item.isTotal) return sum;
+    const { nonEmi } = ensureEmiLineItems(bBudget.lineItems);
+    return nonEmi.reduce((sum, item) => {
       const draftVal = bDraft[item.param];
       const amt = draftVal !== undefined ? Number(draftVal) : Number(item.amount);
       return sum + (isNaN(amt) ? 0 : amt);
     }, 0);
   };
 
-  // Live computed total for active branch
+  const getBranchEmiTotal = (bKey) => {
+    const bBudget = (branchBudgetsState && branchBudgetsState[bKey]) || DEFAULT_BRANCH_BUDGETS[bKey];
+    if (!bBudget?.lineItems) return 0;
+    const bDraft = budgetDrafts[bKey] || {};
+    const { emiItems } = ensureEmiLineItems(bBudget.lineItems);
+    return emiItems.reduce((sum, item) => {
+      const draftVal = bDraft[item.param];
+      const amt = draftVal !== undefined ? Number(draftVal) : Number(item.amount);
+      return sum + (isNaN(amt) ? 0 : amt);
+    }, 0);
+  };
+
+  const buildDisplayBudgetRows = (bKey) => {
+    const bBudget = (branchBudgetsState && branchBudgetsState[bKey]) || DEFAULT_BRANCH_BUDGETS[bKey];
+    if (!bBudget?.lineItems) return [];
+    const { nonEmi, rawTotal, emiItems } = ensureEmiLineItems(bBudget.lineItems);
+    const nonEmiTotal = getBranchBudgetTotal(bKey);
+    const emiTotal = getBranchEmiTotal(bKey);
+    return [
+      ...nonEmi,
+      {
+        ...rawTotal,
+        amount: nonEmiTotal,
+        isTotal: true,
+        isNonEmiTotal: true
+      },
+      ...emiItems,
+      {
+        param: 'Total EMI',
+        amount: emiTotal,
+        color: '#0369a1',
+        bg: '#e0f2fe',
+        isTotal: true,
+        isEmiTotal: true
+      }
+    ];
+  };
+
+  // Live computed totals for active branch (non-EMI Total Expenses & separate Total EMI)
   const currentBudgetTotal = useMemo(() => {
     return getBranchBudgetTotal(activeBranch);
+  }, [activeBranch, branchBudgetsState, budgetDrafts]);
+
+  const currentEmiTotal = useMemo(() => {
+    return getBranchEmiTotal(activeBranch);
   }, [activeBranch, branchBudgetsState, budgetDrafts]);
 
   // Single branch save to dedicated database table: transport_budget_<branch>
@@ -412,15 +482,17 @@ export default function TransportSpreadsheetEntry({
       const bBudget = (branchBudgetsState && branchBudgetsState[targetBranch]) || DEFAULT_BRANCH_BUDGETS[targetBranch];
       const bDraft = budgetDrafts[targetBranch] || {};
       const newTotal = getBranchBudgetTotal(targetBranch);
+      const { persisted } = ensureEmiLineItems(bBudget?.lineItems);
 
-      const updatedLineItems = bBudget.lineItems.map(item => {
+      const updatedLineItems = persisted.map((item, idx) => {
         if (item.isTotal) {
-          return { ...item, amount: newTotal };
+          return { ...item, order: item.order || idx + 1, amount: newTotal };
         }
         const draftVal = bDraft[item.param];
         const draftAmt = draftVal !== undefined ? Number(draftVal) : item.amount;
         return {
           ...item,
+          order: item.order || idx + 1,
           isBlank: item.param === 'EMI' ? false : item.isBlank,
           amount: isNaN(draftAmt) ? 0 : draftAmt
         };
@@ -485,12 +557,14 @@ export default function TransportSpreadsheetEntry({
       const bBudget = (branchBudgetsState && branchBudgetsState[bKey]) || DEFAULT_BRANCH_BUDGETS[bKey];
       const bDraft = budgetDrafts[bKey] || {};
       const newTotal = getBranchBudgetTotal(bKey);
-      const updatedLineItems = (bBudget?.lineItems || []).map(item => {
-        if (item.isTotal) return { ...item, amount: newTotal };
+      const { persisted } = ensureEmiLineItems(bBudget?.lineItems);
+      const updatedLineItems = persisted.map((item, idx) => {
+        if (item.isTotal) return { ...item, order: item.order || idx + 1, amount: newTotal };
         const draftVal = bDraft[item.param];
         const draftAmt = draftVal !== undefined ? Number(draftVal) : item.amount;
         return {
           ...item,
+          order: item.order || idx + 1,
           isBlank: item.param === 'EMI' ? false : item.isBlank,
           amount: isNaN(draftAmt) ? 0 : draftAmt
         };
@@ -555,11 +629,10 @@ export default function TransportSpreadsheetEntry({
       newLocks[bKey] = false;
       const bBudget = (branchBudgetsState && branchBudgetsState[bKey]) || DEFAULT_BRANCH_BUDGETS[bKey];
       const draft = {};
-      if (bBudget?.lineItems) {
-        bBudget.lineItems.forEach(item => {
-          draft[item.param] = item.amount;
-        });
-      }
+      const { persisted } = ensureEmiLineItems(bBudget?.lineItems);
+      persisted.forEach(item => {
+        draft[item.param] = item.amount;
+      });
       newDrafts[bKey] = draft;
     });
     setBudgetLocks(newLocks);
@@ -2306,7 +2379,18 @@ export default function TransportSpreadsheetEntry({
                   color: isBudgetLocked ? activeBranchObj.badgeColor : '#1d4ed8',
                   border: `1.5px solid ${isBudgetLocked ? activeBranchObj.badgeColor + '50' : '#bfdbfe'}`
                 }}>
-                  {activeBranchObj.label} Ceiling: {formatINR(isBudgetLocked ? (activeBranchBudget.sanctioned || 0) : currentBudgetTotal)}
+                  {activeBranchObj.label} Ceiling: {formatINR(currentBudgetTotal)}
+                </span>
+                <span style={{
+                  fontSize: '11.5px',
+                  fontWeight: '800',
+                  padding: '4px 12px',
+                  borderRadius: '9999px',
+                  backgroundColor: '#e0f2fe',
+                  color: '#0369a1',
+                  border: '1.5px solid #7dd3fc'
+                }}>
+                  Total EMI: {formatINR(currentEmiTotal)}
                 </span>
 
                 {isBudgetLocked ? (
@@ -2443,14 +2527,17 @@ export default function TransportSpreadsheetEntry({
                   </tr>
                 </thead>
                 <tbody>
-                  {activeBranchBudget.lineItems.map((item, idx) => {
+                  {buildDisplayBudgetRows(activeBranch).map((item, idx) => {
                     const isTotalRow = item.isTotal;
-                    const isBlankRow = Boolean(item.isBlank) && item.param !== 'EMI';
+                    const isEmiTotalRow = Boolean(item.isEmiTotal);
+                    const isBlankRow = Boolean(item.isBlank) && !isEmiBudgetItem(item);
                     const draftVal = budgetEditDraft[item.param];
 
                     const pLower = (item.param || '').toLowerCase();
+                    const nonEmiSpent = Math.max(0, num(activeMetrics.total_expenses) - num(activeMetrics.emi_cost));
                     let spentVal = 0;
-                    if (isTotalRow) spentVal = num(activeMetrics.total_expenses);
+                    if (isEmiTotalRow) spentVal = num(activeMetrics.emi_cost);
+                    else if (isTotalRow) spentVal = nonEmiSpent;
                     else if (pLower.includes('fuel')) spentVal = num(activeMetrics.fuel_expenses);
                     else if (pLower.includes('fc')) spentVal = num(activeMetrics.fc_cost);
                     else if (pLower.includes('statutory')) spentVal = num(activeMetrics.statutory_cost);
@@ -2461,27 +2548,33 @@ export default function TransportSpreadsheetEntry({
                     else if (pLower.includes('emi')) spentVal = num(activeMetrics.emi_cost);
                     else if (pLower.includes('other')) spentVal = num(activeMetrics.other_cost);
 
-                    const sanctionedNum = isTotalRow
-                      ? Number(currentBudgetTotal || 0)
-                      : Number(draftVal !== undefined ? draftVal : (item.amount || 0));
+                    const sanctionedNum = isEmiTotalRow
+                      ? Number(currentEmiTotal || 0)
+                      : isTotalRow
+                        ? Number(currentBudgetTotal || 0)
+                        : Number(draftVal !== undefined ? draftVal : (item.amount || 0));
                     const balVal = sanctionedNum - spentVal;
                     const usedPct = sanctionedNum > 0 ? (spentVal / sanctionedNum) * 100 : 0;
                     const pillBg = usedPct > 100 ? '#FBE3E3' : (usedPct >= 80 ? '#FFF1DD' : '#E4F6EC');
                     const pillColor = usedPct > 100 ? '#A32626' : (usedPct >= 80 ? '#8A4A00' : '#0F6B3A');
+                    const rowBg = isEmiTotalRow ? '#e0f2fe' : (isTotalRow ? '#FFF1DD' : (item.bg || '#ffffff'));
+                    const rowBorder = isEmiTotalRow ? '2px solid #0284c7' : (isTotalRow ? '2px solid #F5A524' : '1px solid #E1E6F2');
+                    const rowTopBorder = isEmiTotalRow ? '2px solid #0284c7' : (isTotalRow ? '2px solid #F5A524' : 'none');
+                    const rowTextColor = isEmiTotalRow ? '#0369a1' : (isTotalRow ? '#8A4A00' : '#14245C');
 
                     return (
                       <tr
                         key={idx}
                         style={{
-                          backgroundColor: isTotalRow ? '#FFF1DD' : (item.bg || '#ffffff'),
-                          borderBottom: isTotalRow ? '2px solid #F5A524' : '1px solid #E1E6F2',
-                          borderTop: isTotalRow ? '2px solid #F5A524' : 'none'
+                          backgroundColor: rowBg,
+                          borderBottom: rowBorder,
+                          borderTop: rowTopBorder
                         }}
                       >
                         <td style={{
                           padding: isTotalRow ? '10px 14px' : '7px 14px',
                           fontWeight: isTotalRow ? '900' : '650',
-                          color: isTotalRow ? '#8A4A00' : '#14245C',
+                          color: rowTextColor,
                           fontSize: isTotalRow ? '13.5px' : '12.5px'
                         }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -2501,13 +2594,13 @@ export default function TransportSpreadsheetEntry({
                         <td style={{
                           padding: isTotalRow ? '10px 14px' : '6px 14px',
                           fontWeight: isTotalRow ? '900' : '700',
-                          color: isTotalRow ? '#8A4A00' : '#14245C',
+                          color: rowTextColor,
                           textAlign: 'right',
                           fontSize: isTotalRow ? '14px' : '12.5px'
                         }}>
                           {isTotalRow ? (
                             <span style={{ fontSize: '14.5px', letterSpacing: '-0.2px' }}>
-                              ₹ {Number(currentBudgetTotal).toLocaleString('en-IN')}
+                              ₹ {Number(isEmiTotalRow ? currentEmiTotal : currentBudgetTotal).toLocaleString('en-IN')}
                             </span>
                           ) : isBlankRow ? (
                             <span style={{ color: '#94a3b8' }}>—</span>
@@ -2682,6 +2775,8 @@ export default function TransportSpreadsheetEntry({
                 const bLocked = isBranchLocked(bKey);
                 const bDraft = budgetDrafts[bKey] || {};
                 const bTotal = getBranchBudgetTotal(bKey);
+                const bEmiTotal = getBranchEmiTotal(bKey);
+                const bDisplayRows = buildDisplayBudgetRows(bKey);
                 const tableName = `transport_budget_${bKey.toLowerCase()}`;
 
                 return (
@@ -2727,7 +2822,7 @@ export default function TransportSpreadsheetEntry({
                             </span>
                           </div>
                           <span style={{ fontSize: '11px', color: '#64748b' }}>
-                            {bBudget.busCount || 0} Buses • Ceiling: {formatINR(bTotal)}
+                            {bBudget.busCount || 0} Buses • Ceiling: {formatINR(bTotal)} • Total EMI: {formatINR(bEmiTotal)}
                           </span>
                         </div>
                       </div>
@@ -2811,24 +2906,30 @@ export default function TransportSpreadsheetEntry({
                           </tr>
                         </thead>
                         <tbody>
-                          {(bBudget?.lineItems || []).map((item, idx) => {
+                          {bDisplayRows.map((item, idx) => {
                             const isTotalRow = item.isTotal;
-                            const isBlankRow = Boolean(item.isBlank) && item.param !== 'EMI';
+                            const isEmiTotalRow = Boolean(item.isEmiTotal);
+                            const isBlankRow = Boolean(item.isBlank) && !isEmiBudgetItem(item);
                             const draftVal = bDraft[item.param];
+                            const rowBg = isEmiTotalRow ? '#e0f2fe' : (isTotalRow ? '#FFF1DD' : (item.bg || '#ffffff'));
+                            const rowTopBorder = isEmiTotalRow ? '2px solid #0284c7' : (isTotalRow ? '2px solid #F5A524' : 'none');
+                            const rowBottomBorder = isEmiTotalRow ? '1.5px solid #0284c7' : (isTotalRow ? '1px solid #F5A524' : '1px solid #E1E6F2');
+                            const rowTextColor = isEmiTotalRow ? '#0369a1' : (isTotalRow ? '#854d0e' : '#1e293b');
+                            const rowAmtColor = isEmiTotalRow ? '#0369a1' : (isTotalRow ? '#854d0e' : (item.color || '#0f172a'));
 
                             return (
                               <tr
                                 key={idx}
                                 style={{
-                                  backgroundColor: isTotalRow ? '#FFF1DD' : (item.bg || '#ffffff'),
-                                  borderTop: isTotalRow ? '2px solid #F5A524' : 'none',
-                                  borderBottom: isTotalRow ? '1px solid #F5A524' : '1px solid #E1E6F2'
+                                  backgroundColor: rowBg,
+                                  borderTop: rowTopBorder,
+                                  borderBottom: rowBottomBorder
                                 }}
                               >
                                 <td style={{
                                   padding: isTotalRow ? '8px 12px' : '5px 12px',
                                   fontWeight: isTotalRow ? '900' : '600',
-                                  color: isTotalRow ? '#854d0e' : '#1e293b'
+                                  color: rowTextColor
                                 }}>
                                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                                     {!isTotalRow && (
@@ -2847,12 +2948,12 @@ export default function TransportSpreadsheetEntry({
                                 <td style={{
                                   padding: isTotalRow ? '8px 12px' : '4px 12px',
                                   fontWeight: isTotalRow ? '900' : '700',
-                                  color: isTotalRow ? '#854d0e' : (item.color || '#0f172a'),
+                                  color: rowAmtColor,
                                   textAlign: 'right'
                                 }}>
                                   {isTotalRow ? (
                                     <span style={{ fontSize: '13px' }}>
-                                      ₹ {Number(bTotal).toLocaleString('en-IN')}
+                                      ₹ {Number(isEmiTotalRow ? bEmiTotal : bTotal).toLocaleString('en-IN')}
                                     </span>
                                   ) : isBlankRow ? (
                                     <span style={{ color: '#94a3b8' }}>—</span>

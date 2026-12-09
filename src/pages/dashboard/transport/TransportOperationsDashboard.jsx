@@ -1441,7 +1441,7 @@ export default function TransportOperationsDashboard({
                                 borderLeft: '1px solid #e2e8f0',
                                 borderRight: '1.5px solid #cbd5e1'
                               }}>
-                                {item.isBlank || isEmiRow(item) || (item.isEmiTotal && rowSanctioned <= 0) ? '—' : (item.amount > 0 ? formatINR(item.amount) : '0')}
+                                {(item.isBlank && !isEmiRow(item)) || ((isEmiRow(item) || item.isEmiTotal) && rowSanctioned <= 0) ? '—' : (item.amount > 0 ? formatINR(item.amount) : '0')}
                               </td>
 
                               {/* Monthly Spend Columns */}
@@ -1477,7 +1477,7 @@ export default function TransportOperationsDashboard({
                                 backgroundColor: item.isTotal ? totalRowBg : '#f8fafc',
                                 borderLeft: '1.5px solid #cbd5e1'
                               }}>
-                                {rowTotalSpent > 0 ? formatINR(rowTotalSpent) : (item.isBlank || isEmiRow(item) || item.isEmiTotal ? '—' : '₹0')}
+                                {rowTotalSpent > 0 ? formatINR(rowTotalSpent) : (item.isBlank || ((isEmiRow(item) || item.isEmiTotal) && rowSanctioned <= 0) ? '—' : '₹0')}
                               </td>
 
                               {/* Balance Column */}
