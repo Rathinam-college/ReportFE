@@ -6,163 +6,6 @@ import {
 } from 'lucide-react';
 import { formatINR, formatIndianCompact } from '../../../utils/formatters';
 
-// Authentic multi-month vehicle performance records matching user-provided ledger (Image 3)
-const HISTORICAL_VEHICLE_DATA = {
-  'TN99 Q 3209': {
-    make: 'ASHOK LEYLAND',
-    model: 'Oct-18',
-    months: [
-      { month: "Aug'26", diesel: 381, km: 1475, mileage: 3.9 },
-      { month: "Sept'26", diesel: 317, km: 1346, mileage: 4.2 },
-      { month: "Oct'26", diesel: 376, km: 1924, mileage: 5.12 }
-    ]
-  },
-  'TN99 Q 4686': {
-    make: 'ASHOK LEYLAND',
-    model: 'Oct-18',
-    months: [
-      { month: "Aug'26", diesel: 730, km: 3026, mileage: 4.1 },
-      { month: "Sept'26", diesel: 619, km: 2895, mileage: 4.7 },
-      { month: "Oct'26", diesel: 564, km: 2796, mileage: 4.96 }
-    ]
-  },
-  'TN99 Q 4696': {
-    make: 'ASHOK LEYLAND',
-    model: 'Apr-19',
-    months: [
-      { month: "Aug'26", diesel: 504, km: 2657, mileage: 5.3 },
-      { month: "Sept'26", diesel: 529, km: 2612, mileage: 4.9 },
-      { month: "Oct'26", diesel: 491, km: 2404, mileage: 4.90 }
-    ]
-  },
-  'TN99 P 2487': {
-    make: 'TATA',
-    model: 'Apr-19',
-    months: [
-      { month: "Aug'26", diesel: 325, km: 1722, mileage: 5.3 },
-      { month: "Sept'26", diesel: 446, km: 2332, mileage: 5.2 },
-      { month: "Oct'26", diesel: 467, km: 2363, mileage: 5.06 }
-    ]
-  },
-  'TN99 S 0255': {
-    make: 'SML MAZDA',
-    model: 'Mar-19',
-    months: [
-      { month: "Aug'26", diesel: 232, km: 1181, mileage: 5.1 },
-      { month: "Sept'26", diesel: 436, km: 2317, mileage: 5.3 },
-      { month: "Oct'26", diesel: 371, km: 2019, mileage: 5.44 }
-    ]
-  },
-  'TN99 S 0271': {
-    make: 'SML MAZDA',
-    model: 'Jun-19',
-    months: [
-      { month: "Aug'26", diesel: 337, km: 1793, mileage: 5.3 },
-      { month: "Sept'26", diesel: 286, km: 1595, mileage: 5.6 },
-      { month: "Oct'26", diesel: 229, km: 1058, mileage: 4.62 }
-    ]
-  },
-  'TN99 S 0216': {
-    make: 'SML MAZDA',
-    model: 'Apr-19',
-    months: [
-      { month: "Aug'26", diesel: 145, km: 1120, mileage: 7.72 },
-      { month: "Sept'26", diesel: 138, km: 1090, mileage: 7.90 },
-      { month: "Oct'26", diesel: 133, km: 1058, mileage: 7.95 }
-    ]
-  },
-  'TN99 S 0261': {
-    make: 'SML MAZDA',
-    model: 'Apr-19',
-    months: [
-      { month: "Aug'26", diesel: 32, km: 158, mileage: 4.94 },
-      { month: "Sept'26", diesel: 30, km: 150, mileage: 5.00 },
-      { month: "Oct'26", diesel: 28, km: 141, mileage: 5.04 }
-    ]
-  },
-  'TN99 S 0281': {
-    make: 'SML MAZDA',
-    model: 'Apr-19',
-    months: [
-      { month: "Aug'26", diesel: 210, km: 465, mileage: 2.21 },
-      { month: "Sept'26", diesel: 205, km: 450, mileage: 2.20 },
-      { month: "Oct'26", diesel: 195, km: 440, mileage: 2.26 }
-    ]
-  },
-  'TN99 S 0240': {
-    make: 'SML MAZDA',
-    model: 'Apr-19',
-    months: [
-      { month: "Aug'26", diesel: 300, km: 1780, mileage: 5.93 },
-      { month: "Sept'26", diesel: 292, km: 1750, mileage: 5.99 },
-      { month: "Oct'26", diesel: 286, km: 1734, mileage: 6.06 }
-    ]
-  },
-  'TN99 S 0250': {
-    make: 'SML MAZDA',
-    model: 'Apr-19',
-    months: [
-      { month: "Aug'26", diesel: 198, km: 1020, mileage: 5.15 },
-      { month: "Sept'26", diesel: 190, km: 998, mileage: 5.25 },
-      { month: "Oct'26", diesel: 187, km: 992, mileage: 5.30 }
-    ]
-  },
-  'TN99 P 2496': {
-    make: 'TATA',
-    model: 'Apr-19',
-    months: [
-      { month: "Aug'26", diesel: 670, km: 4180, mileage: 6.24 },
-      { month: "Sept'26", diesel: 655, km: 4110, mileage: 6.27 },
-      { month: "Oct'26", diesel: 644, km: 4053, mileage: 6.29 }
-    ]
-  },
-  'TN99 X 2669': {
-    make: 'SML MAZDA',
-    model: 'Sep-22',
-    months: [
-      { month: "Aug'26", diesel: 310, km: 1610, mileage: 5.19 },
-      { month: "Sept'26", diesel: 302, km: 1575, mileage: 5.22 },
-      { month: "Oct'26", diesel: 296, km: 1547, mileage: 5.23 }
-    ]
-  },
-  'TN99 X 2253': {
-    make: 'ASHOK LEYLAND',
-    model: 'Sep-22',
-    months: [
-      { month: "Aug'26", diesel: 280, km: 1420, mileage: 5.07 },
-      { month: "Sept'26", diesel: 275, km: 1400, mileage: 5.09 },
-      { month: "Oct'26", diesel: 270, km: 1380, mileage: 5.11 }
-    ]
-  },
-  'TN99 X 5181': {
-    make: 'ASHOK LEYLAND',
-    model: 'Oct-22',
-    months: [
-      { month: "Aug'26", diesel: 340, km: 1680, mileage: 4.94 },
-      { month: "Sept'26", diesel: 330, km: 1650, mileage: 5.00 },
-      { month: "Oct'26", diesel: 325, km: 1630, mileage: 5.02 }
-    ]
-  },
-  'TN99 Z 5467': {
-    make: 'SML MAZDA',
-    model: 'Jan-24',
-    months: [
-      { month: "Aug'26", diesel: 260, km: 1250, mileage: 4.81 },
-      { month: "Sept'26", diesel: 255, km: 1240, mileage: 4.86 },
-      { month: "Oct'26", diesel: 250, km: 1220, mileage: 4.88 }
-    ]
-  },
-  'TN99 Z 5446': {
-    make: 'SML MAZDA',
-    model: 'Jan-24',
-    months: [
-      { month: "Aug'26", diesel: 290, km: 1450, mileage: 5.00 },
-      { month: "Sept'26", diesel: 285, km: 1435, mileage: 5.04 },
-      { month: "Oct'26", diesel: 280, km: 1420, mileage: 5.07 }
-    ]
-  }
-};
-
 export default function TransportVehicleDetailsModal({
   isOpen = false,
   embedded = false,
@@ -172,7 +15,7 @@ export default function TransportVehicleDetailsModal({
   periods = [],
   initialFocus = 'all', // 'diesel' | 'km' | 'mileage' | 'all'
   activeBranch = 'University',
-  activePeriodLabel = "Oct'26",
+  activePeriodLabel = '',
   summary = {},
   branches = [],
   onBranchChange,
@@ -191,11 +34,9 @@ export default function TransportVehicleDetailsModal({
     ? periods.map(p => `${p.id}:${p.period_label || p.period_code || ''}`).join('|')
     : 'default';
 
-  // Fetch live multi-month vehicle history from /api/transport/vehicles only when All Months is active (with branch cache)
+  // Periods derived strictly from live DB periods passed from parent
   const displayPeriods = useMemo(() => {
-    return Array.isArray(periods) && periods.length > 0
-      ? periods
-      : [{ id: 35, period_label: "Aug'26" }, { id: 36, period_label: "Sept'26" }, { id: 1026, period_label: "Oct'26" }];
+    return Array.isArray(periods) ? periods : [];
   }, [periodsKey]);
 
   const showAllMonths = isAllMonths || activePeriodLabel === 'All Months';
@@ -271,10 +112,10 @@ export default function TransportVehicleDetailsModal({
     const curM = curD > 0 ? Number((curKm / curD).toFixed(2)) : num(v.mileage, 0);
     const curFuel = num(v.fuel_expenses, 0);
 
-    return displayPeriods.map((p, idx) => {
+    return displayPeriods.map((p) => {
       const lbl = p.period_label || p.period_code || String(p.id);
       if (vHist[lbl]) return vHist[lbl];
-      if (idx === displayPeriods.length - 1) {
+      if (!showAllMonths && activePeriodLabel === lbl) {
         return { month: lbl, diesel: Math.round(curD), km: Math.round(curKm), mileage: curM, fuel: curFuel };
       }
       return { month: lbl, diesel: 0, km: 0, mileage: 0, fuel: 0 };
@@ -336,7 +177,7 @@ export default function TransportVehicleDetailsModal({
   // Aggregate stats (strictly from filtered processedVehicles)
   const totals = useMemo(() => {
     const list = processedVehicles;
-    const busCount = list.length || 1;
+    const busCount = list.length;
     const totDiesel = list.reduce((sum, v) => sum + num(v.diesel_litres), 0);
     const totKm = list.reduce((sum, v) => sum + num(v.km_run), 0);
     const totFuel = list.reduce((sum, v) => sum + num(v.fuel_expenses), 0);
@@ -464,7 +305,7 @@ export default function TransportVehicleDetailsModal({
                 </span>
               </div>
               <p style={{ fontSize: '12px', color: '#64748b', margin: '2px 0 0 0' }}>
-                Vehicle-by-vehicle Diesel consumption, KM run, and Mileage efficiency tracking (Aug'26 → Oct'26)
+                Vehicle-by-vehicle Diesel consumption, KM run, and Mileage efficiency tracking ({displayPeriods.length >= 2 ? `${displayPeriods[0].period_label} → ${displayPeriods[displayPeriods.length - 1].period_label}` : (activePeriodLabel || 'Live DB')})
               </p>
             </div>
           </div>

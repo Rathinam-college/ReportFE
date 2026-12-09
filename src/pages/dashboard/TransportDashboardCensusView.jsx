@@ -194,7 +194,7 @@ export default function TransportDashboardCensusView({
       service_tickets_closed: tkClosed,
       service_tickets_open: tkOpen,
       quality_issues_open: 0,
-      incidents_count: num(m.incidents_count, 1),
+      incidents_count: num(m.incidents_count, 0),
       diesel_litres: diesel,
       cab_billing: cab,
       per_student_cost_expenses: (stuCount || pass) > 0 ? Math.round(totExpenses / (stuCount || pass)) : 0,
@@ -206,7 +206,7 @@ export default function TransportDashboardCensusView({
 
   // Metrics for active period and branch
   const activeMetrics = useMemo(() => {
-    return getBranchMetricsForPeriod(activeBranch, currentPeriodIdStr || '29');
+    return getBranchMetricsForPeriod(activeBranch, currentPeriodIdStr || '');
   }, [activeBranch, currentPeriodIdStr, computedMatrix]);
 
   // Canonical parameter definitions from Image 3

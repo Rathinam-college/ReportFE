@@ -62,17 +62,24 @@ export default function TransportVehicleExpensesTable({
     }
   }, [branch]);
 
-  // 1. Fetch available transport periods
+  // 1. Fetch available transport periods only when parent did not supply filtered periods
   useEffect(() => {
+    if (propPeriods && propPeriods.length > 0) {
+      setPeriods(propPeriods);
+      if (!selectedPeriodId) {
+        const defaultP = propPeriods[propPeriods.length - 1];
+        setSelectedPeriodId(defaultP.id);
+        if (onPeriodChange) onPeriodChange(defaultP.id);
+      }
+      return;
+    }
     fetch('/api/matrix?module=transport')
       .then(res => res.json())
       .then(data => {
         if (data && data.periods && data.periods.length > 0) {
           setPeriods(data.periods);
           if (!selectedPeriodId) {
-            // Default to Oct'26 if present, otherwise latest period
-            const oct = data.periods.find(p => p.period_code === '2026-10' || (p.period_label && p.period_label.toLowerCase().includes('oct')));
-            const defaultP = oct || data.periods[data.periods.length - 1];
+            const defaultP = data.periods[data.periods.length - 1];
             setSelectedPeriodId(defaultP.id);
             if (onPeriodChange) onPeriodChange(defaultP.id);
           }
@@ -84,9 +91,10 @@ export default function TransportVehicleExpensesTable({
   }, []);
 
   const visiblePeriods = useMemo(() => {
+    if (propPeriods && propPeriods.length > 0) return propPeriods;
     if (selectedBranch === 'all') return periods;
     return periods.filter(p => !p.branch || p.branch === 'all' || p.branch === selectedBranch);
-  }, [periods, selectedBranch]);
+  }, [periods, propPeriods, selectedBranch]);
 
   const activePeriodObj = useMemo(() => {
     return visiblePeriods.find(p => String(p.id) === String(selectedPeriodId)) || visiblePeriods[visiblePeriods.length - 1] || periods[periods.length - 1] || null;

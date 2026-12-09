@@ -7,7 +7,7 @@ import {
   CheckCircle2, ArrowUpRight, BarChart3, PieChart, LayoutGrid, ChevronUp
 } from 'lucide-react';
 import { formatINR, formatLakhs, formatPeriodLabel, formatIndianCompact } from '../../../utils/formatters';
-import { TRANSPORT_BRANCHES, CANONICAL_TRANSPORT_PARAMETERS, DEFAULT_BRANCH_BUDGETS } from '../../data_entry/TransportSpreadsheetEntry';
+import { TRANSPORT_BRANCHES, CANONICAL_TRANSPORT_PARAMETERS } from '../../data_entry/TransportSpreadsheetEntry';
 import TransportVehicleExpensesTable from '../../data_entry/TransportVehicleExpensesTable';
 import TransportDashboardCensusView from '../TransportDashboardCensusView';
 import HeroSummary from '../charts/HeroSummary';
@@ -123,8 +123,7 @@ export default function TransportOperationsDashboard({
             break;
           }
         }
-        const octPeriod = visiblePeriods.find(p => p.period_code === '2026-10' || (p.period_label && p.period_label.toLowerCase().includes('oct')));
-        const target = lastEntered || octPeriod || visiblePeriods[visiblePeriods.length - 1];
+        const target = lastEntered || visiblePeriods[visiblePeriods.length - 1];
         if (target && String(target.id) !== String(activePeriod)) {
           setActivePeriod(String(target.id));
         }
@@ -176,20 +175,24 @@ export default function TransportOperationsDashboard({
   // Effective period object for single-month snapshot metrics
   const activePeriodObj = useMemo(() => {
     if (activePeriod && activePeriod !== 'all') {
-      return visiblePeriods.find(p => String(p.id) === String(activePeriod)) || 
-             visiblePeriods.find(p => p.period_code === '2026-10') || 
-             visiblePeriods[visiblePeriods.length - 1] || 
-             periods[periods.length - 1] || 
+      return visiblePeriods.find(p => String(p.id) === String(activePeriod)) ||
+             visiblePeriods[visiblePeriods.length - 1] ||
+             periods[periods.length - 1] ||
              null;
     }
-    return visiblePeriods.find(p => p.period_code === '2026-10') || visiblePeriods[visiblePeriods.length - 1] || periods[periods.length - 1] || null;
+    return visiblePeriods[visiblePeriods.length - 1] || periods[periods.length - 1] || null;
   }, [activePeriod, visiblePeriods, periods]);
 
   const activePeriodIdStr = activePeriodObj ? String(activePeriodObj.id) : null;
 
   // Fetch live vehicle summary from /api/transport/vehicles for the active branch & period (with AbortController + instant cache)
   useEffect(() => {
-    const effectivePeriodId = activePeriod !== 'all' ? (activePeriodObj?.id || activePeriod || '1026') : 'all';
+    if (!isAllMonths && !activePeriodObj?.id && !activePeriod) {
+      setVehicleStats(null);
+      setVehiclesList([]);
+      return;
+    }
+    const effectivePeriodId = activePeriod !== 'all' ? (activePeriodObj?.id || activePeriod) : 'all';
     const cacheKey = `${effectivePeriodId}__${activeBranch}`;
     const cached = vehicleCacheRef.current[cacheKey];
     if (cached) {
@@ -231,13 +234,8 @@ export default function TransportOperationsDashboard({
     return isNaN(n) ? fb : n;
   };
 
-  // Official Branch Sanctioned Budgets matching user's authoritative ledger (FY 2026-2027)
-  const branchBudgetMap = {
-    University: 16670553,
-    RPS: 14107491,
-    KPM: 4000000,
-    Common: 5552143
-  };
+  // Live DB Sanctioned Budgets per branch (from /api/transport/budget-tracking or /api/matrix)
+  const resolvedBranchBudgets = dbBranchBudgets || effectiveMatrix?.transport_branch_budgets || {};
 
   // Helper to compute metrics for a branch and period
   const resolveBranchStudentsCount = (d) => (
@@ -302,12 +300,15 @@ export default function TransportOperationsDashboard({
 
       const totExpenses = totFuel + totFc + totStat + totRep + totOth + totEmp + totCctv + totPark;
       const totIncome = totPaid + totRpsBill + totStaffDed + totAddKmsRps + totCab;
-      const sanctionedTotal = 40330187; // Authentic consolidated total (16.67M + 14.11M + 4.00M + 5.55M)
+      const dbSanctionedSum = realBranches.reduce((sum, b) => sum + num(resolvedBranchBudgets[b]?.sanctioned, 0), 0);
+      const sanctionedTotal = dbSanctionedSum || totAppBud;
       const totBal = sanctionedTotal - totSpentBud;
+      const allBusCount = vehicleStats?.branch_summaries?.all?.bus_count
+        ?? realBranches.reduce((sum, b) => sum + num(vehicleStats?.branch_summaries?.[b]?.bus_count, 0), 0);
 
       return {
-        vehicles_count: '58 Buses (All 4 Fleets)',
-        bus_count_num: 58,
+        vehicles_count: `${allBusCount} Buses`,
+        bus_count_num: allBusCount,
         passengers_count: totPassengers,
         students_count: totStudents,
         approved_kms: totAppKms,
@@ -357,12 +358,15 @@ export default function TransportOperationsDashboard({
     const diesel = num(m.diesel_litres, 0);
     const demand = num(m.fee_demand, 0);
     const paid = num(m.fee_collected, 0);
-    const appBud = branchBudgetMap[branchId] || num(m.approved_budget, 0) || 8500000;
+    const appBud = num(m.approved_budget, 0) || num(resolvedBranchBudgets[branchId]?.sanctioned, 0);
     const spentBud = num(m.cumulative_budget_spent, 0);
     const tkRaised = num(m.service_tickets_raised, 0);
     const tkClosed = num(m.service_tickets_closed, 0);
 
-    const branchBusCount = branchId === 'Common' ? 19 : (branchId === 'RPS' ? 19 : (branchId === 'University' ? 39 : 5));
+    const liveBranchBusCount = vehicleStats?.branch_summaries?.[branchId]?.bus_count
+      ?? (activeBranch === branchId ? vehicleStats?.summary?.bus_count : undefined);
+    const parsedCensusBusCount = m.vehicles_count ? (parseInt(String(m.vehicles_count), 10) || 0) : 0;
+    const branchBusCount = liveBranchBusCount !== undefined ? liveBranchBusCount : parsedCensusBusCount;
 
     return {
       vehicles_count: `${branchBusCount} Buses`,
@@ -403,13 +407,13 @@ export default function TransportOperationsDashboard({
 
   // Single-month metrics strictly for the currently selected fleet branch
   const metrics = useMemo(() => {
-    return getBranchMetrics(activeBranch, activePeriodIdStr || String(visiblePeriods[visiblePeriods.length - 1]?.id || periods[periods.length - 1]?.id || '1026'));
-  }, [activeBranch, activePeriodIdStr, visiblePeriods, periods, effectiveMatrix]);
+    return getBranchMetrics(activeBranch, activePeriodIdStr || String(visiblePeriods[visiblePeriods.length - 1]?.id || periods[periods.length - 1]?.id || ''));
+  }, [activeBranch, activePeriodIdStr, visiblePeriods, periods, effectiveMatrix, dbBranchBudgets, vehicleStats]);
 
   // Effective metrics for a branch taking into account currently selected month
   const getBranchEffectiveMetrics = (branchId) => {
     const branchVisiblePeriods = periods.filter(p => !p.branch || p.branch === 'all' || p.branch === branchId || hasNonZeroBranchData(branchId, String(p.id)));
-    return getBranchMetrics(branchId, activePeriodIdStr || String(branchVisiblePeriods[branchVisiblePeriods.length - 1]?.id || periods[periods.length - 1]?.id || '1026'));
+    return getBranchMetrics(branchId, activePeriodIdStr || String(branchVisiblePeriods[branchVisiblePeriods.length - 1]?.id || periods[periods.length - 1]?.id || ''));
   };
 
   // Helper to extract parameter value for a specific branch and period
@@ -650,28 +654,39 @@ export default function TransportOperationsDashboard({
     );
   }, [vehiclesList, vehicleSearchTerm]);
 
-  // Operational Fleet Performance Stats (Diesel Cons, KM Run, Mileage & Averages)
-  const opDieselLitres = (vehicleStats?.summary?.diesel_litres && Number(vehicleStats.summary.diesel_litres) > 0)
-    ? num(vehicleStats.summary.diesel_litres) 
-    : (num(metrics.diesel_litres) || num(vehicleStats?.summary?.diesel_litres));
+  // Operational Fleet Performance Stats (Strictly from DB: vehicle entries & census entries)
+  const opDieselLitres = isAllMonths
+    ? (vehicleStats?.summary ? num(vehicleStats.summary.diesel_litres, 0) : getParamAllMonthsTotal(activeBranch, 'diesel_litres'))
+    : ((vehicleStats?.summary && Number(vehicleStats.summary.diesel_litres) > 0)
+        ? num(vehicleStats.summary.diesel_litres)
+        : num(metrics.diesel_litres, 0));
 
-  const opKmRun = (vehicleStats?.summary?.km_run && Number(vehicleStats.summary.km_run) > 0)
-    ? num(vehicleStats.summary.km_run) 
-    : (num(metrics.actual_kms) || num(vehicleStats?.summary?.km_run));
+  const opKmRun = isAllMonths
+    ? (vehicleStats?.summary ? num(vehicleStats.summary.km_run, 0) : getParamAllMonthsTotal(activeBranch, 'actual_kms'))
+    : ((vehicleStats?.summary && Number(vehicleStats.summary.km_run) > 0)
+        ? num(vehicleStats.summary.km_run)
+        : num(metrics.actual_kms, 0));
 
-  const opMileage = opDieselLitres > 0 
-    ? (opKmRun / opDieselLitres) 
-    : ((vehicleStats?.summary?.mileage && Number(vehicleStats.summary.mileage) > 0) ? num(vehicleStats.summary.mileage) : (num(metrics.avg_mileage) || 4.0));
+  const opMileage = opDieselLitres > 0
+    ? (opKmRun / opDieselLitres)
+    : ((vehicleStats?.summary?.mileage !== undefined && Number(vehicleStats.summary.mileage) > 0)
+        ? num(vehicleStats.summary.mileage, 0)
+        : num(metrics.avg_mileage, 0));
 
-  const opBusCount = vehiclesList.length || (vehicleStats?.summary?.bus_count) || (activeBranchObj.busCount) || 18;
+  const opBusCount = vehiclesList.length
+    || num(vehicleStats?.summary?.bus_count, 0)
+    || num(vehicleStats?.branch_summaries?.[activeBranch]?.bus_count, 0)
+    || num(metrics.bus_count_num, 0);
 
   const opAvgDieselPerBus = opBusCount > 0 ? (opDieselLitres / opBusCount).toFixed(1) : '0';
   const opAvgKmPerBus = opBusCount > 0 ? (opKmRun / opBusCount).toFixed(1) : '0';
-  const opFuelExpenses = (vehicleStats?.summary?.fuel_expenses && Number(vehicleStats.summary.fuel_expenses) > 0)
-    ? num(vehicleStats.summary.fuel_expenses)
-    : (num(metrics.fuel_expenses) || num(vehicleStats?.summary?.fuel_expenses));
+  const opFuelExpenses = isAllMonths
+    ? (vehicleStats?.summary ? num(vehicleStats.summary.fuel_expenses, 0) : getParamAllMonthsTotal(activeBranch, 'fuel_expenses'))
+    : ((vehicleStats?.summary && Number(vehicleStats.summary.fuel_expenses) > 0)
+        ? num(vehicleStats.summary.fuel_expenses)
+        : num(metrics.fuel_expenses, 0));
   const opFuelCostPerKm = opKmRun > 0 ? (opFuelExpenses / opKmRun).toFixed(2) : '0.00';
-  const opPeriodLabel = isAllMonths ? 'All Months' : (activePeriodObj?.period_label || "Oct'26");
+  const opPeriodLabel = isAllMonths ? 'All Months' : (activePeriodObj?.period_label || '—');
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', width: '100%', boxSizing: 'border-box', backgroundColor: 'var(--bg-canvas, #F3F5FA)' }}>
@@ -1032,6 +1047,7 @@ export default function TransportOperationsDashboard({
             <TransportVehicleExpensesTable
               periodId={isAllMonths ? 'all' : activePeriodObj?.id}
               branch={activeBranch}
+              periods={visiblePeriods}
               embedded={true}
               readOnly={true}
             />
@@ -1042,10 +1058,8 @@ export default function TransportOperationsDashboard({
           {/* Matching User's Image Design with live spend across all recorded months */}
           {/* ----------------------------------------------------------------------- */}
           {(() => {
-            const activeBranchBudget = dbBranchBudgets?.[activeBranch] || 
-                                       propComputedMatrix?.transport_branch_budgets?.[activeBranch] || 
-                                       DEFAULT_BRANCH_BUDGETS[activeBranch];
-            if (!activeBranchBudget?.lineItems) return null;
+            const activeBranchBudget = resolvedBranchBudgets?.[activeBranch];
+            if (!activeBranchBudget?.lineItems || activeBranchBudget.lineItems.length === 0) return null;
             const lineItems = activeBranchBudget.lineItems;
             const branchSanctioned = activeBranchBudget.sanctioned || 0;
 
@@ -1332,8 +1346,7 @@ export default function TransportOperationsDashboard({
                       {(() => {
                         const isEmiRow = (it) => !it.isTotal && (it.param || '').toLowerCase().includes('emi');
                         const nonEmiItems = lineItems.filter(it => !it.isTotal && !isEmiRow(it));
-                        const rawEmiItems = lineItems.filter(it => isEmiRow(it));
-                        const emiItems = rawEmiItems.length > 0 ? rawEmiItems : [{ param: 'EMI', amount: 0, color: '#64748b', bg: '#f8fafc', isBlank: true }];
+                        const emiItems = lineItems.filter(it => isEmiRow(it));
                         const existingTotalItem = lineItems.find(it => it.isTotal) || {
                           param: 'Total Expenses',
                           amount: nonEmiItems.reduce((s, it) => s + (it.amount || 0), 0),
@@ -1352,12 +1365,12 @@ export default function TransportOperationsDashboard({
                             isNonEmiTotal: true
                           },
                           ...emiItems,
-                          {
+                          ...(emiItems.length > 0 ? [{
                             param: 'Total EMI',
                             amount: emiSanctioned,
                             isTotal: true,
                             isEmiTotal: true
-                          }
+                          }] : [])
                         ];
 
                         const getRowMonthSpend = (pId, item) => {
@@ -1536,6 +1549,7 @@ export default function TransportOperationsDashboard({
           <TransportVehicleExpensesTable
             periodId={isAllMonths ? 'all' : activePeriodObj?.id}
             branch={activeBranch}
+            periods={visiblePeriods}
             embedded={true}
             readOnly={true}
           />
@@ -1547,7 +1561,7 @@ export default function TransportOperationsDashboard({
         <MonthlyAttachmentsDashboardSection
           module="transport"
           periodId={isAllMonths ? 'all' : (activePeriodObj?.id || activePeriod)}
-          periodLabel={isAllMonths ? 'All Months' : (activePeriodObj?.period_label || "Oct'26")}
+          periodLabel={isAllMonths ? 'All Months' : (activePeriodObj?.period_label || '—')}
           periods={visiblePeriods}
           branch={activeBranch}
           currentUser={null}
@@ -1597,7 +1611,7 @@ export default function TransportOperationsDashboard({
           periods={visiblePeriods}
           initialFocus={modalMetricFocus}
           activeBranch={activeBranch}
-          activePeriodLabel={isAllMonths ? 'All Months' : (activePeriodObj?.period_label || "Oct'26")}
+          activePeriodLabel={isAllMonths ? 'All Months' : (activePeriodObj?.period_label || '—')}
           summary={vehicleStats?.summary || {}}
           branches={TRANSPORT_BRANCHES}
           onBranchChange={(newBranch) => setActiveBranch(newBranch)}
