@@ -5,6 +5,7 @@ import { Plus, Copy, Lock, Unlock, CheckCircle2, AlertTriangle, RefreshCw, Paper
 import MatrixTable from './MatrixTable';
 import AddMonthModal from './AddMonthModal';
 import YearMonthFilter from '../../components/common/YearMonthFilter';
+import DevelopmentModulePage from '../development/DevelopmentModulePage';
 
 const MODULE_LABELS = {
   food: 'Food',
@@ -14,7 +15,8 @@ const MODULE_LABELS = {
   audit: 'Audit',
   purchase: 'Purchase',
   store: 'Store',
-  asset_audit: 'Asset Audit'
+  asset_audit: 'Asset Audit',
+  development: 'Development'
 };
 
 export default function DataEntryPage({
@@ -61,7 +63,7 @@ export default function DataEntryPage({
   const [attachmentCount, setAttachmentCount] = useState(0);
 
   useEffect(() => {
-    if (editingPeriodId && selectedModule) {
+    if (editingPeriodId && selectedModule && selectedModule !== 'development') {
       fetch(`/api/attachments/summary?module=${selectedModule}`)
         .then(res => res.json())
         .then(d => {
@@ -71,6 +73,20 @@ export default function DataEntryPage({
         .catch(err => console.warn('Attachment summary fetch notice:', err));
     }
   }, [editingPeriodId, selectedModule]);
+
+  if (selectedModule === 'development') {
+    return (
+  <DevelopmentModulePage
+    view="entry"
+    periods={computedMatrix?.periods || []}
+    activePeriod={editingPeriodId}
+    activePeriodObj={activePeriodObj}
+    setActivePeriod={setEditingPeriodId}
+    currentUser={currentUser}
+    onRefreshAttachments={fetchData}
+  />
+    );
+  }
 
   if (!computedMatrix) {
     return (

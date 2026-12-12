@@ -40,6 +40,7 @@ import AuditOperationsDashboard from './audit/AuditOperationsDashboard';
 import PurchaseOperationsDashboard from './purchase/PurchaseOperationsDashboard';
 import StoreOperationsDashboard from './store/StoreOperationsDashboard';
 import AssetAuditOperationsDashboard from './asset_audit/AssetAuditOperationsDashboard';
+import DevelopmentModulePage from '../development/DevelopmentModulePage';
 import FoodBudgetChartSection from './food/FoodBudgetChartSection';
 import FoodPowerWaterSection from './food/FoodPowerWaterSection';
 import PresentationsDashboardSection from '../../components/presentations/PresentationsDashboardSection';
@@ -252,6 +253,13 @@ export default function DashboardPage({
       badge: 'Transport',
       badgeColor: '#ea580c',
       badgeBg: '#fff7ed'
+    },
+    development: {
+      title: 'Development Dashboard',
+      subtitle: 'Development module setup',
+      badge: 'Development',
+      badgeColor: '#7c3aed',
+      badgeBg: '#f5f3ff'
     }
   };
 
@@ -820,6 +828,23 @@ export default function DashboardPage({
           onRefreshAttachments={fetchAttachmentsSummary}
         />
       </div>
+    );
+  }
+
+  if (currentModule === 'development') {
+    return (
+      <DevelopmentModulePage
+        view="dashboard"
+        periods={periods}
+        activePeriod={activePeriod}
+        setActivePeriod={setActivePeriod}
+        onOpenDataEntry={(targetPeriodId) => {
+          const pId = targetPeriodId || (activePeriod !== 'all' ? Number(activePeriod) : null);
+          onOpenDataEntry?.('development', pId);
+        }}
+        currentUser={currentUser}
+        onRefreshAttachments={fetchAttachmentsSummary}
+      />
     );
   }
 

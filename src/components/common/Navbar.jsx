@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
   Home, FileSpreadsheet, SlidersHorizontal,
-  ShieldCheck, LogOut, Utensils, Building2, Bus, Video, ClipboardCheck, ShoppingCart, Package, ClipboardList, ChevronDown,
+  ShieldCheck, LogOut, Utensils, Building2, Bus, Video, ClipboardCheck, ShoppingCart, Package, ClipboardList, Wrench, ChevronDown,
   PanelLeftClose, PanelLeftOpen
 } from 'lucide-react';
 import { getAssetUrl } from '../../utils/api';
@@ -34,7 +34,8 @@ export default function Navbar({
     { id: 'purchase', label: 'Purchase', icon: ShoppingCart },
     { id: 'store', label: 'Store', icon: Package },
     { id: 'asset_audit', label: 'Asset Audit', icon: ClipboardList },
-    { id: 'cctv', label: 'CCTV', icon: Video }
+    { id: 'cctv', label: 'CCTV', icon: Video },
+    { id: 'development', label: 'Development', icon: Wrench }
   ];
 
   const departments = allDepartments.filter(d => canUserAccessDept(currentUser, d.id, permissions, userPermissions));

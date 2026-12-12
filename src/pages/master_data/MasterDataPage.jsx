@@ -14,6 +14,7 @@ import EditPeriodModal from './EditPeriodModal';
 import AddMonthModal from '../data_entry/AddMonthModal';
 import AddCategoryModal from './AddCategoryModal';
 import ManageCategoriesModal from './ManageCategoriesModal';
+import DevelopmentModulePage from '../development/DevelopmentModulePage';
 
 export default function MasterDataPage({
   masterFoodView,
@@ -74,6 +75,10 @@ export default function MasterDataPage({
   userPermissions = [],
   moduleName = 'Food'
 }) {
+  if (moduleName === 'Development') {
+    return <DevelopmentModulePage view="master" />;
+  }
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       

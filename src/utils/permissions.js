@@ -10,7 +10,8 @@ import {
   ShoppingCart,
   Package,
   ClipboardList,
-  Video
+  Video,
+  Wrench
 } from 'lucide-react';
 
 export const WORKSPACE_PAGES = [
@@ -28,7 +29,8 @@ export const DEPARTMENT_PAGES = [
   { id: 'dept_purchase', deptId: 'purchase', group: 'Department Modules', name: 'Purchase Operations', desc: 'Purchase operations dashboard, entry & master data', icon: ShoppingCart, color: '#7c3aed' },
   { id: 'dept_store', deptId: 'store', group: 'Department Modules', name: 'Store Operations', desc: 'Store inventory dashboard, entry & master data', icon: Package, color: '#0284c7' },
   { id: 'dept_asset_audit', deptId: 'asset_audit', group: 'Department Modules', name: 'Asset Audit Operations', desc: 'Asset verification dashboard, entry & master data', icon: ClipboardList, color: '#0d9488' },
-  { id: 'dept_cctv', deptId: 'cctv', group: 'Department Modules', name: 'CCTV Operations', desc: 'CCTV camera monitoring, entry & master parameters', icon: Video, color: '#475569' }
+  { id: 'dept_cctv', deptId: 'cctv', group: 'Department Modules', name: 'CCTV Operations', desc: 'CCTV camera monitoring, entry & master parameters', icon: Video, color: '#475569' },
+  { id: 'dept_development', deptId: 'development', group: 'Department Modules', name: 'Development Operations', desc: 'Development dashboard, data entry & master tables', icon: Wrench, color: '#7c3aed' }
 ];
 
 export const PURCHASE_TEAM_PAGES = [

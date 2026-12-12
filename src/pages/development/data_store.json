@@ -1,0 +1,1183 @@
+{
+  "timeline": [
+    {
+      "id": 1,
+      "activity": "Initial technical requirement raised",
+      "owner": "Manimaran J; Prabhu T",
+      "start": 46296,
+      "end": 46296,
+      "startFormatted": "01-Oct-2026",
+      "endFormatted": "01-Oct-2026",
+      "days": 1,
+      "status": "Completed"
+    },
+    {
+      "id": 2,
+      "activity": "Chairman's instruction / vendor system need",
+      "owner": "GM (Ramakrishnan V)",
+      "start": 46296,
+      "end": 46296,
+      "startFormatted": "01-Oct-2026",
+      "endFormatted": "01-Oct-2026",
+      "days": 1,
+      "status": "Completed"
+    },
+    {
+      "id": 3,
+      "activity": "COO: arrange system immediately",
+      "owner": "COO / AGM",
+      "start": 46296,
+      "end": 46296,
+      "startFormatted": "01-Oct-2026",
+      "endFormatted": "01-Oct-2026",
+      "days": 1,
+      "status": "Completed"
+    },
+    {
+      "id": 4,
+      "activity": "ICT availability check",
+      "owner": "ICT",
+      "start": 46296,
+      "end": 46302,
+      "startFormatted": "01-Oct-2026",
+      "endFormatted": "07-Oct-2026",
+      "days": 7,
+      "status": "Completed"
+    },
+    {
+      "id": 5,
+      "activity": "Lab 1 → Admin Block relocation request",
+      "owner": "Prabhu T; Director",
+      "start": 46302,
+      "end": 46302,
+      "startFormatted": "07-Oct-2026",
+      "endFormatted": "07-Oct-2026",
+      "days": 1,
+      "status": "Completed"
+    },
+    {
+      "id": 6,
+      "activity": "GM follow-up & Director confirmation",
+      "owner": "GM; Director",
+      "start": 46303,
+      "end": 46303,
+      "startFormatted": "08-Oct-2026",
+      "endFormatted": "08-Oct-2026",
+      "days": 1,
+      "status": "Completed"
+    },
+    {
+      "id": 7,
+      "activity": "Physical system assembled (asset 'Sanjay')",
+      "owner": "ICT / System Admin",
+      "start": 46303,
+      "end": 46303,
+      "startFormatted": "08-Oct-2026",
+      "endFormatted": "08-Oct-2026",
+      "days": 1,
+      "status": "Completed"
+    },
+    {
+      "id": 8,
+      "activity": "RustDesk configuration (test pending)",
+      "owner": "Sanjay A / ICT",
+      "start": 46309,
+      "end": 46309,
+      "startFormatted": "14-Oct-2026",
+      "endFormatted": "14-Oct-2026",
+      "days": 1,
+      "status": "Completed"
+    },
+    {
+      "id": 9,
+      "activity": "VMS team demo & requirement gathering",
+      "owner": "GM; VMS team",
+      "start": 46317,
+      "end": 46317,
+      "startFormatted": "22-Oct-2026",
+      "endFormatted": "22-Oct-2026",
+      "days": 1,
+      "status": "Completed"
+    },
+    {
+      "id": 10,
+      "activity": "Eoxys People Count demo (MoM)",
+      "owner": "Eoxys; RGI team",
+      "start": 46331,
+      "end": 46331,
+      "startFormatted": "05-Nov-2026",
+      "endFormatted": "05-Nov-2026",
+      "days": 1,
+      "status": "Completed"
+    },
+    {
+      "id": 11,
+      "activity": "VMS status call: People Counting & Fire/Smoke reported implemented",
+      "owner": "VMS team; Prabanjan R",
+      "start": 46337,
+      "end": 46337,
+      "startFormatted": "11-Nov-2026",
+      "endFormatted": "11-Nov-2026",
+      "days": 1,
+      "status": "Completed"
+    },
+    {
+      "id": 12,
+      "activity": "VMS status call: Number Plate & People Detection in development",
+      "owner": "Eoxys / VMS team",
+      "start": 46337,
+      "end": 46340,
+      "startFormatted": "11-Nov-2026",
+      "endFormatted": "14-Nov-2026",
+      "days": 4,
+      "status": "Completed"
+    },
+    {
+      "id": 12,
+      "activity": "VMS status call: Number Plate & People Detection in development(Instalation in local System)",
+      "owner": "Eoxys / VMS team",
+      "start": 46340,
+      "end": 46340,
+      "startFormatted": "14-Nov-2026",
+      "endFormatted": "14-Nov-2026",
+      "days": 1,
+      "status": "In development"
+    }
+  ],
+  "milestones": [
+    {
+      "id": 1,
+      "date": "01-Oct-2026",
+      "rawDate": "46296",
+      "time": "09:48 AM",
+      "activity": "Initial technical system requirement",
+      "participants": "Manimaran J; Prabhu T; ICT and management stakeholders",
+      "details": "Request for system for AI-based CCTV monitoring and video analytics. Minimum: RAM 16 GB+, storage 1 TB+, Intel Core i5 or equivalent+, CPU 16 cores+, continuous operation. GPU, storage type and complete configuration requested.",
+      "outcome": "Requirement raised; ICT verification requested.",
+      "source": "Email from Manimaran J, 01-Oct-2026"
+    },
+    {
+      "id": 2,
+      "date": "01-Oct-2026",
+      "rawDate": "46296",
+      "time": "10:42 AM",
+      "activity": "Chairman's AI VMS instruction / vendor system need",
+      "participants": "Ramakrishnan V; relevant team",
+      "details": "GM stated AI VMS implementation was being coordinated with a vendor as per Chairman's instruction. Vendor needed a system to install software for demonstration.",
+      "outcome": "System arrangement requested.",
+      "source": "GM email / screens, 01-Oct-2026"
+    },
+    {
+      "id": 3,
+      "date": "01-Oct-2026",
+      "rawDate": "46296",
+      "time": "01:58 PM",
+      "activity": "Immediate arrangement instruction",
+      "participants": "Dr. Manickam Ramasamy; Sunil",
+      "details": "COO instructed AGM to arrange the system immediately for demonstration.",
+      "outcome": "Urgent action requested.",
+      "source": "COO email / screen, 01-Oct-2026"
+    },
+    {
+      "id": 4,
+      "date": "01-Oct-2026",
+      "rawDate": "46296",
+      "time": "02:03 PM",
+      "activity": "ICT availability check",
+      "participants": "Sunil; Manimaran J; Prabhu T",
+      "details": "AGM stated ICT would check whether a system matching the requested configuration was available and revert.",
+      "outcome": "Availability verification initiated.",
+      "source": "AGM email dated 01-Oct-2026"
+    },
+    {
+      "id": 5,
+      "date": "07-Oct-2026",
+      "rawDate": "46302",
+      "time": "01:46 PM",
+      "activity": "Temporary system relocation request",
+      "participants": "Prabhu T; Dr. V. Rajalakshmi; ICT / management",
+      "details": "Request to move a Core i7 full-system unit from Lab 1 to Admin Block for AI monitoring and demonstration for two months, then return it to Lab 1.",
+      "outcome": "Core i7 system identified; relocation approval requested.",
+      "source": "Prabhu T email dated 07-Oct-2026"
+    },
+    {
+      "id": 6,
+      "date": "07-Oct-2026",
+      "rawDate": "46302",
+      "time": "07:24 PM",
+      "activity": "Director acknowledgement",
+      "participants": "Dr. V. Rajalakshmi",
+      "details": "Director replied “Noted sir.”",
+      "outcome": "Acknowledgement recorded.",
+      "source": "Director email dated 07-Oct-2026"
+    },
+    {
+      "id": 7,
+      "date": "08-Oct-2026",
+      "rawDate": "46303",
+      "time": "07:11 AM",
+      "activity": "GM same-day availability follow-up",
+      "participants": "Ramakrishnan V; Director; Prabhu T",
+      "details": "GM asked whether the system could be made available that day and requested confirmation.",
+      "outcome": "Same-day confirmation requested.",
+      "source": "GM email dated 08-Oct-2026"
+    },
+    {
+      "id": 8,
+      "date": "08-Oct-2026",
+      "rawDate": "46303",
+      "time": "02:27 PM",
+      "activity": "Director response",
+      "participants": "Dr. V. Rajalakshmi",
+      "details": "Director replied “Yes sir.”",
+      "outcome": "Affirmative response recorded.",
+      "source": "Director email dated 08-Oct-2026"
+    },
+    {
+      "id": 9,
+      "date": "08-Oct-2026",
+      "rawDate": "46303",
+      "time": "Time not provided",
+      "activity": "Physical system assembly and asset naming",
+      "participants": "ICT / System Administration; asset name: Sanjay",
+      "details": "Physical system completely assembled and recorded under the asset name of Sanjay.",
+      "outcome": "Assembly reported complete. Asset tag, serial number and full configuration not supplied.",
+      "source": "User-provided update"
+    },
+    {
+      "id": 10,
+      "date": "14-Oct-2026",
+      "rawDate": "46309",
+      "time": "Time not provided",
+      "activity": "RustDesk configuration assistance",
+      "participants": "Sanjay A; project team",
+      "details": "Sanjay assisted the team in configuring RustDesk on the AI system.",
+      "outcome": "Configuration assistance reported; connectivity/test evidence not supplied.",
+      "source": "User-provided update"
+    },
+    {
+      "id": 11,
+      "date": "22-Oct-2026",
+      "rawDate": "46317",
+      "time": "Time not provided",
+      "activity": "VMS team demonstration and requirement gathering",
+      "participants": "Ramakrishnan V (GM); Manimaran J; Sanjay A; Prabanjan R; VMS team",
+      "details": "VMS team presented a demo. Discussion covered People Counting, Fire Detection and Smoke Detection. VMS team gathered RGI requirements.",
+      "outcome": "Demo and requirement gathering reported; detailed minutes and action owners not supplied.",
+      "source": "User-provided update"
+    },
+    {
+      "id": 12,
+      "date": "05-Nov-2026",
+      "rawDate": "46331",
+      "time": "10:34 AM invitation; 03:00–03:30 PM meeting",
+      "activity": "Eoxys meeting – People Count demonstration",
+      "participants": "Eoxys Team; RGI Team; MoM prepared by Prabanjan R",
+      "details": "Eoxys demonstrated People Count using a local camera and explained architecture, functionality and methodology. Initial scope: people crossing through front gate. Eoxys to submit commercial proposal/bill. After approval, integrate with RGI existing cameras and conduct live on-site demo.",
+      "outcome": "Proposal, approval, integration and live demo pending as per MoM.",
+      "source": "Eoxys invitation and MoM supplied by Prabanjan R"
+    },
+    {
+      "id": 13,
+      "date": "11-Nov-2026",
+      "rawDate": "46337",
+      "time": "Time not provided",
+      "activity": "VMS team implementation status call",
+      "participants": "Prabanjan R; VMS team",
+      "details": "VMS team stated People Counting and Fire & Smoke Detection had been implemented in RGI's local system. Team also stated Number Plate Detection and People Detection were in development.",
+      "outcome": "Two features reported implemented locally; two in development. Testing and formal acceptance not confirmed.",
+      "source": "User-provided update, 11-Nov-2026"
+    }
+  ],
+  "features": [
+    {
+      "id": "WS-01",
+      "feature": "AI system physical assembly",
+      "status": "Completed",
+      "lastUpdate": "08-Oct-2026",
+      "responsible": "ICT / System Administration",
+      "nextMilestone": "Record asset tag, serial number and final hardware inventory",
+      "remarks": "Asset name recorded as Sanjay; exact hardware configuration not supplied.",
+      "acceptance": "Asset register and hardware inventory"
+    },
+    {
+      "id": "WS-02",
+      "feature": "RustDesk setup",
+      "status": "Completed",
+      "lastUpdate": "14-Oct-2026",
+      "responsible": "Sanjay A / ICT",
+      "nextMilestone": "Confirm remote connection, permissions and access test",
+      "remarks": "Sanjay assisted team with configuration.",
+      "acceptance": "Successful connection test and access-control confirmation"
+    },
+    {
+      "id": "WS-03",
+      "feature": "People Counting – local system",
+      "status": "Completed",
+      "lastUpdate": "11-Nov-2026",
+      "responsible": "Eoxys / RGI project team",
+      "nextMilestone": "Run test cases and validate count accuracy",
+      "remarks": "Implementation stated during call; no formal test report supplied.",
+      "acceptance": "Test report, sample count comparison, acceptance sign-off"
+    },
+    {
+      "id": "WS-04",
+      "feature": "Fire & Smoke Detection – local system",
+      "status": "Completed",
+      "lastUpdate": "11-Nov-2026",
+      "responsible": "Eoxys / RGI project team",
+      "nextMilestone": "Test fire/smoke scenarios, alert generation and false positives",
+      "remarks": "Implementation stated during call; no formal test report supplied.",
+      "acceptance": "Scenario test log, alert evidence, acceptance sign-off"
+    },
+    {
+      "id": "WS-05",
+      "feature": "Number Plate Detection",
+      "status": "Completed",
+      "lastUpdate": "14-Nov-2026",
+      "responsible": "Eoxys / VMS team",
+      "nextMilestone": "Obtain scope, delivery estimate and test plan",
+      "remarks": "VMS team stated development is ongoing.",
+      "acceptance": "Feature demo, test cases and accuracy/recognition validation"
+    },
+    {
+      "id": "WS-06",
+      "feature": "People Detection",
+      "status": "Completed",
+      "lastUpdate": "14-Nov-2026",
+      "responsible": "Eoxys / VMS team",
+      "nextMilestone": "Clarify feature definition, delivery estimate and test plan",
+      "remarks": "VMS team stated development is ongoing; distinguish from People Counting scope.",
+      "acceptance": "Feature demo and agreed test criteria"
+    },
+    {
+      "id": "WS-07",
+      "feature": "Front-gate People Count deployment",
+      "status": "In development",
+      "lastUpdate": "05-Nov-2026",
+      "responsible": "Eoxys; RGI management",
+      "nextMilestone": "Receive proposal, review and approve; then integrate with existing RGI cameras",
+      "remarks": "05-Nov MoM: initial scope is people crossing through front gate.",
+      "acceptance": "Approved proposal, integration record and live on-site demonstration"
+    },
+    {
+      "id": "WS-08",
+      "feature": "VMS requirement closure",
+      "status": "In development",
+      "lastUpdate": "22-Oct-2026",
+      "responsible": "VMS team / RGI project team",
+      "nextMilestone": "Obtain written requirement list; map each item to feature, priority and acceptance criteria",
+      "remarks": "22-Oct meeting included People Counting, Fire Detection and Smoke Detection discussion.",
+      "acceptance": "Signed-off requirement/specification document"
+    }
+  ],
+  "actions": [
+    {
+      "id": "A-01",
+      "dateRaised": "01-Oct-2026",
+      "action": "Verify available system against the original minimum technical specifications.",
+      "owner": "ICT / System Administration",
+      "priority": "High",
+      "status": "Pending verification",
+      "evidence": "Confirm RAM, storage, CPU core count, GPU, storage type and exact processor model."
+    },
+    {
+      "id": "A-02",
+      "dateRaised": "07-Oct-2026",
+      "action": "Complete and retain asset movement / handover record for Lab 1 to Admin Block, if moved.",
+      "owner": "ICT / Asset Management",
+      "priority": "High",
+      "status": "Evidence not supplied",
+      "evidence": "Asset tag, serial number, custodian, movement date and return plan."
+    },
+    {
+      "id": "A-03",
+      "dateRaised": "14-Oct-2026",
+      "action": "Confirm RustDesk connection, permissions and support readiness.",
+      "owner": "Sanjay A / ICT",
+      "priority": "Medium",
+      "status": "To be verified",
+      "evidence": "Successful connection test and access-control record."
+    },
+    {
+      "id": "A-04",
+      "dateRaised": "22-Oct-2026",
+      "action": "Obtain and document the complete RGI requirement list gathered by VMS team.",
+      "owner": "VMS team / RGI project team",
+      "priority": "High",
+      "status": "Pending documentation",
+      "evidence": "Written requirements, scope, priorities and acceptance criteria."
+    },
+    {
+      "id": "A-05",
+      "dateRaised": "05-Nov-2026",
+      "action": "Prepare and submit commercial proposal/bill for front-gate People Count implementation.",
+      "owner": "Eoxys",
+      "priority": "High",
+      "status": "Pending per MoM",
+      "evidence": "Commercial proposal / bill received."
+    },
+    {
+      "id": "A-06",
+      "dateRaised": "05-Nov-2026",
+      "action": "Review and approve the commercial proposal before implementation.",
+      "owner": "RGI management / authorized approver",
+      "priority": "High",
+      "status": "Pending per MoM",
+      "evidence": "Documented approval / purchase authorization."
+    },
+    {
+      "id": "A-07",
+      "dateRaised": "05-Nov-2026",
+      "action": "Configure People Counting for people crossing through the front gate.",
+      "owner": "Eoxys",
+      "priority": "High",
+      "status": "Pending approval / implementation",
+      "evidence": "Configuration and test evidence."
+    },
+    {
+      "id": "A-08",
+      "dateRaised": "05-Nov-2026",
+      "action": "Integrate the approved People Count solution with RGI's existing cameras.",
+      "owner": "Eoxys",
+      "priority": "High",
+      "status": "Pending approval",
+      "evidence": "Integration completion record."
+    },
+    {
+      "id": "A-09",
+      "dateRaised": "05-Nov-2026",
+      "action": "Conduct live demonstration using cameras installed at RGI premises.",
+      "owner": "Eoxys",
+      "priority": "High",
+      "status": "Pending integration",
+      "evidence": "On-site demonstration and sign-off."
+    },
+    {
+      "id": "A-10",
+      "dateRaised": "11-Nov-2026",
+      "action": "Functionally test local People Counting and validate accuracy.",
+      "owner": "Eoxys + RGI project team",
+      "priority": "High",
+      "status": "Testing not confirmed",
+      "evidence": "Test report and RGI acceptance."
+    },
+    {
+      "id": "A-11",
+      "dateRaised": "11-Nov-2026",
+      "action": "Test Fire & Smoke Detection scenarios and verify alerts / false positives.",
+      "owner": "Eoxys + RGI project team",
+      "priority": "High",
+      "status": "Testing not confirmed",
+      "evidence": "Scenario test log and RGI acceptance."
+    },
+    {
+      "id": "A-12",
+      "dateRaised": "11-Nov-2026",
+      "action": "Provide target completion date and test plan for Number Plate Detection.",
+      "owner": "Eoxys / VMS team",
+      "priority": "Medium",
+      "status": "In development",
+      "evidence": "Development plan and scheduled demo."
+    },
+    {
+      "id": "A-13",
+      "dateRaised": "11-Nov-2026",
+      "action": "Provide target completion date, scope and test plan for People Detection.",
+      "owner": "Eoxys / VMS team",
+      "priority": "Medium",
+      "status": "In development",
+      "evidence": "Development plan and scheduled demo."
+    },
+    {
+      "id": "A-14",
+      "dateRaised": "11-Nov-2026",
+      "action": "Agree project reporting cadence and feature acceptance criteria.",
+      "owner": "GM / project team / Eoxys",
+      "priority": "Medium",
+      "status": "For decision",
+      "evidence": "Approved reporting frequency, owners and acceptance criteria."
+    }
+  ],
+  "risks": [
+    {
+      "id": "R-01",
+      "risk": "Exact local system specifications have not been documented.",
+      "impact": "System may not meet vendor workload or continuous-operation needs.",
+      "mitigation": "Capture hardware inventory: CPU model/cores, RAM, storage type/capacity, GPU/VRAM and OS.",
+      "owner": "ICT / System Admin",
+      "status": "Open – verify",
+      "attention": "High"
+    },
+    {
+      "id": "R-02",
+      "risk": "People Counting and Fire & Smoke Detection are reported implemented, but test results and formal acceptance are not supplied.",
+      "impact": "Features may be treated as complete before accuracy, reliability and alert behaviour are validated.",
+      "mitigation": "Agree test cases, conduct controlled testing, record results and obtain RGI sign-off.",
+      "owner": "Eoxys + RGI project team",
+      "status": "Open – validate",
+      "attention": "High"
+    },
+    {
+      "id": "R-03",
+      "risk": "Commercial proposal for front-gate People Count is pending per 05-Nov MoM.",
+      "impact": "Camera integration and on-site demo may be delayed until commercial approval.",
+      "mitigation": "Follow up for proposal; review scope, price, deliverables, support and timelines before approval.",
+      "owner": "Eoxys / RGI management",
+      "status": "Pending vendor",
+      "attention": "High"
+    },
+    {
+      "id": "R-04",
+      "risk": "Number Plate Detection and People Detection remain in development as reported on 11-Nov.",
+      "impact": "Overall feature scope may remain incomplete or dates may be uncertain.",
+      "mitigation": "Obtain written delivery plan, dependencies, demo dates and acceptance criteria.",
+      "owner": "Eoxys / VMS team",
+      "status": "Open – track",
+      "attention": "Medium"
+    },
+    {
+      "id": "R-05",
+      "risk": "The 22-Oct requirement-gathering discussion has no detailed requirement document in the supplied record.",
+      "impact": "Scope gaps or differing expectations may affect delivery and acceptance.",
+      "mitigation": "Request a written requirement specification and obtain RGI confirmation.",
+      "owner": "VMS team / RGI project team",
+      "status": "Open – document",
+      "attention": "Medium"
+    }
+  ],
+  "meetings": [
+    {
+      "projectId": "RGU-005",
+      "projectName": "AI Computer",
+      "date": "04 Dec 2026",
+      "purpose": "People counting demo",
+      "rgiParticipants": "Prabanjan",
+      "vendorParticipants": "Eoxys Team",
+      "discussion": "Demo in their system , marking zone and showing the people counting",
+      "outcome": "They marked four point where it is considered as zones and the people who cross the zone will be counted",
+      "minutesStatus": "Formal MoM recorded by Prabanjan R"
+    },
+    {
+      "date": "22-Oct-2026",
+      "purpose": "VMS team demonstration and requirement gathering",
+      "rgiParticipants": "Ramakrishnan V (GM); Manimaran J; Sanjay A; Prabanjan R",
+      "vendorParticipants": "VMS team",
+      "discussion": "VMS team showed its demo. Discussion covered People Counting, Fire Detection and Smoke Detection. Team gathered RGI requirements.",
+      "outcome": "Requirements gathered; detailed scope and follow-up documentation to be obtained.",
+      "minutesStatus": "Meeting minutes not supplied",
+      "projectId": "RGU-001",
+      "projectName": "CCTV Access"
+    },
+    {
+      "date": "05-Nov-2026",
+      "purpose": "People Count solution demonstration",
+      "rgiParticipants": "RGI Team; MoM prepared by Prabanjan R",
+      "vendorParticipants": "Eoxys Team",
+      "discussion": "Demo using Eoxys local camera setup; architecture, functionality and counting methodology explained. Initial implementation to count people crossing the front gate.",
+      "outcome": "Eoxys to submit commercial proposal/bill. After approval, integrate with RGI existing cameras and conduct live on-site demo.",
+      "minutesStatus": "Formal MoM prepared by Prabanjan R",
+      "projectId": "RGU-005",
+      "projectName": "AI Computer"
+    },
+    {
+      "date": "11-Nov-2026",
+      "purpose": "VMS team progress call",
+      "rgiParticipants": "Prabanjan R",
+      "vendorParticipants": "VMS team",
+      "discussion": "People Counting and Fire & Smoke Detection reported implemented in RGI local system. Number Plate Detection and People Detection stated to be in development.",
+      "outcome": "Validate implemented features; obtain delivery estimates and test plans for features under development.",
+      "minutesStatus": "Call summary; formal minutes not supplied",
+      "projectId": "RGU-005",
+      "projectName": "AI Computer"
+    },
+    {
+      "date": "14-Nov-2026",
+      "purpose": "VMS team progress call",
+      "rgiParticipants": "Prabanjan R",
+      "vendorParticipants": "VMS team",
+      "discussion": "People Counting and Fire & Smoke Detection reported implemented in RGI local system. Number Plate Detection and People Detection stated to be in development.",
+      "outcome": "Validate implemented features; obtain delivery estimates and test plans for features under development.",
+      "minutesStatus": "Call summary; formal minutes not supplied",
+      "projectId": "RGU-005",
+      "projectName": "AI Computer"
+    },
+    {
+      "projectId": "RGU-002",
+      "projectName": "NextUp",
+      "date": "18-Oct-2026",
+      "purpose": "Task & Workflow Module Architecture Review",
+      "rgiParticipants": "Ramakrishnan V (GM); Sanjay A; Prabanjan R",
+      "vendorParticipants": "Internal Development Team",
+      "discussion": "Reviewed system architecture for NextUp institutional task tracking, user role permissions, sprint boards, and operational SLA escalations.",
+      "outcome": "Architecture approved. Deployed on internal servers with full campus staff access.",
+      "minutesStatus": "Formal MoM approved by IT Head"
+    },
+    {
+      "projectId": "RGU-003",
+      "projectName": "AI Chatbot",
+      "date": "28-Oct-2026",
+      "purpose": "Student & Staff Query Knowledge Base Integration",
+      "rgiParticipants": "Sanjay A; Prabanjan R; Academic Coordinators",
+      "vendorParticipants": "AI Core Development Team",
+      "discussion": "Evaluation of LLM prompt engineering, institutional policy knowledge base scraping, admission queries, and response latency testing.",
+      "outcome": "Completed initial intent classification model (45%). Integration with college ERP database pending security sign-off.",
+      "minutesStatus": "Meeting notes recorded & sprint backlog updated"
+    },
+    {
+      "projectId": "RGU-004",
+      "projectName": "Report Application",
+      "date": "02-Nov-2026",
+      "purpose": "Executive Reporting Dashboard & Analytics Requirements",
+      "rgiParticipants": "Ramakrishnan V (GM); Prabanjan R; Sanjay A",
+      "vendorParticipants": "Internal Analytics Team",
+      "discussion": "Detailed review of Chairman-level reporting KPIs, daily attendance summaries, camera downtime alerts, and PDF/Excel export modules.",
+      "outcome": "UI wireframes approved (40% progress). Finalizing automated cron scheduler for morning summary emails.",
+      "minutesStatus": "Formal MoM signed off by GM"
+    },
+    {
+      "projectId": "RGU-006",
+      "projectName": "Water Tracker",
+      "date": "15-Oct-2026",
+      "purpose": "Campus Water Infrastructure Sensor & Telemetry Integration",
+      "rgiParticipants": "Estate Officer; Sanjay A; Prabanjan R",
+      "vendorParticipants": "IoT Hardware & Telemetry Group",
+      "discussion": "Calibration of overhead tank ultrasonic water level sensors, daily inflow/outflow monitoring, and leak detection thresholds.",
+      "outcome": "Telemetry calibrated and fully operational across all campus blocks. Daily usage logging live.",
+      "minutesStatus": "Operational Handover Certificate Issued"
+    },
+    {
+      "projectId": "RGU-007",
+      "projectName": "Food Tracker",
+      "date": "20-Oct-2026",
+      "purpose": "Hostel & Mess Daily Consumption & Inventory Audit",
+      "rgiParticipants": "Catering Lead; Sanjay A; Prabanjan R",
+      "vendorParticipants": "Campus Solutions Team",
+      "discussion": "Review of meal head-count tracking, raw grocery consumption logs, student feedback modules, and waste reduction metrics.",
+      "outcome": "Deployed in hostel messes. 100% operational with daily inventory reconciliation.",
+      "minutesStatus": "MoM recorded by Prabanjan R"
+    },
+    {
+      "projectId": "RGU-008",
+      "projectName": "Maintanance",
+      "date": "25-Oct-2026",
+      "purpose": "Campus Facility Ticket Management & Helpdesk SLA Review",
+      "rgiParticipants": "Estate Maintenance Team; Sanjay A; Prabanjan R",
+      "vendorParticipants": "Internal IT Support",
+      "discussion": "Ticket categorization (Electrical, Plumbing, Civil, IT hardware), auto-assignment matrix, turnaround SLA rules, and technician mobile app testing.",
+      "outcome": "Helpdesk workflow operational across all campus buildings with SMS/email notifications.",
+      "minutesStatus": "SLA agreement documented & active"
+    },
+    {
+      "projectId": "RGU-009",
+      "projectName": "Transport",
+      "date": "29-Oct-2026",
+      "purpose": "College Bus Fleet GPS & Route Tracking Sign-off",
+      "rgiParticipants": "Transport Manager; Sanjay A; Prabanjan R",
+      "vendorParticipants": "GPS Device Vendor",
+      "discussion": "Live GPS location feed of 45 college buses, student pick-up/drop-off geofence alerts, driver route compliance, and emergency SOS buttons.",
+      "outcome": "GPS integration verified and 100% operational. Parent/student tracking portal active.",
+      "minutesStatus": "Final Fleet Deployment Sign-off Approved"
+    }
+  ],
+  "projects": [
+    {
+      "id": "RGU-001",
+      "name": "CCTV Access",
+      "type": "Campus Portal / Software",
+      "department": "Security & Surveillance",
+      "model": "Internal",
+      "owner": "Sanjay & Prabanjan",
+      "status": "Operational",
+      "approval": "Approved",
+      "risk": "Low",
+      "progress": 100,
+      "summary": "Currently working. Record future enhancements separately.",
+      "doneTillNow": "Confirmed as operational and currently working across campus. Live video streaming and surveillance recording functional in control room.",
+      "nextStep": "Record future enhancements, additional IP camera integrations, and incident logs.",
+      "budget": "₹12,50,000",
+      "timeline": "Completed / Active Support",
+      "lead": "Sanjay A & Prabanjan R"
+    },
+    {
+      "id": "RGU-002",
+      "name": "NextUp",
+      "type": "Task Management",
+      "department": "Administration / Team Workflow",
+      "model": "Internal",
+      "owner": "Sanjay & Prabanjan",
+      "status": "Operational",
+      "approval": "Approved",
+      "risk": "Low",
+      "progress": 100,
+      "summary": "Currently working. Track change requests and maintenance separately.",
+      "doneTillNow": "Confirmed as operational and currently working. Task management, team workflow pipelines, and enterprise boards deployed.",
+      "nextStep": "Track operational change requests, sprint backlogs, and routine maintenance separately.",
+      "budget": "0",
+      "timeline": "Operational since Sept 2026",
+      "lead": "Prabanjan R"
+    },
+    {
+      "id": "RGU-003",
+      "name": "AI Chatbot",
+      "type": "AI / Analytics",
+      "department": "Campus-wide",
+      "model": "Internal",
+      "owner": "Sanjay & Prabanjan",
+      "status": "Ongoing",
+      "approval": "Approved",
+      "risk": "Medium",
+      "progress": 85,
+      "summary": "Accuracy improvement and reliable data retrieval are in progress.",
+      "doneTillNow": "asc",
+      "nextStep": "Continue response validation against student queries and establish benchmarked acceptance criteria.",
+      "budget": "0",
+      "timeline": "Target Gate: Dec 2026",
+      "lead": "Sanjay A"
+    },
+    {
+      "id": "RGU-004",
+      "name": "Report Application",
+      "type": "Reporting / Analytics",
+      "department": "Administration / Management",
+      "model": "Internal",
+      "owner": "Sanjay & Prabanjan",
+      "status": "Ongoing",
+      "approval": "Approved",
+      "risk": "Medium",
+      "progress": 40,
+      "summary": "Existing software reviewed; modifications are being taken up.",
+      "doneTillNow": "Existing software modules reviewed. Reporting schema, executive dashboards, and GM monthly operations data integration underway.",
+      "nextStep": "Finalize multi-department reporting requirements, development sprint plan, and UAT sign-off.",
+      "budget": "₹6,00,000",
+      "timeline": "Target Gate: Dec 2026",
+      "lead": "Prabanjan R"
+    },
+    {
+      "id": "RGU-005",
+      "name": "AI Computer",
+      "type": "AI Computer / Vendor Solution",
+      "department": "AI / Computing",
+      "model": "External Vendor",
+      "owner": "VMS",
+      "status": "Vendor Implementation",
+      "approval": "To Confirm",
+      "risk": "Medium",
+      "progress": 70,
+      "summary": "Vendor (VMS) is still developing; not yet delivered. People counting and fire/smoke detection implemented in local system; number plate recognition under development. Confirm scope, demo, installation, testing, acceptance and handover dates.",
+      "doneTillNow": "VMS vendor demo conducted 22-Oct; Eoxys meeting 05-Nov. People counting and fire/smoke detection algorithms locally implemented and tested.",
+      "nextStep": "Obtain commercial proposal, deploy front-gate vehicle ANPR demo, integrate existing cameras and complete formal handover.",
+      "budget": "0",
+      "timeline": "Target Gate: PoC Validation Nov 2026",
+      "lead": "Sanjay A & Prabanjan R"
+    },
+    {
+      "id": "RGU-006",
+      "name": "Water Tracker",
+      "type": "Campus Software",
+      "department": "Institutional Operations",
+      "model": "Internal",
+      "owner": "Sanjay & Prabanjan",
+      "status": "Operational",
+      "approval": "Approved",
+      "risk": "Low",
+      "progress": 100,
+      "summary": "Monitor water usage, sustainability metrics, and overall consumption.",
+      "doneTillNow": "Water consumption and yield tracking functional across campus hostels and kitchens. Telemetry integrated with portal.smartbiogas.io smart meters.",
+      "nextStep": "Automate daily tanker supply reconciliation and integrate automated leak alerts.",
+      "budget": "₹3,50,000",
+      "timeline": "Operational",
+      "lead": "Estate & Sanjay A"
+    },
+    {
+      "id": "RGU-007",
+      "name": "Food Tracker",
+      "type": "Campus Software",
+      "department": "Institutional Operations",
+      "model": "Internal",
+      "owner": "Sanjay & Prabanjan",
+      "status": "Operational",
+      "approval": "Approved",
+      "risk": "Medium",
+      "progress": 100,
+      "summary": "Track food provisions, manage nutritional data, and minimize waste.",
+      "doneTillNow": "Daily plate count monitoring active (1,180 hostel + 240 staff). Monthly kitchen purchase opex and food court maintenance tracking deployed.",
+      "nextStep": "Establish per-occupant meal wastage reduction targets and supplier cost benchmarking.",
+      "budget": "₹3,00,000",
+      "timeline": "Operational",
+      "lead": "Catering & Prabanjan R"
+    },
+    {
+      "id": "RGU-008",
+      "name": "Maintanance",
+      "type": "Campus Software",
+      "department": "Institutional Operations",
+      "model": "Internal",
+      "owner": "Sanjay & Prabanjan",
+      "status": "Operational",
+      "approval": "Approved",
+      "risk": "Medium",
+      "progress": 100,
+      "summary": "Manage maintenance requests and track facility operations.",
+      "doneTillNow": "Campus ticketing workflow active: 61 of 68 maintenance tickets resolved (89.7% resolution rate). Standby power house generators operational.",
+      "nextStep": "Close remaining 7 open building repair tickets and schedule quarterly preventive maintenance.",
+      "budget": "₹5,00,000",
+      "timeline": "Operational",
+      "lead": "Facility & Sanjay A"
+    },
+    {
+      "id": "RGU-009",
+      "name": "Transport",
+      "type": "Campus Software",
+      "department": "Institutional Operations",
+      "model": "Internal",
+      "owner": "Sanjay & Prabanjan",
+      "status": "Operational",
+      "approval": "Approved",
+      "risk": "High",
+      "progress": 100,
+      "summary": "Manage transportation details and track vehicles.",
+      "doneTillNow": "Fleet tracking operational across 42 vehicles (34 buses, 8 cabs) on 28 routes. TRS-R-07 odometer logs and TRS-F-05 cab slips active.",
+      "nextStep": "Consolidate monthly fuel billing audits and streamline outstation route permits.",
+      "budget": "₹9,50,000",
+      "timeline": "Operational",
+      "lead": "Transport & Prabanjan R"
+    }
+  ],
+  "portalModules": [
+    {
+      "id": "MOD-001",
+      "module": "Water Tracker",
+      "description": "Monitor water usage, sustainability metrics, smart meters, and consumption.",
+      "status": "Operational",
+      "owner": "Facilities & Sustainability (Sanjay & P)",
+      "deployment": "Working (Telemetry Active)",
+      "lastVerified": "23-Nov-2026",
+      "notes": "Smart biogas telemetry via portal.smartbiogas.io; Normal & Drinking water consumption tracking active."
+    },
+    {
+      "id": "MOD-002",
+      "module": "Food Tracker",
+      "description": "Track kitchen purchase opex, plate counts, provisions, and food court maintenance.",
+      "status": "Operational",
+      "owner": "Catering & Dining Committee",
+      "deployment": "Working (Daily Logged)",
+      "lastVerified": "23-Nov-2026",
+      "notes": "Plate count and kitchen opex tracked across Hostels, Staff, and Food Court."
+    },
+    {
+      "id": "MOD-003",
+      "module": "CCTV Access",
+      "description": "View live camera feeds, 300+ streams, and review historical security footage.",
+      "status": "Operational",
+      "owner": "Sanjay & Prabanjan (Lead IT)",
+      "deployment": "Working (Control Room Live)",
+      "lastVerified": "23-Nov-2026",
+      "notes": "Full camera network active; monthly PPM and surveillance registers maintained."
+    },
+    {
+      "id": "MOD-004",
+      "module": "Maintenance",
+      "description": "Manage maintenance tickets (Hostel, Building, Power House) and facility upkeep.",
+      "status": "Operational",
+      "owner": "Campus Facilities & Engineering",
+      "deployment": "Working (Ticket System)",
+      "lastVerified": "23-Nov-2026",
+      "notes": "61 of 68 tickets closed (89.7% resolution rate); Power House generators active."
+    },
+    {
+      "id": "MOD-005",
+      "module": "Transport",
+      "description": "Manage vehicle fleet (RPS, KPM, College, Common), odometers, and cab bookings.",
+      "status": "Operational",
+      "owner": "Transport Dept (RPS, KPM, RTC)",
+      "deployment": "Working (Fleet Scheduled)",
+      "lastVerified": "23-Nov-2026",
+      "notes": "TRS-R-07 odometer logs and TRS-F-05 cab request forms active across 42 vehicles."
+    },
+    {
+      "id": "MOD-006",
+      "module": "NextUp",
+      "description": "Enterprise task management, workflow automation, and team sprint tracking.",
+      "status": "Operational",
+      "owner": "Sanjay & Prabanjan",
+      "deployment": "Working (Enterprise Active)",
+      "lastVerified": "23-Nov-2026",
+      "notes": "Confirmed by user as completely working across IT and campus administrative operations."
+    },
+    {
+      "id": "MOD-007",
+      "module": "AI Bot",
+      "description": "Interactive AI assistant for campus intelligence, real-time queries, and analytics.",
+      "status": "Ongoing",
+      "owner": "Sanjay & Prabanjan (AI Team)",
+      "deployment": "Under Development (Sprint Testing)",
+      "lastVerified": "23-Nov-2026",
+      "notes": "Accuracy and data-fetching improvements ongoing on Admin Block Core i7 server."
+    },
+    {
+      "id": "MOD-008",
+      "module": "Report",
+      "description": "Executive operations analytics, GM monthly summaries, and audit compliance.",
+      "status": "Ongoing",
+      "owner": "Sanjay & Prabanjan / GM Office",
+      "deployment": "Under Development (Refined UI)",
+      "lastVerified": "23-Nov-2026",
+      "notes": "Software review and comprehensive multi-departmental reporting active."
+    }
+  ],
+  "projectUpdates": [
+    {
+      "id": "UPD-4054",
+      "date": "24 Nov 2026",
+      "projectId": "RGU-003",
+      "projectName": "AI Chatbot",
+      "type": "asdcs",
+      "completed": "asc",
+      "nextStep": "Continue response validation against student queries and establish benchmarked acceptance criteria.",
+      "owner": "Sanjay & Prabanjan",
+      "evidence": "scac"
+    },
+    {
+      "id": "UPD-001",
+      "date": "12-Nov-2026",
+      "projectId": "RGU-001",
+      "projectName": "CCTV Access",
+      "type": "Current Status",
+      "completed": "Confirmed as operational and currently working.",
+      "nextStep": "Record future enhancement, incident or maintenance updates.",
+      "owner": "Sanjay & Prabanjan",
+      "evidence": "RGU portal screenshot / user confirmation"
+    },
+    {
+      "id": "UPD-002",
+      "date": "12-Nov-2026",
+      "projectId": "RGU-002",
+      "projectName": "NextUp",
+      "type": "Current Status",
+      "completed": "Confirmed as operational and currently working.",
+      "nextStep": "Record future enhancement, incident or maintenance updates.",
+      "owner": "Sanjay & Prabanjan",
+      "evidence": "RGU portal screenshot / user confirmation"
+    },
+    {
+      "id": "UPD-003",
+      "date": "12-Nov-2026",
+      "projectId": "RGU-003",
+      "projectName": "AI Chatbot",
+      "type": "Progress Update",
+      "completed": "Ongoing development; accuracy and data retrieval improvements are being worked on.",
+      "nextStep": "Continue validation and record measurable acceptance criteria.",
+      "owner": "Sanjay & Prabanjan",
+      "evidence": "Progress discussions / developer confirmation"
+    },
+    {
+      "id": "UPD-004",
+      "date": "12-Nov-2026",
+      "projectId": "RGU-004",
+      "projectName": "Report Application",
+      "type": "Progress Update",
+      "completed": "Existing software reviewed; modifications to be taken up.",
+      "nextStep": "Finalize change requirements, development plan and testing schedule.",
+      "owner": "Sanjay & Prabanjan",
+      "evidence": "Application review / management request"
+    },
+    {
+      "id": "UPD-005",
+      "date": "12-Nov-2026",
+      "projectId": "RGU-005",
+      "projectName": "AI Computer",
+      "type": "Vendor Delivery",
+      "completed": "Vendor-developed project; VMS team demo conducted 22-Oct; Eoxys meeting 05-Nov; local implementation reported 11-Nov.",
+      "nextStep": "Obtain commercial proposal, deploy front-gate demo, integrate existing cameras and complete formal handover.",
+      "owner": "VMS / Eoxys",
+      "evidence": "Meeting MoM, status calls and demo records"
+    },
+    {
+      "id": "UPD-006",
+      "date": "14-Nov-2026",
+      "projectId": "RGU-006",
+      "projectName": "Water Tracker",
+      "type": "Current Status",
+      "completed": "Water consumption and yield tracking functional across campus hostels and kitchens. Telemetry integrated with portal.smartbiogas.io smart meters.",
+      "nextStep": "Automate daily tanker supply reconciliation and integrate automated leak alerts.",
+      "owner": "Sanjay & Prabanjan",
+      "evidence": "Smart meter logs / portal.smartbiogas.io telemetry"
+    },
+    {
+      "id": "UPD-007",
+      "date": "14-Nov-2026",
+      "projectId": "RGU-007",
+      "projectName": "Food Tracker",
+      "type": "Current Status",
+      "completed": "Daily plate count monitoring active (1,180 hostel + 240 staff). Monthly kitchen purchase opex and food court maintenance tracking deployed.",
+      "nextStep": "Establish per-occupant meal wastage reduction targets and supplier cost benchmarking.",
+      "owner": "Sanjay & Prabanjan",
+      "evidence": "Daily plate register & monthly kitchen purchase expense logs"
+    },
+    {
+      "id": "UPD-008",
+      "date": "14-Nov-2026",
+      "projectId": "RGU-008",
+      "projectName": "Maintanance",
+      "type": "Current Status",
+      "completed": "Campus ticketing workflow active: 61 of 68 maintenance tickets resolved (89.7% resolution rate). Standby power house generators operational.",
+      "nextStep": "Close remaining 7 open building repair tickets and schedule quarterly preventive maintenance.",
+      "owner": "Sanjay & Prabanjan",
+      "evidence": "Maintenance ticketing logs (61 closed / 68 total)"
+    },
+    {
+      "id": "UPD-009",
+      "date": "14-Nov-2026",
+      "projectId": "RGU-009",
+      "projectName": "Transport",
+      "type": "Current Status",
+      "completed": "Fleet tracking operational across 42 vehicles (34 buses, 8 cabs) on 28 routes. TRS-R-07 odometer logs and TRS-F-05 cab slips active.",
+      "nextStep": "Consolidate monthly fuel billing audits and streamline outstation route permits.",
+      "owner": "Sanjay & Prabanjan",
+      "evidence": "TRS-R-07 odometer logs & fleet route schedules"
+    }
+  ],
+  "departmentOperations": {
+    "water": {
+      "name": "Water Tracker & Biogas Telemetry",
+      "lead": "Facilities & Sustainability Dept",
+      "normalWaterLtrHostels": "4,25,000 Ltrs",
+      "normalWaterCostHostels": "₹95,625",
+      "drinkingWaterLtrHostels": "48,200 Ltrs",
+      "drinkingWaterCostHostels": "₹38,560",
+      "perStudentConsumption": "85 Ltrs / day",
+      "perStudentCost": "₹4.80 / day",
+      "smartBiogasUrl": "https://portal.smartbiogas.io/org/green-connect/smart-meters/noDV844/data?start=2026-01-07&end=2026-01-12&tz=Asia%2FCalcutta",
+      "tankerTripsThisMonth": 14,
+      "status": "Operational"
+    },
+    "food": {
+      "name": "Food Court & Kitchen OPEX",
+      "lead": "Dining Operations Committee",
+      "dailyPlatesHostel": "1,180 plates/day",
+      "dailyPlatesStaff": "240 plates/day",
+      "kitchenOpexMonth": "₹14,85,000",
+      "materialExpenses": "₹9,20,000",
+      "labourExpenses": "₹3,45,000",
+      "foodCourtMaint": "₹85,000",
+      "costPerPersonPerMonth": "₹3,850",
+      "sezStaffTokensIssued": "420 tokens",
+      "status": "Operational"
+    },
+    "transport": {
+      "name": "Transport Fleet Management",
+      "lead": "Transport Department (RPS / KPM / RTC)",
+      "totalFleetVehicles": "42 Vehicles",
+      "activeBuses": "34 Buses",
+      "activeCabs": "8 Cabs",
+      "odometerTrackerRef": "TRS-R-07 Daily Log",
+      "cabRequestRef": "TRS-F-05 Authorized",
+      "monthlyFuelAndBilling": "₹8,42,000",
+      "routesCovered": "28 Campus & Outstation Routes",
+      "status": "Operational"
+    },
+    "maintenance": {
+      "name": "Hostel & Facilities Maintenance",
+      "lead": "Campus Engineering Division",
+      "ticketsReceived": 68,
+      "ticketsClosed": 61,
+      "ticketsOpen": 7,
+      "resolutionRate": "89.7%",
+      "powerHouseGenerators": "2 Units (100% Operational)",
+      "buildingRepairs": "In Progress (Low Priority)",
+      "status": "Operational"
+    },
+    "cctvSecurity": {
+      "name": "CCTV Surveillance & Control Room",
+      "lead": "Lead IT Operations (Sanjay & Prabanjan)",
+      "totalCameras": 324,
+      "activeFeeds": 318,
+      "monthlySurveillanceRegisters": "10 Monthly Reports (Sept 2025 - June 2026)",
+      "ppmSchedule": "PPM for CCTV & Biometrics Completed",
+      "controlRoomAttendance": "100% Mandays Met",
+      "status": "Operational"
+    },
+    "nextupAi": {
+      "name": "NextUp & Campus AI Workflows",
+      "lead": "Sanjay & Prabanjan",
+      "enterpriseWorkflowTasks": 45,
+      "aiBotAccuracyRate": "88.4%",
+      "adminBlockServerStatus": "Core i7 High-Performance Node Online",
+      "status": "Operational / Ongoing"
+    }
+  },
+  "rolePermissions": {
+    "roles": [
+      {
+        "id": "super_admin",
+        "name": "Super Admin",
+        "description": "Full master root control across all 9 projects, 8 modules, financial audits, database JSON, and deletions.",
+        "accessLevel": "Level 0 (Root Master)",
+        "canCreate": true,
+        "canEdit": true,
+        "canDelete": true,
+        "canExport": true,
+        "canConfigure": true
+      },
+      {
+        "id": "gm_chairman",
+        "name": "Chairman & GM Office",
+        "description": "Executive strategic oversight, budget approvals, and master report generation.",
+        "accessLevel": "Level 1 (Executive)",
+        "canCreate": false,
+        "canEdit": true,
+        "canDelete": false,
+        "canExport": true,
+        "canConfigure": false
+      },
+      {
+        "id": "it_lead",
+        "name": "Operations Lead (Sanjay & Prabanjan)",
+        "description": "Operational control of IT systems, AI CCTV surveillance, and daily action registers.",
+        "accessLevel": "Level 2 (Operations Lead)",
+        "canCreate": true,
+        "canEdit": true,
+        "canDelete": false,
+        "canExport": true,
+        "canConfigure": false
+      },
+      {
+        "id": "dept_manager",
+        "name": "Department Manager (Water, Food, Transport, Maint)",
+        "description": "Scoped operational access for specific assigned department tracker.",
+        "accessLevel": "Level 3 (Departmental)",
+        "canCreate": true,
+        "canEdit": true,
+        "canDelete": false,
+        "canExport": true,
+        "canConfigure": false
+      },
+      {
+        "id": "viewer",
+        "name": "Auditor & Staff Viewer",
+        "description": "Read-only access for institutional auditing and stakeholder reviews.",
+        "accessLevel": "Level 4 (Read-Only)",
+        "canCreate": false,
+        "canEdit": false,
+        "canDelete": false,
+        "canExport": true,
+        "canConfigure": false
+      }
+    ]
+  },
+  "auditLogs": [
+    {
+      "timestamp": "2026-11-23T05:31:04.315Z",
+      "user": "Super Admin",
+      "action": "System Initialization",
+      "details": "Full master permissions verified across all 9 registered projects and 8 department modules."
+    },
+    {
+      "timestamp": "2026-11-23T05:31:04.323Z",
+      "user": "Super Admin",
+      "action": "Database Synchronization",
+      "details": "Confirmed persistent bi-directional sync with data_store.json on port 5000."
+    }
+  ]
+}

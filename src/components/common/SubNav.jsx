@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Utensils, Home, Bus, Video, ClipboardCheck, ShoppingCart, Package, ClipboardList, Search, Bell, Database, User } from 'lucide-react';
+import { Utensils, Home, Bus, Video, ClipboardCheck, ShoppingCart, Package, ClipboardList, Wrench, Search, Bell, Database, User } from 'lucide-react';
 import { canUserAccessDept } from '../../utils/permissions';
 
 export default function SubNav({
@@ -25,7 +25,8 @@ export default function SubNav({
     { id: 'purchase', label: 'Purchase', icon: ShoppingCart },
     { id: 'store', label: 'Store', icon: Package },
     { id: 'asset_audit', label: 'Asset Audit', icon: ClipboardList },
-    { id: 'cctv', label: 'CCTV', icon: Video }
+    { id: 'cctv', label: 'CCTV', icon: Video },
+    { id: 'development', label: 'Development', icon: Wrench }
   ];
 
   const modules = allModules.filter(m => canUserAccessDept(currentUser, m.id, permissions, userPermissions));

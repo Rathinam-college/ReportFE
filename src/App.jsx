@@ -195,7 +195,7 @@ export default function App() {
   // DYNAMIC DOCUMENT TITLE: Report / <Page Name>
   // --------------------------------------------------------------------------
   useEffect(() => {
-    const getModLabel = (m) => m === 'food' ? 'Food' : m === 'hostel' ? 'Hostel' : m === 'cctv' ? 'CCTV' : m === 'audit' ? 'Audit' : m === 'purchase' ? 'Purchase' : m === 'store' ? 'Store' : m === 'asset_audit' ? 'Asset Audit' : 'Transport';
+    const getModLabel = (m) => m === 'food' ? 'Food' : m === 'hostel' ? 'Hostel' : m === 'cctv' ? 'CCTV' : m === 'audit' ? 'Audit' : m === 'purchase' ? 'Purchase' : m === 'store' ? 'Store' : m === 'asset_audit' ? 'Asset Audit' : m === 'development' ? 'Development' : 'Transport';
     let titleStr = 'Dashboard';
     if (activeTab === 'dashboard') {
       titleStr = `Dashboard (${getModLabel(dashboardSubTab)})`;
@@ -2001,7 +2001,7 @@ export default function App() {
             currentUser={currentUser}
             permissions={pagePermissions}
             userPermissions={userPagePermissions}
-            moduleName={masterDataSubTab === 'food' ? 'Food' : masterDataSubTab === 'hostel' ? 'Hostel' : masterDataSubTab === 'cctv' ? 'CCTV' : masterDataSubTab === 'audit' ? 'Audit' : masterDataSubTab === 'purchase' ? 'Purchase' : masterDataSubTab === 'store' ? 'Store' : masterDataSubTab === 'asset_audit' ? 'Asset Audit' : 'Transport'}
+            moduleName={masterDataSubTab === 'food' ? 'Food' : masterDataSubTab === 'hostel' ? 'Hostel' : masterDataSubTab === 'cctv' ? 'CCTV' : masterDataSubTab === 'audit' ? 'Audit' : masterDataSubTab === 'purchase' ? 'Purchase' : masterDataSubTab === 'store' ? 'Store' : masterDataSubTab === 'asset_audit' ? 'Asset Audit' : masterDataSubTab === 'development' ? 'Development' : 'Transport'}
           />
         )}
 
