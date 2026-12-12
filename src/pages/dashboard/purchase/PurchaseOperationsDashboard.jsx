@@ -504,8 +504,8 @@ export default function PurchaseOperationsDashboard({
           >
             {[
               { id: 'all', label: 'Total (A + B)' },
-              { id: 'A', label: 'Team A' },
-              { id: 'B', label: 'Team B' }
+              { id: 'A', label: 'Team A', subtitle: 'Sivakumar' },
+              { id: 'B', label: 'Team B', subtitle: 'Sathishkumar' }
             ].map((t) => {
               const isT = teamFilter === t.id;
               return (
@@ -514,7 +514,7 @@ export default function PurchaseOperationsDashboard({
                   type="button"
                   onClick={() => setTeamFilter(t.id)}
                   style={{
-                    minHeight: '30px',
+                    minHeight: '40px',
                     padding: '4px 12px',
                     borderRadius: '7px',
                     border: 'none',
@@ -522,10 +522,22 @@ export default function PurchaseOperationsDashboard({
                     color: isT ? '#FFFFFF' : '#5A6590',
                     fontSize: '12px',
                     fontWeight: '800',
-                    cursor: 'pointer'
+                    cursor: 'pointer',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '1px',
+                    lineHeight: 1.15,
+                    whiteSpace: 'nowrap'
                   }}
                 >
                   {t.label}
+                  {t.subtitle && (
+                    <span style={{ fontSize: '9px', fontWeight: '600', opacity: 0.85 }}>
+                      {t.subtitle}
+                    </span>
+                  )}
                 </button>
               );
             })}
