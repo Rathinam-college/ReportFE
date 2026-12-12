@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import MonthlyAttachmentsModal from '../../components/attachments/MonthlyAttachmentsModal';
 import MonthlyAttachmentsDashboardSection from '../../components/attachments/MonthlyAttachmentsDashboardSection';
+import FoodMonthlyImageSlider from '../../components/attachments/FoodMonthlyImageSlider';
 import { formatINR, formatLakhs, formatIndianCompact, DASH_COLORS } from '../../utils/formatters';
 import { getAssetUrl } from '../../utils/api';
 import { 
@@ -1101,6 +1102,16 @@ export default function DashboardPage({
           </div>
         </div>
       </div>
+
+      {currentModule === 'food' && (
+        <FoodMonthlyImageSlider
+          mode="dashboard"
+          periodId={activePeriod === 'all' ? 'all' : (activePeriodObj?.id || activePeriod)}
+          periodLabel={activePeriod === 'all' ? 'All Months' : (activePeriodObj?.period_label || 'Focus Month')}
+          periods={periods}
+          currentUser={currentUser}
+        />
+      )}
 
       {/* ========================================================================= */}
       {/* MAIN CONTENT ON LIGHT GREY-BLUE BACKGROUND (var(--bg-canvas, #F3F6FB), 28px padding/gap)    */}
