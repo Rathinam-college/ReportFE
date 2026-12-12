@@ -308,6 +308,13 @@ export default function HostelSpreadsheetEntry({
       setIsSaving(true);
       setLocalMessage(null);
 
+      const hasIncomeValues = ['income_demand', 'income_paid', 'income_unpaid']
+        .some(field => num(currData[field], 0) > 0);
+      if (hasIncomeValues && !currData.income_as_of_date) {
+        setLocalMessage({ type: 'error', text: 'Enter the income report “As of date” before saving.' });
+        return;
+      }
+
       const activeMonthCol = getBudgetMonthCol(activePeriodObj, editingPeriodId);
 
       const trackingItems = HOSTEL_BUDGET_HEADS.map(h => ({
@@ -331,6 +338,7 @@ export default function HostelSpreadsheetEntry({
       const payload = {
         ...metrics,
         ...currData,
+        income_period_type: currData.income_period_type || 'annual',
         ...metrics.budget_heads_breakdown,
         budget_heads_sanctioned: metrics.budget_heads_sanctioned,
         budget_heads_limit: metrics.budget_heads_limit,
@@ -393,7 +401,18 @@ export default function HostelSpreadsheetEntry({
       return;
     }
 
-    handleHostelCensusChange?.(prevData, null, editingPeriodId);
+    const clonedData = { ...prevData };
+    [
+      'income_demand',
+      'income_paid',
+      'income_unpaid',
+      'income_as_of_date',
+      'income_period_type',
+      'remark_income_demand',
+      'remark_income_paid',
+      'remark_income_unpaid'
+    ].forEach(field => delete clonedData[field]);
+    handleHostelCensusChange?.(clonedData, null, editingPeriodId);
     setLocalMessage({
       type: 'success',
       text: `Values copied from ${prevP.period_label}. Review and click Save.`
@@ -564,55 +583,6 @@ export default function HostelSpreadsheetEntry({
   const isSavedFlag = activeBannerMsg?.type === 'success';
   const activePeriodLabel = activePeriodObj?.period_label || 'Selected Month';
 
-  const renderIncomeLedgerRows = (prefix = '') => (
-    <>
-      <tr>
-        <td className="hostel-sticky-col" style={{ fontWeight: '800', color: '#1D4ED8', backgroundColor: '#EFF6FF' }}>{prefix}Demand</td>
-        {periods.map((p) => {
-          const d = hostelCensusDraft[String(p.id)] || {};
-          const val = num(d.income_demand, 0);
-          const isSel = String(p.id) === currPeriodIdStr;
-          return (
-            <td key={p.id} className="num-col currency-font" style={{ fontWeight: '700', backgroundColor: isSel ? '#EAF0FF' : undefined, color: val > 0 ? '#1D4ED8' : '#5A6590' }}>
-              {val > 0 ? formatINR(val) : '—'}
-            </td>
-          );
-        })}
-      </tr>
-      <tr className="hostel-row--good">
-        <td className="hostel-sticky-col" style={{ fontWeight: '800', color: '#0F6B3A', backgroundColor: '#E4F6EC' }}>{prefix}Paid</td>
-        {periods.map((p) => {
-          const d = hostelCensusDraft[String(p.id)] || {};
-          const val = num(d.income_paid, 0);
-          const isSel = String(p.id) === currPeriodIdStr;
-          return (
-            <td key={p.id} className="num-col currency-font" style={{ fontWeight: '800', color: '#0F6B3A', backgroundColor: isSel ? '#DCE7FF' : undefined }}>
-              {val > 0 ? formatINR(val) : '—'}
-            </td>
-          );
-        })}
-      </tr>
-      <tr>
-        <td className="hostel-sticky-col" style={{ fontWeight: '800', color: '#A32626', backgroundColor: '#FEF2F2' }}>{prefix}Unpaid</td>
-        {periods.map((p) => {
-          const d = hostelCensusDraft[String(p.id)] || {};
-          const dem = num(d.income_demand, 0);
-          const pd = num(d.income_paid, 0);
-          const unp = d.income_unpaid !== undefined && d.income_unpaid !== null && String(d.income_unpaid).trim() !== ''
-            ? num(d.income_unpaid, 0)
-            : Math.max(0, dem - pd);
-          const hasVal = dem > 0 || pd > 0 || unp > 0;
-          const isSel = String(p.id) === currPeriodIdStr;
-          return (
-            <td key={p.id} className="num-col currency-font" style={{ fontWeight: '700', color: unp > 0 ? '#A32626' : '#5A6590', backgroundColor: isSel ? '#EAF0FF' : undefined }}>
-              {hasVal ? formatINR(unp) : '—'}
-            </td>
-          );
-        })}
-      </tr>
-    </>
-  );
-
   const renderIncomeEntryCard = () => {
     if (!isParamActive('income_demand') && !isParamActive('income_paid') && !isParamActive('income_unpaid')) {
       return null;
@@ -623,7 +593,7 @@ export default function HostelSpreadsheetEntry({
           <div>
             <h2 className="hostel-section-title">Income &amp; Fee Collection</h2>
             <p className="hostel-section-subtitle">
-              Monthly hostel fee demand, paid collection &amp; unpaid balance ({activePeriodLabel})
+              Independent of the selected month. Enter a yearly or 6-month report and the date these figures are current through.
             </p>
           </div>
           <span style={{
@@ -636,6 +606,30 @@ export default function HostelSpreadsheetEntry({
           }}>
             Collected: {metrics.income_demand > 0 ? ((metrics.income_paid / metrics.income_demand) * 100).toFixed(1) : '0.0'}%
           </span>
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '14px', padding: '16px 18px 0' }}>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: '6px', minWidth: '190px', color: '#475569', fontSize: '12px', fontWeight: '800' }}>
+            Reporting cadence
+            <select
+              value={currData.income_period_type || 'annual'}
+              onChange={(e) => handleValChange('income_period_type', e.target.value)}
+              disabled={isClosed}
+              className="hostel-input"
+            >
+              <option value="annual">Yearly</option>
+              <option value="half_year">Every 6 months</option>
+            </select>
+          </label>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: '6px', minWidth: '190px', color: '#475569', fontSize: '12px', fontWeight: '800' }}>
+            As of date
+            <input
+              type="date"
+              value={typeof currData.income_as_of_date === 'string' ? currData.income_as_of_date.slice(0, 10) : ''}
+              onChange={(e) => handleValChange('income_as_of_date', e.target.value)}
+              disabled={isClosed}
+              className="hostel-input"
+            />
+          </label>
         </div>
         <div className="hostel-table-wrap">
           <table className="hostel-table">
@@ -2050,7 +2044,6 @@ export default function HostelSpreadsheetEntry({
                     })}
                   </tr>
 
-                  {renderIncomeLedgerRows('Income — ')}
                 </tbody>
               </table>
             </div>
@@ -2063,39 +2056,6 @@ export default function HostelSpreadsheetEntry({
         {activeView === 'income' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
             {renderIncomeEntryCard()}
-
-            <div className="hostel-section-card">
-              <div className="hostel-section-header hostel-section-header--green">
-                <div>
-                  <h2 className="hostel-section-title">Monthly Income &amp; Fee Collection History</h2>
-                  <p className="hostel-section-subtitle">
-                    Month-by-month Demand, Paid &amp; Unpaid comparison across all cycles · Click a month above to edit
-                  </p>
-                </div>
-              </div>
-              <div className="hostel-table-wrap">
-                <table className="hostel-table">
-                  <thead>
-                    <tr>
-                      <th className="hostel-sticky-col" style={{ minWidth: '180px' }}>Income Parameter</th>
-                      {periods.map((p) => (
-                        <th
-                          key={p.id}
-                          className={`num-col ${String(p.id) === currPeriodIdStr ? 'hostel-col--selected' : ''}`}
-                          style={{ minWidth: '110px', cursor: 'pointer' }}
-                          onClick={() => setEditingPeriodId?.(p.id)}
-                        >
-                          {p.period_label}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {renderIncomeLedgerRows('')}
-                  </tbody>
-                </table>
-              </div>
-            </div>
           </div>
         )}
 

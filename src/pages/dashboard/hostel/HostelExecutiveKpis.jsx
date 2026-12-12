@@ -109,22 +109,31 @@ export default function HostelExecutiveKpis({
 
   const costPerStudentDay = costPerStudentMonth > 0 ? (costPerStudentMonth / 30) : 0;
 
-  const totalIncomeDemandAll = allMonthsCensusList.reduce((acc, c) => acc + num(c?.income_demand, 0), 0);
-  const totalIncomePaidAll = allMonthsCensusList.reduce((acc, c) => acc + num(c?.income_paid, 0), 0);
-  const totalIncomeUnpaidAll = allMonthsCensusList.reduce((acc, c) => {
-    const d = num(c?.income_demand, 0);
-    const p = num(c?.income_paid, 0);
-    const hasExp = c && c.income_unpaid !== undefined && c.income_unpaid !== null && String(c.income_unpaid).trim() !== '';
-    return acc + (hasExp ? num(c.income_unpaid, 0) : Math.max(0, d - p));
-  }, 0);
-  const displayIncomeDemand = isAllMonths ? totalIncomeDemandAll : num(census.income_demand, 0);
-  const displayIncomePaid = isAllMonths ? totalIncomePaidAll : num(census.income_paid, 0);
-  const displayIncomeUnpaid = isAllMonths
-    ? totalIncomeUnpaidAll
-    : (census.income_unpaid !== undefined && census.income_unpaid !== null && String(census.income_unpaid).trim() !== ''
-      ? num(census.income_unpaid, 0)
-      : Math.max(0, num(census.income_demand, 0) - num(census.income_paid, 0)));
+  const latestIncomeRecord = allMonthsCensusList
+    .filter(c => c?.income_as_of_date && (
+      num(c.income_demand, 0) > 0 ||
+      num(c.income_paid, 0) > 0 ||
+      num(c.income_unpaid, 0) > 0
+    ))
+    .sort((a, b) => String(b.income_as_of_date).slice(0, 10).localeCompare(String(a.income_as_of_date).slice(0, 10)))[0] || null;
+  const displayIncomeDemand = num(latestIncomeRecord?.income_demand, 0);
+  const displayIncomePaid = num(latestIncomeRecord?.income_paid, 0);
+  const displayIncomeUnpaid = latestIncomeRecord?.income_unpaid !== undefined && latestIncomeRecord?.income_unpaid !== null
+    ? num(latestIncomeRecord.income_unpaid, 0)
+    : Math.max(0, displayIncomeDemand - displayIncomePaid);
   const displayIncomePct = displayIncomeDemand > 0 ? ((displayIncomePaid / displayIncomeDemand) * 100).toFixed(1) : '0.0';
+  const incomeAsOfDate = latestIncomeRecord?.income_as_of_date
+    ? String(latestIncomeRecord.income_as_of_date).slice(0, 10)
+    : '';
+  const incomeAsOfLabel = incomeAsOfDate
+    ? new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+      .format(new Date(`${incomeAsOfDate}T00:00:00`))
+    : '';
+  const incomeCadenceLabel = latestIncomeRecord?.income_period_type === 'half_year'
+    ? 'Every 6 months'
+    : latestIncomeRecord?.income_period_type === 'annual'
+      ? 'Yearly'
+      : '';
 
   const kpis = [
     ...(!isAllMonths ? [
@@ -233,11 +242,11 @@ export default function HostelExecutiveKpis({
       border: '#e2e8f0'
     },
     {
-      label: isAllMonths ? 'Income & Fee Collection (All Months)' : 'Income & Fee Collection',
+      label: 'Income & Fee Collection',
       value: displayIncomePaid > 0 ? formatINR(displayIncomePaid) : (displayIncomeDemand > 0 ? '₹0' : '—'),
       sub: displayIncomeDemand > 0
-        ? `Demand: ${formatINR(displayIncomeDemand)} · Unpaid: ${formatINR(displayIncomeUnpaid)} (${displayIncomePct}%)`
-        : 'Enter Demand / Paid / Unpaid in Data Entry',
+        ? `As of ${incomeAsOfLabel}${incomeCadenceLabel ? ` · ${incomeCadenceLabel}` : ''} · Demand: ${formatINR(displayIncomeDemand)} · Unpaid: ${formatINR(displayIncomeUnpaid)} (${displayIncomePct}%)`
+        : 'No yearly or 6-month report entered',
       icon: IndianRupee,
       color: '#059669',
       bg: '#ecfdf5',

@@ -351,13 +351,7 @@ export default function HostelOperationsDashboard({
 
           {/* 2A-0. HOSTEL INCOME (DEMAND / PAID / UNPAID) */}
           <HostelIncomeSection
-            census={activeCensus}
-            prevCensus={prevCensus}
             allCensusMap={hostelCensusMap}
-            periods={effectivePeriods}
-            activePeriod={activePeriod}
-            activePeriodLabel={activePeriodObj?.period_label || ''}
-            onPeriodSelect={(pid) => setActivePeriod && setActivePeriod(String(pid))}
           />
 
           {/* 2A. POWER & WATER CONSUMPTION CARD + MONTH-BY-MONTH / SINGLE-MONTH MODAL */}
