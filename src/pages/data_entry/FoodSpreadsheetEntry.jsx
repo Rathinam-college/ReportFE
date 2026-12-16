@@ -11,6 +11,7 @@ import FoodPowerWaterEntrySection from './FoodPowerWaterEntrySection';
 import PresentationsDashboardSection from '../../components/presentations/PresentationsDashboardSection';
 import { RemarkInlineInput } from '../../components/common/EntryRemarkControl';
 import FoodMonthlyImageSlider from '../../components/attachments/FoodMonthlyImageSlider';
+import MasterSheetSection from '../../components/attachments/MasterSheetSection';
 
 export default function FoodSpreadsheetEntry({
   activePeriodObj,
@@ -499,11 +500,32 @@ export default function FoodSpreadsheetEntry({
           <ImageIcon size={14} />
           <span>Monthly Images</span>
         </button>
+        <button
+          type="button"
+          onClick={() => setActiveSubTab('master_sheets')}
+          style={{
+            minHeight: '36px',
+            padding: '6px 14px',
+            borderRadius: '8px',
+            fontSize: '12px',
+            fontWeight: activeSubTab === 'master_sheets' ? '800' : '700',
+            border: 'none',
+            cursor: 'pointer',
+            backgroundColor: activeSubTab === 'master_sheets' ? '#14245C' : 'transparent',
+            color: activeSubTab === 'master_sheets' ? '#F5A524' : '#475569',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px'
+          }}
+        >
+          <Layers size={14} />
+          <span>Master Sheet (Year)</span>
+        </button>
       </div>
     </div>
   );
 
-  if (activeSubTab === 'budget' || activeSubTab === 'power_water' || activeSubTab === 'presentations' || activeSubTab === 'monthly_images') {
+  if (activeSubTab === 'budget' || activeSubTab === 'power_water' || activeSubTab === 'presentations' || activeSubTab === 'monthly_images' || activeSubTab === 'master_sheets') {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', width: '100%', fontFamily: 'Plus Jakarta Sans, sans-serif' }}>
         {subTabBar}
@@ -527,12 +549,18 @@ export default function FoodSpreadsheetEntry({
             currentUser={currentUser}
             onNavigateInternal={onNavigateInternal}
           />
-        ) : (
+        ) : activeSubTab === 'monthly_images' ? (
           <FoodMonthlyImageSlider
             mode="entry"
             periodId={editingPeriodId}
             periodLabel={activePeriodObj?.period_label || ''}
             periods={periods}
+            currentUser={currentUser}
+          />
+        ) : (
+          <MasterSheetSection
+            module="food"
+            mode="entry"
             currentUser={currentUser}
           />
         )}

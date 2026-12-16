@@ -72,8 +72,8 @@ export default function PurchaseMasterManager({
   const loadPurchaseMaster = useCallback(async (pid = selectedPeriodId, team = activeTeam) => {
     setLoading(true);
     try {
-      const qs1 = pid ? `?period_id=${Number(pid)}&page_no=1&team=${team}` : `?page_no=1&team=${team}`;
-      const qs2 = pid ? `?period_id=${Number(pid)}&team=${team}` : `?team=${team}`;
+      const qs1 = pid ? `?period_id=${Number(pid)}&page_no=1&team=${team}&include_template=true` : `?page_no=1&team=${team}&include_template=true`;
+      const qs2 = pid ? `?period_id=${Number(pid)}&team=${team}&include_template=true` : `?team=${team}&include_template=true`;
       const [res1, res2] = await Promise.all([
         fetch(`/api/purchase/summary1${qs1}`),
         fetch(`/api/purchase/summary2${qs2}`)

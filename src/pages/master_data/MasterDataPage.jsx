@@ -15,6 +15,7 @@ import AddMonthModal from '../data_entry/AddMonthModal';
 import AddCategoryModal from './AddCategoryModal';
 import ManageCategoriesModal from './ManageCategoriesModal';
 import DevelopmentModulePage from '../development/DevelopmentModulePage';
+import MasterSheetSection from '../../components/attachments/MasterSheetSection';
 
 export default function MasterDataPage({
   masterFoodView,
@@ -159,6 +160,29 @@ export default function MasterDataPage({
           <Calculator size={14} color={masterFoodView === 'formulas' ? '#ff6088' : '#8f9bb3'} />
           <span>📐 Category Formulas & Functions</span>
         </button>
+
+        <button
+          type="button"
+          onClick={() => setMasterFoodView('master_sheets')}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            padding: '8px 22px',
+            borderRadius: '9999px',
+            fontSize: '12.5px',
+            fontWeight: masterFoodView === 'master_sheets' ? '800' : '600',
+            backgroundColor: masterFoodView === 'master_sheets' ? '#6c56db' : '#ffffff',
+            color: masterFoodView === 'master_sheets' ? '#ffffff' : '#6e768e',
+            border: masterFoodView === 'master_sheets' ? '1px solid #6c56db' : '1px solid #edf0f8',
+            cursor: 'pointer',
+            boxShadow: masterFoodView === 'master_sheets' ? '0 4px 14px rgba(108,86,219,0.32)' : 'none',
+            transition: 'all 0.15s ease'
+          }}
+        >
+          <FileSpreadsheet size={14} color={masterFoodView === 'master_sheets' ? '#F5A524' : '#8f9bb3'} />
+          <span>Master Sheet (Full Year & Next Year)</span>
+        </button>
       </div>
 
       {masterMessage && (
@@ -209,7 +233,7 @@ export default function MasterDataPage({
             ) : moduleName === 'Store' ? (
               <StoreMasterManager />
             ) : moduleName === 'Asset Audit' ? (
-              <AssetAuditMasterManager />
+              <AssetAuditMasterManager setShowAddMonthModal={setShowAddMonthModal} />
             ) : (
               <CostHeadsManager
                 costHeadsList={costHeadsList}
@@ -256,6 +280,14 @@ export default function MasterDataPage({
               categoriesList={categoriesList}
               computedMatrix={computedMatrix}
               openAddCategoryModal={openAddCategoryModal}
+            />
+          )}
+
+          {masterFoodView === 'master_sheets' && (
+            <MasterSheetSection
+              module={moduleName.toLowerCase().replace(/\s+/g, '_')}
+              mode="master"
+              currentUser={currentUser}
             />
           )}
         </div>

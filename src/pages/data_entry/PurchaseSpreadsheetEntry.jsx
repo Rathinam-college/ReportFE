@@ -95,8 +95,8 @@ export default function PurchaseSpreadsheetEntry({
     setLoading(true);
     try {
       const url = pageNum === 1
-        ? `/api/purchase/summary1?period_id=${pid}&page_no=1&team=${team}`
-        : `/api/purchase/summary2?period_id=${pid}&team=${team}`;
+        ? `/api/purchase/summary1?period_id=${pid}&page_no=1&team=${team}&include_template=true`
+        : `/api/purchase/summary2?period_id=${pid}&team=${team}&include_template=true`;
       const res = await fetch(url);
       if (!res.ok) throw new Error(`Failed to load Purchase Summary ${pageNum}`);
       const data = await res.json();

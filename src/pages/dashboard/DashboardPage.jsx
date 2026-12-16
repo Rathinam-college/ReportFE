@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import MonthlyAttachmentsModal from '../../components/attachments/MonthlyAttachmentsModal';
 import MonthlyAttachmentsDashboardSection from '../../components/attachments/MonthlyAttachmentsDashboardSection';
 import FoodMonthlyImageSlider from '../../components/attachments/FoodMonthlyImageSlider';
+import MasterSheetSection from '../../components/attachments/MasterSheetSection';
 import { formatINR, formatLakhs, formatIndianCompact, DASH_COLORS } from '../../utils/formatters';
 import { getAssetUrl } from '../../utils/api';
 import { 
@@ -207,7 +208,7 @@ export default function DashboardPage({
 
   const effectiveMatrix = isMatrixMatchingCurrent
     ? computedMatrix
-    : ((internalMatrix && internalMatrix.module === currentModule && internalMatrix.periods) ? internalMatrix : (computedMatrix || {}));
+    : ((internalMatrix && internalMatrix.module === currentModule && internalMatrix.periods) ? internalMatrix : {});
 
   const periods = effectiveMatrix?.periods || [];
   const categories = effectiveMatrix?.categories || [];
@@ -1211,6 +1212,15 @@ export default function DashboardPage({
               currentUser={currentUser}
             />
           </>
+        )}
+
+        {/* FOOD MASTER SHEET (FULL YEAR & NEXT YEAR PREVIEW) */}
+        {currentModule === 'food' && (
+          <MasterSheetSection
+            module="food"
+            mode="dashboard"
+            currentUser={currentUser}
+          />
         )}
 
         {/* FOOD PRESENTATIONS & WEBSITE SLIDESHOW FUNCTION (Always visible on Food Dashboard) */}

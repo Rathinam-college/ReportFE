@@ -258,6 +258,8 @@ export default function MatrixTable({
           editingPeriodId={editingPeriodId}
           setEditingPeriodId={setEditingPeriodId}
           fetchData={fetchData}
+          setShowAddMonthModal={setShowAddMonthModal}
+          currentUser={currentUser}
         />
       )}
     {/* 2. FOOD OPERATIONS SPREADSHEET (from user's Excel mockup image) */}

@@ -61,3 +61,17 @@ export function getAttachmentViewUrl(att) {
   return att.file_path || '#';
 }
 
+export function getMasterSheetDownloadUrl(item) {
+  if (!item) return '#';
+  if (item.is_link) return item.file_path;
+  if (item.id) return `${APP_BASE}/api/master-sheets/${item.id}/download`;
+  return item.file_path || '#';
+}
+
+export function getMasterSheetViewUrl(item) {
+  if (!item) return '#';
+  if (item.is_link) return item.file_path;
+  if (item.id) return `${APP_BASE}/api/master-sheets/${item.id}/view`;
+  return item.file_path || '#';
+}
+

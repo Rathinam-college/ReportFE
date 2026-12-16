@@ -6,6 +6,7 @@ import {
   AlertCircle, RefreshCw, Calendar, Sparkles, Layers, ArrowLeft
 } from 'lucide-react';
 import { getAttachmentDownloadUrl, getAttachmentViewUrl } from '../../utils/api';
+import SheetPreviewRenderer from './SheetPreviewRenderer';
 
 export default function MonthlyAttachmentsModal({
   isOpen,
@@ -767,85 +768,10 @@ export default function MonthlyAttachmentsModal({
                 </div>
               )}
 
-              {/* EXCEL / SPREADSHEET PREVIEW CARD */}
+              {/* EXCEL / SPREADSHEET IN-APP PREVIEW */}
               {previewAttachment.file_type === 'excel' && (
-                <div
-                  style={{
-                    backgroundColor: '#ffffff',
-                    padding: '36px',
-                    borderRadius: '16px',
-                    boxShadow: '0 8px 30px rgba(0,0,0,0.08)',
-                    textAlign: 'center',
-                    maxWidth: '480px',
-                    width: '100%'
-                  }}
-                >
-                  <div
-                    style={{
-                      width: '64px',
-                      height: '64px',
-                      borderRadius: '16px',
-                      backgroundColor: '#ecfdf5',
-                      color: '#10b981',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      margin: '0 auto 16px'
-                    }}
-                  >
-                    <FileSpreadsheet size={36} />
-                  </div>
-                  <h3 style={{ fontSize: '18px', fontWeight: '800', color: '#0f172a', margin: '0 0 6px 0' }}>
-                    {previewAttachment.file_name}
-                  </h3>
-                  <p style={{ fontSize: '13px', color: '#64748b', margin: '0 0 20px 0' }}>
-                    Spreadsheet data file • Size: {formatSize(previewAttachment.file_size)}
-                  </p>
-                  <div style={{ display: 'flex', gap: '10px', justifyContent: 'center' }}>
-                    <a
-                      href={getAttachmentDownloadUrl(previewAttachment)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      download={!previewAttachment.is_link}
-                      style={{
-                        padding: '10px 20px',
-                        backgroundColor: '#16a34a',
-                        color: '#ffffff',
-                        borderRadius: '9999px',
-                        fontWeight: '700',
-                        fontSize: '13px',
-                        textDecoration: 'none',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '6px'
-                      }}
-                    >
-                      <Download size={15} />
-                      <span>Download Excel Sheet</span>
-                    </a>
-                    {previewAttachment.is_link && (
-                      <a
-                        href={getAttachmentDownloadUrl(previewAttachment)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        style={{
-                          padding: '10px 20px',
-                          backgroundColor: '#f1f5f9',
-                          color: '#0f172a',
-                          borderRadius: '9999px',
-                          fontWeight: '700',
-                          fontSize: '13px',
-                          textDecoration: 'none',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '6px'
-                        }}
-                      >
-                        <ExternalLink size={15} />
-                        <span>Open Live Sheet</span>
-                      </a>
-                    )}
-                  </div>
+                <div style={{ width: '100%', height: '100%' }}>
+                  <SheetPreviewRenderer item={previewAttachment} source="attachment" height={540} />
                 </div>
               )}
 
@@ -1270,60 +1196,10 @@ export default function MonthlyAttachmentsModal({
                 </div>
               )}
 
-              {/* WEB LINK / OTHER FILE CARD */}
+              {/* WEB LINK / OTHER FILE IN-APP PREVIEW */}
               {(previewAttachment.file_type === 'link' || previewAttachment.file_type === 'cloud_drive' || previewAttachment.file_type === 'doc' || previewAttachment.file_type === 'other') && (
-                <div
-                  style={{
-                    backgroundColor: '#ffffff',
-                    padding: '36px',
-                    borderRadius: '16px',
-                    boxShadow: '0 8px 30px rgba(0,0,0,0.08)',
-                    textAlign: 'center',
-                    maxWidth: '480px',
-                    width: '100%'
-                  }}
-                >
-                  <div
-                    style={{
-                      width: '64px',
-                      height: '64px',
-                      borderRadius: '16px',
-                      backgroundColor: '#f5f3ff',
-                      color: '#7c3aed',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      margin: '0 auto 16px'
-                    }}
-                  >
-                    {previewAttachment.is_link ? <Link2 size={36} /> : <FileText size={36} />}
-                  </div>
-                  <h3 style={{ fontSize: '18px', fontWeight: '800', color: '#0f172a', margin: '0 0 6px 0' }}>
-                    {previewAttachment.file_name}
-                  </h3>
-                  <p style={{ fontSize: '13px', color: '#64748b', margin: '0 0 20px 0', wordBreak: 'break-all' }}>
-                    {previewAttachment.file_path}
-                  </p>
-                  <a
-                    href={getAttachmentDownloadUrl(previewAttachment)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    style={{
-                      padding: '10px 24px',
-                      backgroundColor: '#7c3aed',
-                      color: '#ffffff',
-                      borderRadius: '9999px',
-                      fontWeight: '700',
-                      fontSize: '13px',
-                      textDecoration: 'none',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '8px'
-                    }}
-                  >
-                    <ExternalLink size={15} />
-                    <span>Open in New Browser Tab</span>
-                  </a>
+                <div style={{ width: '100%', height: '100%' }}>
+                  <SheetPreviewRenderer item={previewAttachment} source="attachment" height={540} />
                 </div>
               )}
             </div>

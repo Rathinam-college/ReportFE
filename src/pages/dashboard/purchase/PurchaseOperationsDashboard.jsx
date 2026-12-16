@@ -126,17 +126,18 @@ export default function PurchaseOperationsDashboard({
   const [resolvedPeriodLabel, setResolvedPeriodLabel] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const activePeriodObj = periods.find(p => String(p.id) === String(activePeriod)) || null;
-  const isAllMonths = !activePeriod || activePeriod === 'all';
   const matrixPeriods = apiPeriods.length > 0 ? apiPeriods : periods;
+  const activePeriodObj = matrixPeriods.find(p => String(p.id) === String(activePeriod)) || null;
+  const isAllMonths = !activePeriod || activePeriod === 'all';
+  const hasKnownPurchasePeriod = !isAllMonths && apiPeriods.some(p => String(p.id) === String(activePeriod));
 
   const fetchSummary1 = useCallback(async () => {
     setLoading(true);
     try {
-      const qs1 = !isAllMonths && activePeriod
+      const qs1 = hasKnownPurchasePeriod
         ? `?period_id=${Number(activePeriod)}&page_no=1&team=${teamFilter}`
         : `?page_no=1&team=${teamFilter}`;
-      const qs2 = !isAllMonths && activePeriod
+      const qs2 = hasKnownPurchasePeriod
         ? `?period_id=${Number(activePeriod)}&team=${teamFilter}`
         : `?team=${teamFilter}`;
       const [res1, res2] = await Promise.all([
@@ -145,32 +146,75 @@ export default function PurchaseOperationsDashboard({
       ]);
       if (res1.ok) {
         const data = await res1.json();
-        setSummaryRows(Array.isArray(data.rows) ? data.rows : []);
-        setPreviousPeriod(data.previous_period || null);
-        setPreviousRows(Array.isArray(data.previous_rows) ? data.previous_rows : []);
-        setAllSummary1Rows(data.all_rows && typeof data.all_rows === 'object' ? data.all_rows : {});
-        if (Array.isArray(data.periods)) setApiPeriods(data.periods);
-        const matched = (data.periods || periods).find(p => String(p.id) === String(data.period_id));
+        const serverPeriods = Array.isArray(data.periods) ? data.periods : [];
+        if (serverPeriods.length > 0) setApiPeriods(serverPeriods);
+
+        const targetId = (!isAllMonths && serverPeriods.some(p => String(p.id) === String(activePeriod)))
+          ? String(activePeriod)
+          : (data.period_id ? String(data.period_id) : '');
+
+        if (!isAllMonths && activePeriod && serverPeriods.length > 0 && !serverPeriods.some(p => String(p.id) === String(activePeriod)) && data.period_id) {
+          setActivePeriod?.(String(data.period_id));
+        }
+
+        const all1 = data.all_rows && typeof data.all_rows === 'object' ? data.all_rows : {};
+        if (Object.keys(all1).length > 0) setAllSummary1Rows(all1);
+
+        const resolvedRows1 = (!hasKnownPurchasePeriod && targetId && Array.isArray(all1[targetId]))
+          ? all1[targetId]
+          : (Array.isArray(data.rows) ? data.rows : []);
+        setSummaryRows(resolvedRows1);
+
+        if (targetId && serverPeriods.length > 0 && Object.keys(all1).length > 0 && targetId !== String(data.period_id)) {
+          const idx = serverPeriods.findIndex(p => String(p.id) === targetId);
+          const prevP = idx > 0 ? serverPeriods[idx - 1] : null;
+          setPreviousPeriod(prevP || null);
+          setPreviousRows(prevP && Array.isArray(all1[String(prevP.id)]) ? all1[String(prevP.id)] : []);
+        } else {
+          setPreviousPeriod(data.previous_period || null);
+          setPreviousRows(Array.isArray(data.previous_rows) ? data.previous_rows : []);
+        }
+
+        const matched = (serverPeriods.length > 0 ? serverPeriods : periods).find(p => String(p.id) === targetId);
         setResolvedPeriodLabel(matched?.period_label || activePeriodObj?.period_label || '');
       }
       if (res2.ok) {
         const data2 = await res2.json();
-        setSummary2Rows(Array.isArray(data2.rows) ? data2.rows : []);
-        setPreviousSummary2Rows(Array.isArray(data2.previous_rows) ? data2.previous_rows : []);
-        setAllSummary2Rows(data2.all_rows && typeof data2.all_rows === 'object' ? data2.all_rows : {});
+        const serverPeriods2 = Array.isArray(data2.periods) ? data2.periods : apiPeriods;
+        const targetId2 = (!isAllMonths && serverPeriods2.some(p => String(p.id) === String(activePeriod)))
+          ? String(activePeriod)
+          : (data2.period_id ? String(data2.period_id) : '');
+        const all2 = data2.all_rows && typeof data2.all_rows === 'object' ? data2.all_rows : {};
+        if (Object.keys(all2).length > 0) setAllSummary2Rows(all2);
+
+        const resolvedRows2 = (!hasKnownPurchasePeriod && targetId2 && Array.isArray(all2[targetId2]))
+          ? all2[targetId2]
+          : (Array.isArray(data2.rows) ? data2.rows : []);
+        setSummary2Rows(resolvedRows2);
+
+        if (targetId2 && serverPeriods2.length > 0 && Object.keys(all2).length > 0 && targetId2 !== String(data2.period_id)) {
+          const idx = serverPeriods2.findIndex(p => String(p.id) === targetId2);
+          const prevP = idx > 0 ? serverPeriods2[idx - 1] : null;
+          setPreviousSummary2Rows(prevP && Array.isArray(all2[String(prevP.id)]) ? all2[String(prevP.id)] : []);
+        } else {
+          setPreviousSummary2Rows(Array.isArray(data2.previous_rows) ? data2.previous_rows : []);
+        }
       }
     } catch (err) {
       console.warn('Purchase Summary load notice:', err);
     } finally {
       setLoading(false);
     }
-  }, [activePeriod, isAllMonths, teamFilter, periods, activePeriodObj]);
+  }, [activePeriod, isAllMonths, hasKnownPurchasePeriod, teamFilter, periods, apiPeriods, activePeriodObj, setActivePeriod]);
 
   useEffect(() => {
     fetchSummary1();
   }, [fetchSummary1]);
 
-  const filteredRows = summaryRows.filter((r) => {
+  const tableSourceRows1 = isAllMonths && chartSummaryRows.length > 0 ? chartSummaryRows : summaryRows;
+  const tableSourceRows2 = isAllMonths && chartSummary2Rows.length > 0 ? chartSummary2Rows : summary2Rows;
+
+  const filteredRows = tableSourceRows1.filter((r) => {
     const q = searchTerm.trim().toLowerCase();
     if (!q) return true;
     return (
@@ -181,7 +225,7 @@ export default function PurchaseOperationsDashboard({
     );
   });
 
-  const filteredSummary2Rows = summary2Rows.filter((r) => {
+  const filteredSummary2Rows = tableSourceRows2.filter((r) => {
     const q = searchTerm.trim().toLowerCase();
     if (!q) return true;
     return (
@@ -212,8 +256,9 @@ export default function PurchaseOperationsDashboard({
   };
 
   const getS1Metric = (list, descSubstr) => {
+    const targetNorm = String(descSubstr || '').trim().toLowerCase().replace(/\s+/g, ' ');
     const found = (list || []).find((r) =>
-      String(r.description || '').trim().toLowerCase().includes(descSubstr.toLowerCase())
+      String(r.description || '').trim().toLowerCase().replace(/\s+/g, ' ').includes(targetNorm)
     );
     return {
       val: found ? (parseFloat(found.qty_value) || 0) : 0,
@@ -222,44 +267,65 @@ export default function PurchaseOperationsDashboard({
     };
   };
 
-  const chartSummaryRows = (isAllMonths && Object.keys(allSummary1Rows).length > 0)
-    ? summaryRows.map((baseRow, idx) => {
-        let sumVal = 0;
-        Object.values(allSummary1Rows).forEach((mRows) => {
-          const match = (mRows || []).find(
-            (mr) => String(mr.description || '').trim().toLowerCase() === String(baseRow.description || '').trim().toLowerCase()
-          ) || (mRows || [])[idx];
-          const num = parseFloat(match?.qty_value);
-          if (!Number.isNaN(num)) sumVal += num;
+  const chartSummaryRows = isAllMonths
+    ? (() => {
+        const aggregated = new Map();
+        Object.values(allSummary1Rows || {}).forEach((mRows) => {
+          (mRows || []).forEach((mr) => {
+            const key = String(mr.description || '').trim().toLowerCase().replace(/\s+/g, ' ');
+            if (!key) return;
+            const parsed = parseFloat(mr?.qty_value);
+            const numericVal = Number.isNaN(parsed) ? 0 : parsed;
+            if (!aggregated.has(key)) {
+              aggregated.set(key, { ...mr, qty_value: numericVal });
+            } else {
+              const prev = aggregated.get(key);
+              prev.qty_value = prev.qty_value + numericVal;
+              if (!prev.remarks && mr.remarks) prev.remarks = mr.remarks;
+            }
+          });
         });
-        return { ...baseRow, qty_value: String(Number.isInteger(sumVal) ? sumVal : Number(sumVal.toFixed(2))) };
-      })
+        return Array.from(aggregated.values()).map((r) => ({
+          ...r,
+          qty_value: String(Number.isInteger(r.qty_value) ? r.qty_value : Number(r.qty_value.toFixed(2)))
+        }));
+      })()
     : summaryRows;
 
-  const chartSummary2Rows = (isAllMonths && Object.keys(allSummary2Rows).length > 0)
-    ? summary2Rows.map((baseRow, idx) => {
-        let sumCnt = 0;
-        let sumVal = 0;
-        Object.values(allSummary2Rows).forEach((mRows) => {
-          const match = (mRows || []).find(
-            (mr) => String(mr.department || '').trim().toLowerCase() === String(baseRow.department || '').trim().toLowerCase()
-          ) || (mRows || [])[idx];
-          sumCnt += Number(match?.po_count || 0);
-          sumVal += Number(match?.po_value_lakh || 0);
+  const chartSummary2Rows = isAllMonths
+    ? (() => {
+        const aggregated = new Map();
+        Object.values(allSummary2Rows || {}).forEach((mRows) => {
+          (mRows || []).forEach((mr) => {
+            const key = String(mr.department || '').trim().toLowerCase().replace(/\s+/g, ' ');
+            if (!key) return;
+            const cnt = Number(mr?.po_count || 0);
+            const val = Number(mr?.po_value_lakh || 0);
+            if (!aggregated.has(key)) {
+              aggregated.set(key, { ...mr, po_count: cnt, po_value_lakh: val });
+            } else {
+              const prev = aggregated.get(key);
+              prev.po_count = prev.po_count + cnt;
+              prev.po_value_lakh = Number((prev.po_value_lakh + val).toFixed(2));
+            }
+          });
         });
-        return { ...baseRow, po_count: sumCnt, po_value_lakh: Number(sumVal.toFixed(2)) };
-      })
+        return Array.from(aggregated.values());
+      })()
     : summary2Rows;
+
+  const chartSummary2TotalVal = chartSummary2Rows.reduce((acc, r) => acc + (Number(r.po_value_lakh) || 0), 0);
 
   const prReceived = getS1Metric(chartSummaryRows, 'no. of pr received');
   const prClosed = getS1Metric(chartSummaryRows, 'no. of pr closed');
-  const prPendingRemark = isAllMonths ? `${matrixPeriods.length} months total` : getS1Metric(chartSummaryRows, 'no. of pr pending').remarks;
-  const prPendingVal = prReceived.val - prClosed.val;
+  const prPendingMetric = getS1Metric(chartSummaryRows, 'no. of pr pending');
+  const prPendingRemark = isAllMonths ? `${matrixPeriods.length} months total` : prPendingMetric.remarks;
+  const prPendingVal = (prReceived.val > 0 || prClosed.val > 0) ? (prReceived.val - prClosed.val) : prPendingMetric.val;
   const prClosurePct = prReceived.val > 0 ? Math.round((prClosed.val / prReceived.val) * 1000) / 10 : 0;
   const poReleased = getS1Metric(chartSummaryRows, "no. of po's released");
   const supplyPendingPo = getS1Metric(chartSummaryRows, 'supply pending po');
   const waitingApprovalPo = getS1Metric(chartSummaryRows, 'waiting for approval po');
-  const poReleasedValue = getS1Metric(chartSummaryRows, 'po released  value');
+  const poReleasedValue = getS1Metric(chartSummaryRows, 'po released value');
 
   // Previous month PR flow values (read from existing previousRows; hidden/zero in All months)
   const prevPrReceived = isAllMonths ? 0 : getS1Metric(previousRows, 'no. of pr received').val;
@@ -310,7 +376,11 @@ export default function PurchaseOperationsDashboard({
     }] : [])
   ];
 
-  const isEmptyMonth = !loading && summaryRows.length === 0 && summary2Rows.length === 0;
+  const isEmptyMonth = !loading && (
+    isAllMonths
+      ? (chartSummaryRows.length === 0 && chartSummary2Rows.length === 0)
+      : (summaryRows.length === 0 && summary2Rows.length === 0)
+  );
 
   return (
     <div style={{
@@ -483,7 +553,7 @@ export default function PurchaseOperationsDashboard({
           paddingTop: '12px'
         }}>
           <YearMonthFilter
-            periods={periods}
+            periods={matrixPeriods}
             activePeriod={activePeriod}
             setActivePeriod={setActivePeriod}
             allLabel="All months"
@@ -602,10 +672,10 @@ export default function PurchaseOperationsDashboard({
                   PO RELEASED VALUE
                 </div>
                 <div style={{ fontSize: '44px', fontWeight: '800', color: '#F5A524', lineHeight: 1.1, marginTop: '8px', letterSpacing: '-0.02em' }}>
-                  ₹{formatCrore(poReleasedValue.val || summary2TotalVal)} <span style={{ fontSize: '18px', fontWeight: '700' }}>Cr</span>
+                  ₹{formatCrore(poReleasedValue.val || chartSummary2TotalVal)} <span style={{ fontSize: '18px', fontWeight: '700' }}>Cr</span>
                 </div>
                 <div style={{ fontSize: '12px', color: '#CBD5E1', marginTop: '4px', fontWeight: '700' }}>
-                  ₹{formatLakh(poReleasedValue.val || summary2TotalVal)} Lakh
+                  ₹{formatLakh(poReleasedValue.val || chartSummary2TotalVal)} Lakh
                 </div>
                 <p style={{ fontSize: '12.5px', color: '#E2E8F0', margin: '8px 0 0 0', fontWeight: '600' }}>
                   Across {formatCount(poReleased.val)} purchase orders from {activeDepartments.length} active departments
@@ -868,7 +938,7 @@ export default function PurchaseOperationsDashboard({
                   backgroundColor: '#EAF0FF',
                   color: '#2F4BB8'
                 }}>
-                  {activeDepartments.length} active of {summary2Rows.length || 41}
+                  {activeDepartments.length} active of {chartSummary2Rows.length}
                 </span>
               </div>
             </div>
@@ -1219,7 +1289,7 @@ export default function PurchaseOperationsDashboard({
                   backgroundColor: '#F8FAFC'
                 }}>
                   <span style={{ fontSize: '12.5px', fontWeight: '800', color: '#14245C' }}>
-                    Showing {filteredSummary2Rows.length} of {summary2Rows.length || 41} departments{isAllMonths ? ` across ${matrixPeriods.length} months` : ''}
+                    Showing {filteredSummary2Rows.length} of {summary2Rows.length} departments{isAllMonths ? ` across ${matrixPeriods.length} months` : ''}
                   </span>
                 </div>
                 <div style={{ overflowX: 'auto', maxHeight: '480px', overflowY: 'auto' }}>
