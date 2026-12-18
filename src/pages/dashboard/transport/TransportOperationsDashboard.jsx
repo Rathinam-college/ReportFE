@@ -1346,7 +1346,13 @@ export default function TransportOperationsDashboard({
                       {(() => {
                         const isEmiRow = (it) => !it.isTotal && (it.param || '').toLowerCase().includes('emi');
                         const nonEmiItems = lineItems.filter(it => !it.isTotal && !isEmiRow(it));
-                        const emiItems = lineItems.filter(it => isEmiRow(it));
+                        const rawEmiItems = lineItems.filter(it => isEmiRow(it));
+                        const emiItems = rawEmiItems.length > 0 ? rawEmiItems : [{
+                          param: 'EMI',
+                          amount: 0,
+                          color: '#64748b',
+                          isBlank: false
+                        }];
                         const existingTotalItem = lineItems.find(it => it.isTotal) || {
                           param: 'Total Expenses',
                           amount: nonEmiItems.reduce((s, it) => s + (it.amount || 0), 0),
@@ -1354,6 +1360,7 @@ export default function TransportOperationsDashboard({
                         };
                         const nonEmiSanctioned = nonEmiItems.reduce((s, it) => s + (it.amount || 0), 0) || existingTotalItem.amount || 0;
                         const emiSanctioned = emiItems.reduce((s, it) => s + (it.amount || 0), 0);
+                        const combinedSanctioned = nonEmiSanctioned + emiSanctioned;
 
                         const orderedRows = [
                           ...nonEmiItems,
@@ -1365,25 +1372,34 @@ export default function TransportOperationsDashboard({
                             isNonEmiTotal: true
                           },
                           ...emiItems,
-                          ...(emiItems.length > 0 ? [{
+                          {
                             param: 'Total EMI',
                             amount: emiSanctioned,
                             isTotal: true,
                             isEmiTotal: true
-                          }] : [])
+                          },
+                          {
+                            param: 'Total Expenses + EMI',
+                            amount: combinedSanctioned,
+                            isTotal: true,
+                            isCombinedTotal: true
+                          }
                         ];
 
+                        const getNonEmiMonthSpend = (pId) => {
+                          const sumNonEmi = nonEmiItems.reduce((s, it) => s + getParamMonthSpend(pId, it.param), 0);
+                          if (sumNonEmi > 0) return sumNonEmi;
+                          const rawTot = getParamMonthSpend(pId, 'Total Expenses');
+                          const sumEmi = emiItems.reduce((s, it) => s + getParamMonthSpend(pId, it.param), 0);
+                          return Math.max(0, rawTot - sumEmi);
+                        };
+
+                        const getEmiMonthSpend = (pId) => emiItems.reduce((s, it) => s + getParamMonthSpend(pId, it.param), 0);
+
                         const getRowMonthSpend = (pId, item) => {
-                          if (item.isNonEmiTotal) {
-                            const sumNonEmi = nonEmiItems.reduce((s, it) => s + getParamMonthSpend(pId, it.param), 0);
-                            if (sumNonEmi > 0) return sumNonEmi;
-                            const rawTot = getParamMonthSpend(pId, 'Total Expenses');
-                            const sumEmi = emiItems.reduce((s, it) => s + getParamMonthSpend(pId, it.param), 0);
-                            return Math.max(0, rawTot - sumEmi);
-                          }
-                          if (item.isEmiTotal) {
-                            return emiItems.reduce((s, it) => s + getParamMonthSpend(pId, it.param), 0);
-                          }
+                          if (item.isNonEmiTotal) return getNonEmiMonthSpend(pId);
+                          if (item.isEmiTotal) return getEmiMonthSpend(pId);
+                          if (item.isCombinedTotal) return getNonEmiMonthSpend(pId) + getEmiMonthSpend(pId);
                           return getParamMonthSpend(pId, item.param);
                         };
 
@@ -1392,9 +1408,9 @@ export default function TransportOperationsDashboard({
                           const rowTotalSpent = tablePeriods.reduce((sum, p) => sum + getRowMonthSpend(p.id, item), 0);
                           const rowBalance = rowSanctioned > 0 ? (rowSanctioned - rowTotalSpent) : 0;
                           const rowPct = rowSanctioned > 0 ? ((rowTotalSpent / rowSanctioned) * 100) : 0;
-                          const totalRowBg = item.isEmiTotal ? '#e0f2fe' : '#fef08a';
-                          const totalRowBorder = item.isEmiTotal ? '2px solid #0284c7' : '2.5px solid #ca8a04';
-                          const totalRowText = item.isEmiTotal ? '#0369a1' : '#854d0e';
+                          const totalRowBg = item.isCombinedTotal ? '#eef2ff' : (item.isEmiTotal ? '#e0f2fe' : '#fef08a');
+                          const totalRowBorder = item.isCombinedTotal ? '2.5px solid #14245C' : (item.isEmiTotal ? '2px solid #0284c7' : '2.5px solid #ca8a04');
+                          const totalRowText = item.isCombinedTotal ? '#14245C' : (item.isEmiTotal ? '#0369a1' : '#854d0e');
 
                           return (
                             <tr
@@ -1490,7 +1506,7 @@ export default function TransportOperationsDashboard({
                                 backgroundColor: item.isTotal ? totalRowBg : '#f8fafc',
                                 borderLeft: '1px solid #e2e8f0'
                               }}>
-                                {(item.isNonEmiTotal || rowSanctioned > 0) ? formatINR(rowBalance) : '—'}
+                                {(item.isNonEmiTotal || item.isCombinedTotal || rowSanctioned > 0) ? formatINR(rowBalance) : '—'}
                               </td>
 
                               {/* % Utilized Column */}
