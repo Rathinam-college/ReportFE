@@ -211,6 +211,53 @@ export default function PurchaseOperationsDashboard({
     fetchSummary1();
   }, [fetchSummary1]);
 
+  const chartSummaryRows = isAllMonths
+    ? (() => {
+        const aggregated = new Map();
+        Object.values(allSummary1Rows || {}).forEach((mRows) => {
+          (mRows || []).forEach((mr) => {
+            const key = String(mr.description || '').trim().toLowerCase().replace(/\s+/g, ' ');
+            if (!key) return;
+            const parsed = parseFloat(mr?.qty_value);
+            const numericVal = Number.isNaN(parsed) ? 0 : parsed;
+            if (!aggregated.has(key)) {
+              aggregated.set(key, { ...mr, qty_value: numericVal });
+            } else {
+              const prev = aggregated.get(key);
+              prev.qty_value = prev.qty_value + numericVal;
+              if (!prev.remarks && mr.remarks) prev.remarks = mr.remarks;
+            }
+          });
+        });
+        return Array.from(aggregated.values()).map((r) => ({
+          ...r,
+          qty_value: String(Number.isInteger(r.qty_value) ? r.qty_value : Number(r.qty_value.toFixed(2)))
+        }));
+      })()
+    : summaryRows;
+
+  const chartSummary2Rows = isAllMonths
+    ? (() => {
+        const aggregated = new Map();
+        Object.values(allSummary2Rows || {}).forEach((mRows) => {
+          (mRows || []).forEach((mr) => {
+            const key = String(mr.department || '').trim().toLowerCase().replace(/\s+/g, ' ');
+            if (!key) return;
+            const cnt = Number(mr?.po_count || 0);
+            const val = Number(mr?.po_value_lakh || 0);
+            if (!aggregated.has(key)) {
+              aggregated.set(key, { ...mr, po_count: cnt, po_value_lakh: val });
+            } else {
+              const prev = aggregated.get(key);
+              prev.po_count = prev.po_count + cnt;
+              prev.po_value_lakh = Number((prev.po_value_lakh + val).toFixed(2));
+            }
+          });
+        });
+        return Array.from(aggregated.values());
+      })()
+    : summary2Rows;
+
   const tableSourceRows1 = isAllMonths && chartSummaryRows.length > 0 ? chartSummaryRows : summaryRows;
   const tableSourceRows2 = isAllMonths && chartSummary2Rows.length > 0 ? chartSummary2Rows : summary2Rows;
 
@@ -266,53 +313,6 @@ export default function PurchaseOperationsDashboard({
       remarks: found?.remarks || ''
     };
   };
-
-  const chartSummaryRows = isAllMonths
-    ? (() => {
-        const aggregated = new Map();
-        Object.values(allSummary1Rows || {}).forEach((mRows) => {
-          (mRows || []).forEach((mr) => {
-            const key = String(mr.description || '').trim().toLowerCase().replace(/\s+/g, ' ');
-            if (!key) return;
-            const parsed = parseFloat(mr?.qty_value);
-            const numericVal = Number.isNaN(parsed) ? 0 : parsed;
-            if (!aggregated.has(key)) {
-              aggregated.set(key, { ...mr, qty_value: numericVal });
-            } else {
-              const prev = aggregated.get(key);
-              prev.qty_value = prev.qty_value + numericVal;
-              if (!prev.remarks && mr.remarks) prev.remarks = mr.remarks;
-            }
-          });
-        });
-        return Array.from(aggregated.values()).map((r) => ({
-          ...r,
-          qty_value: String(Number.isInteger(r.qty_value) ? r.qty_value : Number(r.qty_value.toFixed(2)))
-        }));
-      })()
-    : summaryRows;
-
-  const chartSummary2Rows = isAllMonths
-    ? (() => {
-        const aggregated = new Map();
-        Object.values(allSummary2Rows || {}).forEach((mRows) => {
-          (mRows || []).forEach((mr) => {
-            const key = String(mr.department || '').trim().toLowerCase().replace(/\s+/g, ' ');
-            if (!key) return;
-            const cnt = Number(mr?.po_count || 0);
-            const val = Number(mr?.po_value_lakh || 0);
-            if (!aggregated.has(key)) {
-              aggregated.set(key, { ...mr, po_count: cnt, po_value_lakh: val });
-            } else {
-              const prev = aggregated.get(key);
-              prev.po_count = prev.po_count + cnt;
-              prev.po_value_lakh = Number((prev.po_value_lakh + val).toFixed(2));
-            }
-          });
-        });
-        return Array.from(aggregated.values());
-      })()
-    : summary2Rows;
 
   const chartSummary2TotalVal = chartSummary2Rows.reduce((acc, r) => acc + (Number(r.po_value_lakh) || 0), 0);
 
