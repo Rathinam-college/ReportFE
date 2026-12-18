@@ -3,7 +3,8 @@ import { formatINR } from '../../../utils/formatters';
 import {
   Download, RefreshCw,
   Search, Layers, ArrowRight, ArrowLeft,
-  Wifi, ShieldCheck, VideoOff, AlertTriangle
+  Wifi, ShieldCheck, VideoOff, AlertTriangle,
+  Server, Fingerprint, X
 } from 'lucide-react';
 import { CANONICAL_CCTV_PARAMETERS } from '../../data_entry/CctvSpreadsheetEntry';
 import MonthlyAttachmentsDashboardSection from '../../../components/attachments/MonthlyAttachmentsDashboardSection';
@@ -218,6 +219,22 @@ export default function CctvOperationsDashboard({
   });
   const [showCameraDetailsPage, setShowCameraDetailsPage] = useState(false);
 
+  const [checklistsSummary, setChecklistsSummary] = useState({ period: null, checklists: {} });
+  const [activeChecklistModal, setActiveChecklistModal] = useState(null); // null | 'nvr' | 'warden' | 'zkteco'
+  const [checklistSearch, setChecklistSearch] = useState('');
+
+  const fetchChecklistsSummary = () => {
+    const qs = activePeriod && activePeriod !== 'all' ? `?period_id=${Number(activePeriod)}` : '';
+    fetch(`/api/cctv/checklists/summary${qs}`)
+      .then((res) => res.json())
+      .then((d) => {
+        if (d?.status === 'ok') {
+          setChecklistsSummary({ period: d.period || null, checklists: d.checklists || {} });
+        }
+      })
+      .catch((err) => console.warn('[CctvDash] Checklists summary fetch notice:', err));
+  };
+
   const fetchCameraStatus = () => {
     const qs = activePeriod && activePeriod !== 'all' ? `?period_id=${Number(activePeriod)}` : '';
     fetch(`/api/cctv/camera-status${qs}`)
@@ -239,6 +256,7 @@ export default function CctvOperationsDashboard({
 
   useEffect(() => {
     fetchCameraStatus();
+    fetchChecklistsSummary();
   }, [activePeriod]);
 
   useEffect(() => {
@@ -1271,6 +1289,141 @@ export default function CctvOperationsDashboard({
       })()}
 
       {/* ========================================================================= */}
+      {/* SECTION 1.5 · NVR, WARDEN & ZKTECO DAILY DEVICE CHECKLISTS              */}
+      {/* ========================================================================= */}
+      {!showCameraDetailsPage && Object.keys(checklistsSummary.checklists || {}).length > 0 && (
+        <section aria-label="NVR, Warden and ZKTeco Daily Checklists" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
+            <div>
+              <h2 style={{ fontSize: '18px', fontWeight: '800', color: 'var(--nav)', margin: 0, letterSpacing: '-0.01em' }}>
+                NVR, Warden &amp; ZKTeco Daily Checklists
+              </h2>
+              <p style={{ fontSize: '13px', color: 'var(--muted)', margin: '2px 0 0 0', fontWeight: '600' }}>
+                {checklistsSummary.period?.period_label || periodDisplayLabel} · Day-by-day device availability status
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onOpenDataEntry?.(!isAllMonths ? Number(activePeriod) : null)}
+              style={{
+                minHeight: '38px',
+                padding: '7px 15px',
+                borderRadius: '10px',
+                border: '1px solid #CBD5E1',
+                backgroundColor: '#ffffff',
+                color: 'var(--nav)',
+                fontSize: '12.5px',
+                fontWeight: '800',
+                cursor: 'pointer'
+              }}
+            >
+              Update Daily Checklists
+            </button>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(270px, 1fr))', gap: '16px' }}>
+            {[
+              { key: 'nvr', label: 'NVR Recorders', sub: 'Network Video Recorders', Icon: Server, accent: '#2F4BB8', soft: '#EAF0FF' },
+              { key: 'warden', label: 'Warden Biometric', sub: 'Hostel & Block Biometric', Icon: Fingerprint, accent: '#0FA3A3', soft: '#E6F7F7' },
+              { key: 'zkteco', label: 'ZKTeco & Hikvision', sub: 'Campus Attendance Biometric', Icon: ShieldCheck, accent: '#7A4DE0', soft: '#EFE9FB' }
+            ].map(({ key, label, sub, Icon, accent, soft }) => {
+              const info = checklistsSummary.checklists?.[key] || {};
+              const sum = info.summary || {};
+              const tot = Number(sum.total_devices || 0);
+              const recDays = Number(sum.recorded_days || 0);
+              const workDays = Number(sum.working_days || 0);
+              const onCnt = Number(sum.latest_online || 0);
+              const offCnt = Number(sum.latest_offline || 0);
+              const upPct = Number(sum.avg_uptime_pct || 0);
+              return (
+                <div
+                  key={key}
+                  style={{
+                    backgroundColor: '#ffffff',
+                    borderRadius: '18px',
+                    border: '1px solid var(--line)',
+                    padding: '18px 20px',
+                    boxShadow: '0 2px 10px rgba(20, 36, 92, 0.04)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                    gap: '14px'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                      <div style={{ width: '40px', height: '40px', borderRadius: '11px', backgroundColor: soft, color: accent, display: 'grid', placeItems: 'center', flexShrink: 0 }}>
+                        <Icon size={20} />
+                      </div>
+                      <div>
+                        <div style={{ fontSize: '15px', fontWeight: '800', color: 'var(--nav)' }}>{label}</div>
+                        <div style={{ fontSize: '11.5px', fontWeight: '600', color: 'var(--muted)' }}>{sub}</div>
+                      </div>
+                    </div>
+                    <span style={{
+                      padding: '4px 10px',
+                      borderRadius: '9999px',
+                      fontSize: '11.5px',
+                      fontWeight: '800',
+                      backgroundColor: recDays === 0 ? '#F1F5F9' : (upPct >= 98 ? 'var(--good-bg)' : 'var(--warn-bg)'),
+                      color: recDays === 0 ? '#64748B' : (upPct >= 98 ? 'var(--good)' : 'var(--warn)')
+                    }}>
+                      {recDays > 0 ? `${upPct.toFixed(1)}% uptime` : 'Pending entry'}
+                    </span>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', backgroundColor: '#F8FAFC', borderRadius: '12px', padding: '10px 12px', border: '1px solid #EEF2F6' }}>
+                    <div>
+                      <div style={{ fontSize: '10.5px', fontWeight: '700', color: 'var(--muted)' }}>DEVICES</div>
+                      <div style={{ fontSize: '18px', fontWeight: '900', color: 'var(--nav)' }}>{tot}</div>
+                    </div>
+                    <div>
+                      <div style={{ fontSize: '10.5px', fontWeight: '700', color: 'var(--muted)' }}>ONLINE</div>
+                      <div style={{ fontSize: '18px', fontWeight: '900', color: 'var(--good)' }}>
+                        {recDays > 0 ? onCnt : '—'}
+                      </div>
+                    </div>
+                    <div>
+                      <div style={{ fontSize: '10.5px', fontWeight: '700', color: 'var(--muted)' }}>OFFLINE</div>
+                      <div style={{ fontSize: '18px', fontWeight: '900', color: offCnt > 0 ? 'var(--bad)' : '#64748B' }}>
+                        {recDays > 0 ? offCnt : '—'}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                    <span style={{ fontSize: '11.5px', fontWeight: '700', color: 'var(--muted)' }}>
+                      {recDays}/{workDays} working days recorded
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => { setChecklistSearch(''); setActiveChecklistModal(key); }}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '5px',
+                        padding: '6px 12px',
+                        borderRadius: '9px',
+                        border: 'none',
+                        backgroundColor: '#14245C',
+                        color: '#ffffff',
+                        fontSize: '12px',
+                        fontWeight: '800',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      <span>View Sheet</span>
+                      <ArrowRight size={13} color="#F5A524" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* ========================================================================= */}
       {/* SECTION 2 · MONTHLY ENTRIES, OPERATIONS & EXPENSES (MERGED 7 CARDS)       */}
       {/* ========================================================================= */}
       {!showCameraDetailsPage && (
@@ -1880,6 +2033,217 @@ export default function CctvOperationsDashboard({
           />
         </section>
       )}
+
+      {/* ========================================================================= */}
+      {/* CHECKLIST MATRIX MODAL (NVR / WARDEN / ZKTECO READ-ONLY VIEW)             */}
+      {/* ========================================================================= */}
+      {activeChecklistModal && checklistsSummary.checklists?.[activeChecklistModal] && (() => {
+        const info = checklistsSummary.checklists[activeChecklistModal];
+        const devs = info.devices || [];
+        const daysList = info.days || [];
+        const sum = info.summary || {};
+        const offNotes = info.offline_remarks || [];
+        const q = checklistSearch.trim().toLowerCase();
+        const filteredDevs = q
+          ? devs.filter(d =>
+              String(d.sno || '').toLowerCase().includes(q) ||
+              String(d.device_name || '').toLowerCase().includes(q) ||
+              String(d.ip_address || '').toLowerCase().includes(q) ||
+              String(d.direction || '').toLowerCase().includes(q) ||
+              String(d.brand || '').toLowerCase().includes(q)
+            )
+          : devs;
+        const titleMap = {
+          nvr: 'Network Video Recorder (NVR) Daily Checklist',
+          warden: 'Warden Biometric Device Daily Checklist',
+          zkteco: 'ZKTeco & Hikvision Biometric Daily Checklist'
+        };
+
+        return (
+          <div
+            style={{
+              position: 'fixed',
+              inset: 0,
+              zIndex: 1300,
+              backgroundColor: 'rgba(15, 23, 42, 0.65)',
+              backdropFilter: 'blur(4px)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '16px'
+            }}
+            onClick={() => setActiveChecklistModal(null)}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                width: '100%',
+                maxWidth: '1220px',
+                maxHeight: '92vh',
+                backgroundColor: '#ffffff',
+                borderRadius: '18px',
+                border: '1px solid #CBD5E1',
+                boxShadow: '0 24px 60px rgba(15, 23, 42, 0.35)',
+                display: 'flex',
+                flexDirection: 'column',
+                overflow: 'hidden'
+              }}
+            >
+              <div style={{ padding: '14px 20px', backgroundColor: '#14245C', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '15.5px', fontWeight: '800' }}>
+                    {titleMap[activeChecklistModal]} — {checklistsSummary.period?.period_label || periodDisplayLabel}
+                  </h3>
+                  <div style={{ fontSize: '12px', color: '#CBD5E1', marginTop: '2px' }}>
+                    {sum.total_devices || 0} devices · {sum.recorded_days || 0}/{sum.working_days || 0} recorded working days · Uptime: {sum.avg_uptime_pct || 0}%
+                  </div>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveChecklistModal(null);
+                      onOpenDataEntry?.(!isAllMonths ? Number(activePeriod) : null);
+                    }}
+                    style={{
+                      padding: '7px 14px',
+                      borderRadius: '8px',
+                      border: 'none',
+                      backgroundColor: '#F5A524',
+                      color: '#14245C',
+                      fontSize: '12px',
+                      fontWeight: '800',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    Open Daily Entry
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveChecklistModal(null)}
+                    aria-label="Close checklist modal"
+                    style={{ width: '32px', height: '32px', borderRadius: '50%', border: 'none', backgroundColor: 'rgba(255,255,255,0.2)', color: '#ffffff', display: 'grid', placeItems: 'center', cursor: 'pointer' }}
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+              </div>
+
+              <div style={{ padding: '14px 20px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
+                  <div style={{ position: 'relative', minWidth: '240px', maxWidth: '360px', flex: '1 1 240px' }}>
+                    <Search size={14} color="#64748B" style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)' }} />
+                    <input
+                      type="text"
+                      value={checklistSearch}
+                      onChange={(e) => setChecklistSearch(e.target.value)}
+                      placeholder="Filter device, IP or location..."
+                      style={{ width: '100%', padding: '7px 10px 7px 30px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '12px', boxSizing: 'border-box' }}
+                    />
+                  </div>
+                  <div style={{ display: 'flex', gap: '10px', fontSize: '11.5px', fontWeight: '700', color: '#475569' }}>
+                    <span style={{ color: '#15803D' }}>✓ Online</span>
+                    <span style={{ color: '#B91C1C' }}>✕ Offline</span>
+                    <span style={{ color: '#166534' }}>SUN Sunday / Holiday</span>
+                    <span style={{ color: '#94A3B8' }}>· Pending</span>
+                  </div>
+                </div>
+
+                <div style={{ overflowX: 'auto', border: '1px solid #CBD5E1', borderRadius: '12px', maxHeight: '55vh', overflowY: 'auto' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11.5px' }}>
+                    <thead style={{ position: 'sticky', top: 0, zIndex: 10 }}>
+                      <tr style={{ backgroundColor: '#14245C', color: '#ffffff' }}>
+                        <th style={{ padding: '7px 6px', border: '1px solid #2F4BB8', textAlign: 'center' }}>SNO</th>
+                        {activeChecklistModal === 'nvr' && (
+                          <>
+                            <th style={{ padding: '7px 8px', border: '1px solid #2F4BB8', textAlign: 'left' }}>IP ADDRESS</th>
+                            <th style={{ padding: '7px 6px', border: '1px solid #2F4BB8', textAlign: 'center' }}>CH</th>
+                          </>
+                        )}
+                        <th style={{ padding: '7px 10px', border: '1px solid #2F4BB8', textAlign: 'left', minWidth: '190px' }}>DEVICE / LOCATION</th>
+                        {activeChecklistModal !== 'nvr' && (
+                          <th style={{ padding: '7px 8px', border: '1px solid #2F4BB8', textAlign: 'center' }}>
+                            {activeChecklistModal === 'warden' ? 'DIRECTION' : 'IP ADDRESS'}
+                          </th>
+                        )}
+                        {activeChecklistModal === 'zkteco' && (
+                          <th style={{ padding: '7px 8px', border: '1px solid #2F4BB8', textAlign: 'center' }}>BRAND</th>
+                        )}
+                        {daysList.map(d => (
+                          <th key={d.date} style={{ padding: '5px 4px', border: '1px solid #2F4BB8', textAlign: 'center', minWidth: '28px', backgroundColor: d.is_holiday ? '#0F6B3A' : '#14245C' }}>
+                            <div>{d.day_num}</div>
+                            <div style={{ fontSize: '8.5px', opacity: 0.8 }}>{d.is_holiday ? 'SUN' : d.weekday}</div>
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredDevs.map((dev, idx) => (
+                        <tr key={dev.id || idx} style={{ backgroundColor: idx % 2 === 0 ? '#ffffff' : '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
+                          <td style={{ padding: '5px 6px', border: '1px solid #CBD5E1', textAlign: 'center', fontWeight: '800' }}>{dev.sno}</td>
+                          {activeChecklistModal === 'nvr' && (
+                            <>
+                              <td style={{ padding: '5px 8px', border: '1px solid #CBD5E1', fontFamily: 'monospace', whiteSpace: 'nowrap' }}>{dev.ip_address}</td>
+                              <td style={{ padding: '5px 6px', border: '1px solid #CBD5E1', textAlign: 'center', fontWeight: '700' }}>{dev.channel_count}</td>
+                            </>
+                          )}
+                          <td style={{ padding: '5px 10px', border: '1px solid #CBD5E1', fontWeight: '800', color: '#14245C', whiteSpace: 'nowrap' }}>{dev.device_name}</td>
+                          {activeChecklistModal !== 'nvr' && (
+                            <td style={{ padding: '5px 8px', border: '1px solid #CBD5E1', textAlign: 'center', fontFamily: activeChecklistModal === 'zkteco' ? 'monospace' : 'inherit', fontWeight: '700', whiteSpace: 'nowrap' }}>
+                              {dev.ip_address || dev.direction}
+                            </td>
+                          )}
+                          {activeChecklistModal === 'zkteco' && (
+                            <td style={{ padding: '5px 8px', border: '1px solid #CBD5E1', textAlign: 'center', fontWeight: '800' }}>{dev.brand}</td>
+                          )}
+                          {daysList.map(d => {
+                            if (d.is_holiday) {
+                              return (
+                                <td key={`${dev.id}-${d.date}`} style={{ padding: '4px 2px', border: '1px solid #A7F3D0', backgroundColor: '#C5E0B4', textAlign: 'center', fontSize: '8px', fontWeight: '800', color: '#14532D' }}>
+                                  {idx === 0 ? 'SUN' : ''}
+                                </td>
+                              );
+                            }
+                            const entry = d.statuses?.[String(dev.id)] || { status: 'PENDING', remark: '' };
+                            const st = entry.status || 'PENDING';
+                            const sym = st === 'ONLINE' ? '✓' : st === 'OFFLINE' ? '✕' : st === 'NA' ? '—' : '·';
+                            const bg = st === 'ONLINE' ? '#ECFDF5' : st === 'OFFLINE' ? '#FEE2E2' : '#F8FAFC';
+                            const fg = st === 'ONLINE' ? '#15803D' : st === 'OFFLINE' ? '#B91C1C' : '#94A3B8';
+                            return (
+                              <td
+                                key={`${dev.id}-${d.date}`}
+                                title={`${dev.device_name} (${d.date}): ${st}${entry.remark ? ` - ${entry.remark}` : ''}`}
+                                style={{ padding: '4px 2px', border: '1px solid #CBD5E1', backgroundColor: bg, color: fg, textAlign: 'center', fontWeight: '900' }}
+                              >
+                                {sym}
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {offNotes.length > 0 && (
+                  <div style={{ padding: '10px 14px', borderRadius: '10px', backgroundColor: '#FFF7ED', border: '1px solid #FED7AA' }}>
+                    <div style={{ fontSize: '12px', fontWeight: '800', color: '#9A3412', marginBottom: '6px' }}>
+                      Offline &amp; Remark Logs ({offNotes.length})
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', maxHeight: '120px', overflowY: 'auto' }}>
+                      {offNotes.map((n, ni) => (
+                        <div key={ni} style={{ fontSize: '11.5px', color: '#7C2D12' }}>
+                          <strong>{n.date}</strong> · {n.device_name} ({n.status}){n.remark ? ` — ${n.remark}` : ''}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

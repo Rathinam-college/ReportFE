@@ -1373,12 +1373,6 @@ export default function TransportOperationsDashboard({
                           },
                           ...emiItems,
                           {
-                            param: 'Total EMI',
-                            amount: emiSanctioned,
-                            isTotal: true,
-                            isEmiTotal: true
-                          },
-                          {
                             param: 'Total Expenses + EMI',
                             amount: combinedSanctioned,
                             isTotal: true,
@@ -1398,7 +1392,6 @@ export default function TransportOperationsDashboard({
 
                         const getRowMonthSpend = (pId, item) => {
                           if (item.isNonEmiTotal) return getNonEmiMonthSpend(pId);
-                          if (item.isEmiTotal) return getEmiMonthSpend(pId);
                           if (item.isCombinedTotal) return getNonEmiMonthSpend(pId) + getEmiMonthSpend(pId);
                           return getParamMonthSpend(pId, item.param);
                         };
@@ -1408,9 +1401,9 @@ export default function TransportOperationsDashboard({
                           const rowTotalSpent = tablePeriods.reduce((sum, p) => sum + getRowMonthSpend(p.id, item), 0);
                           const rowBalance = rowSanctioned > 0 ? (rowSanctioned - rowTotalSpent) : 0;
                           const rowPct = rowSanctioned > 0 ? ((rowTotalSpent / rowSanctioned) * 100) : 0;
-                          const totalRowBg = item.isCombinedTotal ? '#eef2ff' : (item.isEmiTotal ? '#e0f2fe' : '#fef08a');
-                          const totalRowBorder = item.isCombinedTotal ? '2.5px solid #14245C' : (item.isEmiTotal ? '2px solid #0284c7' : '2.5px solid #ca8a04');
-                          const totalRowText = item.isCombinedTotal ? '#14245C' : (item.isEmiTotal ? '#0369a1' : '#854d0e');
+                          const totalRowBg = item.isCombinedTotal ? '#eef2ff' : '#fef08a';
+                          const totalRowBorder = item.isCombinedTotal ? '2.5px solid #14245C' : '2.5px solid #ca8a04';
+                          const totalRowText = item.isCombinedTotal ? '#14245C' : '#854d0e';
 
                           return (
                             <tr
@@ -1457,7 +1450,7 @@ export default function TransportOperationsDashboard({
                                 borderLeft: '1px solid #e2e8f0',
                                 borderRight: '1.5px solid #cbd5e1'
                               }}>
-                                {(item.isBlank && !isEmiRow(item)) || ((isEmiRow(item) || item.isEmiTotal) && rowSanctioned <= 0) ? '—' : (item.amount > 0 ? formatINR(item.amount) : '0')}
+                                {(item.isBlank && !isEmiRow(item)) || (isEmiRow(item) && rowSanctioned <= 0) ? '—' : (item.amount > 0 ? formatINR(item.amount) : '0')}
                               </td>
 
                               {/* Monthly Spend Columns */}
@@ -1493,7 +1486,7 @@ export default function TransportOperationsDashboard({
                                 backgroundColor: item.isTotal ? totalRowBg : '#f8fafc',
                                 borderLeft: '1.5px solid #cbd5e1'
                               }}>
-                                {rowTotalSpent > 0 ? formatINR(rowTotalSpent) : (item.isBlank || ((isEmiRow(item) || item.isEmiTotal) && rowSanctioned <= 0) ? '—' : '₹0')}
+                                {rowTotalSpent > 0 ? formatINR(rowTotalSpent) : (item.isBlank || (isEmiRow(item) && rowSanctioned <= 0) ? '—' : '₹0')}
                               </td>
 
                               {/* Balance Column */}

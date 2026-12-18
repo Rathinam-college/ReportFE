@@ -4,9 +4,11 @@ import { RemarkInlineInput, MonthRemarksSection } from '../../components/common/
 import { 
   Save, RefreshCw, Plus, Trash2, ExternalLink, Paperclip, Link as LinkIcon, 
   FileText, CheckCircle2, AlertTriangle, ShieldCheck, Video, Clock, 
-  Calendar, Layers, Download, Lock, Unlock, Eye, Sparkles, Camera, Copy
+  Calendar, Layers, Download, Lock, Unlock, Eye, Sparkles, Camera, Copy,
+  Server, Fingerprint
 } from 'lucide-react';
 import CctvCameraStatusPanel from './CctvCameraStatusPanel';
+import CctvDeviceChecklistPanel from './CctvDeviceChecklistPanel';
 import YearMonthFilter from '../../components/common/YearMonthFilter';
 
 export const CANONICAL_CCTV_PARAMETERS = [
@@ -69,6 +71,7 @@ export default function CctvSpreadsheetEntry({
 
   const [activePage, setActivePage] = useState(1);
   const cameraSaveRef = useRef(null);
+  const checklistSaveRef = useRef(null);
   const [masterParams, setMasterParams] = useState([]);
   const [entryData, setEntryData] = useState({});
   const [dirtyFields, setDirtyFields] = useState({});
@@ -245,11 +248,15 @@ export default function CctvSpreadsheetEntry({
     return { headerBg: '#f1f5f9', rowBg: '#ffffff', text: '#0f172a' };
   };
 
-  // Save Monthly Entry (Page 1 or Page 2)
+  // Save Monthly Entry (Page 1..5)
   const handleSave = async () => {
     if (!editingPeriodId) return;
     if (activePage === 2 && cameraSaveRef.current) {
       await cameraSaveRef.current();
+      return;
+    }
+    if ((activePage === 3 || activePage === 4 || activePage === 5) && checklistSaveRef.current) {
+      await checklistSaveRef.current();
       return;
     }
     try {
@@ -503,16 +510,19 @@ export default function CctvSpreadsheetEntry({
               }}
             >
               {saving ? <RefreshCw size={14} className="animate-spin" /> : <Save size={14} />}
-              <span>{activePage === 2 ? 'Save Camera Status' : (saving ? 'Saving...' : isDirty ? 'Save Monthly Changes*' : 'Save Entry')}</span>
+              <span>{activePage === 2 ? 'Save Camera Status' : (activePage >= 3 ? 'Daily Entry / Save' : (saving ? 'Saving...' : isDirty ? 'Save Monthly Changes*' : 'Save Entry'))}</span>
             </button>
           </div>
         </div>
 
-        {/* Row 2: Page Switcher (Page 1 | Page 2) */}
+        {/* Row 2: Page Switcher (Page 1 | Page 2 | Page 3 NVR | Page 4 Warden | Page 5 ZKTeco) */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', borderTop: '1px solid #EDF0F8', paddingTop: '10px' }}>
           {[
             { page: 1, label: 'Page 1: Monthly Operations & Expenses', icon: Video },
-            { page: 2, label: 'Page 2: Camera Count & Offline Tracker', icon: Camera }
+            { page: 2, label: 'Page 2: Camera Count & Offline Tracker', icon: Camera },
+            { page: 3, label: 'Page 3: NVR Checklist (Daily)', icon: Server },
+            { page: 4, label: 'Page 4: Warden Biometric (Daily)', icon: Fingerprint },
+            { page: 5, label: 'Page 5: ZKTeco Biometric (Daily)', icon: ShieldCheck }
           ].map((tab) => {
             const IconComp = tab.icon;
             const isSel = activePage === tab.page;
@@ -567,6 +577,15 @@ export default function CctvSpreadsheetEntry({
           activePeriodObj={currentPeriod}
           isClosed={!!currentPeriod?.is_closed}
           saveRef={cameraSaveRef}
+          onSaved={() => fetchData?.('cctv')}
+        />
+      ) : (activePage === 3 || activePage === 4 || activePage === 5) ? (
+        <CctvDeviceChecklistPanel
+          checklistType={activePage === 3 ? 'nvr' : activePage === 4 ? 'warden' : 'zkteco'}
+          editingPeriodId={editingPeriodId}
+          activePeriodObj={currentPeriod}
+          isClosed={!!currentPeriod?.is_closed}
+          saveRef={checklistSaveRef}
           onSaved={() => fetchData?.('cctv')}
         />
       ) : (

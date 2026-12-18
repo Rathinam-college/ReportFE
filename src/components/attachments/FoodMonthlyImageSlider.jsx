@@ -1,10 +1,16 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertCircle, CheckCircle2, Image as ImageIcon, LoaderCircle, Trash2, UploadCloud } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import {
+  AlertCircle, CheckCircle2, ChevronLeft, ChevronRight,
+  Image as ImageIcon, LoaderCircle, Maximize2, Trash2, UploadCloud,
+  X, ZoomIn, ZoomOut
+} from 'lucide-react';
 import { getAttachmentViewUrl } from '../../utils/api';
 import './FoodMonthlyImageSlider.css';
 
 const IMAGE_TOPIC = 'Food Dashboard Images';
 const IMAGE_FILE_PATTERN = /\.(png|jpe?g|webp|gif|bmp)$/i;
+const AUTO_SCROLL_MS = 3800;
 
 export default function FoodMonthlyImageSlider({
   mode = 'dashboard',
@@ -14,7 +20,14 @@ export default function FoodMonthlyImageSlider({
   currentUser = null
 }) {
   const [images, setImages] = useState([]);
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [slideIndex, setSlideIndex] = useState(0);
+  const [skipTransition, setSkipTransition] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
+  const [isMobile, setIsMobile] = useState(() => (
+    typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(max-width: 720px)').matches : false
+  ));
+  const [previewIndex, setPreviewIndex] = useState(null);
+  const [previewZoomed, setPreviewZoomed] = useState(false);
   const [loadedPeriodKey, setLoadedPeriodKey] = useState('');
   const [uploading, setUploading] = useState(false);
   const [message, setMessage] = useState(null);
@@ -22,6 +35,14 @@ export default function FoodMonthlyImageSlider({
   const isDashboard = mode === 'dashboard';
   const periodKey = periodId ? String(periodId) : '';
   const loading = loadedPeriodKey !== periodKey;
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return undefined;
+    const mq = window.matchMedia('(max-width: 720px)');
+    const onChange = (e) => setIsMobile(e.matches);
+    mq.addEventListener?.('change', onChange);
+    return () => mq.removeEventListener?.('change', onChange);
+  }, []);
 
   const loadImages = useCallback(async () => {
     if (!periodId) {
@@ -44,7 +65,10 @@ export default function FoodMonthlyImageSlider({
         attachment.topic === IMAGE_TOPIC
       );
       setImages(monthlyImages);
-      setActiveIndex(0);
+      setSkipTransition(true);
+      setSlideIndex(0);
+      setPreviewIndex(null);
+      setPreviewZoomed(false);
     } catch (error) {
       console.error('[FoodMonthlyImageSlider] Failed to load images:', error);
       setMessage({ type: 'error', text: error.message || 'Could not load monthly images.' });
@@ -58,12 +82,71 @@ export default function FoodMonthlyImageSlider({
   }, [loadImages]);
 
   useEffect(() => {
-    if (!isDashboard || images.length < 2) return undefined;
+    if (!skipTransition) return undefined;
+    const raf = window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => setSkipTransition(false));
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [skipTransition]);
+
+  useEffect(() => {
+    if (!isDashboard || images.length < 2 || isPaused || previewIndex !== null) return undefined;
     const timerId = window.setInterval(() => {
-      setActiveIndex(index => (index + 1) % images.length);
-    }, 5000);
+      setSlideIndex(prev => prev + 1);
+    }, AUTO_SCROLL_MS);
     return () => window.clearInterval(timerId);
-  }, [isDashboard, images.length]);
+  }, [isDashboard, images.length, isPaused, previewIndex]);
+
+  useEffect(() => {
+    if (previewIndex === null) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setPreviewIndex(null);
+        setPreviewZoomed(false);
+      } else if (e.key === 'ArrowRight' && images.length > 1) {
+        setPreviewZoomed(false);
+        setPreviewIndex(i => (i === null ? 0 : (i + 1) % images.length));
+      } else if (e.key === 'ArrowLeft' && images.length > 1) {
+        setPreviewZoomed(false);
+        setPreviewIndex(i => (i === null ? 0 : (i - 1 + images.length) % images.length));
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [previewIndex, images.length]);
+
+  const trackImages = useMemo(() => {
+    if (images.length <= 1) return images.map((img, realIdx) => ({ img, realIdx }));
+    const cloneCount = Math.min(2, images.length);
+    const items = images.map((img, realIdx) => ({ img, realIdx, key: `orig-${img.id}-${realIdx}` }));
+    for (let i = 0; i < cloneCount; i += 1) {
+      items.push({ img: images[i], realIdx: i, key: `clone-${images[i].id}-${i}` });
+    }
+    return items;
+  }, [images]);
+
+  const handleTrackTransitionEnd = (e) => {
+    if (e.target !== e.currentTarget || e.propertyName !== 'transform') return;
+    if (images.length > 1 && slideIndex >= images.length) {
+      setSkipTransition(true);
+      setSlideIndex(slideIndex % images.length);
+    }
+  };
+
+  const handlePrevSlide = () => {
+    if (images.length < 2) return;
+    setSlideIndex(prev => (prev <= 0 ? images.length - 1 : prev - 1));
+  };
+
+  const handleNextSlide = () => {
+    if (images.length < 2) return;
+    setSlideIndex(prev => prev + 1);
+  };
+
+  const openPreview = (idx) => {
+    setPreviewZoomed(false);
+    setPreviewIndex(idx);
+  };
 
   const uploadImages = async (event) => {
     const files = Array.from(event.target.files || []);
@@ -135,41 +218,210 @@ export default function FoodMonthlyImageSlider({
     return imagePeriod?.period_label || imagePeriod?.period_code || periodLabel || 'Food Operations';
   };
 
-  const activeImage = images[activeIndex];
   const selectedPeriodLabel = periodId === 'all'
     ? 'All months'
-    : periodLabel || getImagePeriodLabel(activeImage || {});
+    : periodLabel || getImagePeriodLabel(images[0] || {});
+
+  const previewImage = previewIndex !== null ? images[previewIndex] : null;
+  const previewModal = previewImage && typeof document !== 'undefined'
+    ? createPortal(
+      <div
+        className="food-gallery-lightbox-backdrop"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Full image preview"
+        onClick={() => {
+          setPreviewIndex(null);
+          setPreviewZoomed(false);
+        }}
+      >
+        <div className="food-gallery-lightbox-shell" onClick={(e) => e.stopPropagation()}>
+          <div className="food-gallery-lightbox-topbar">
+            <div className="food-gallery-lightbox-meta">
+              <span className="food-gallery-lightbox-badge">
+                {getImagePeriodLabel(previewImage)}
+              </span>
+              <span className="food-gallery-lightbox-name" title={previewImage.file_name}>
+                {previewImage.file_name}
+              </span>
+              {images.length > 1 && (
+                <span className="food-gallery-lightbox-count">
+                  {previewIndex + 1} / {images.length}
+                </span>
+              )}
+            </div>
+            <div className="food-gallery-lightbox-actions">
+              <button
+                type="button"
+                className="food-gallery-lightbox-btn"
+                onClick={() => setPreviewZoomed(z => !z)}
+                title={previewZoomed ? 'Fit to screen' : 'Zoom actual size'}
+              >
+                {previewZoomed ? <ZoomOut size={16} /> : <ZoomIn size={16} />}
+                <span>{previewZoomed ? 'Fit' : 'Zoom'}</span>
+              </button>
+              <button
+                type="button"
+                className="food-gallery-lightbox-close"
+                onClick={() => {
+                  setPreviewIndex(null);
+                  setPreviewZoomed(false);
+                }}
+                aria-label="Close full image preview"
+              >
+                <X size={18} />
+              </button>
+            </div>
+          </div>
+
+          <div className={`food-gallery-lightbox-stage${previewZoomed ? ' is-zoomed' : ''}`}>
+            {images.length > 1 && (
+              <button
+                type="button"
+                className="food-gallery-lightbox-nav prev"
+                onClick={() => {
+                  setPreviewZoomed(false);
+                  setPreviewIndex(i => (i === null ? 0 : (i - 1 + images.length) % images.length));
+                }}
+                aria-label="Previous image"
+              >
+                <ChevronLeft size={22} />
+              </button>
+            )}
+
+            <img
+              src={getAttachmentViewUrl(previewImage)}
+              alt={previewImage.file_name || `${getImagePeriodLabel(previewImage)} food operations`}
+              className={`food-gallery-lightbox-img${previewZoomed ? ' is-zoomed' : ''}`}
+              onClick={() => setPreviewZoomed(z => !z)}
+            />
+
+            {images.length > 1 && (
+              <button
+                type="button"
+                className="food-gallery-lightbox-nav next"
+                onClick={() => {
+                  setPreviewZoomed(false);
+                  setPreviewIndex(i => (i === null ? 0 : (i + 1) % images.length));
+                }}
+                aria-label="Next image"
+              >
+                <ChevronRight size={22} />
+              </button>
+            )}
+          </div>
+        </div>
+      </div>,
+      document.body
+    )
+    : null;
 
   if (isDashboard) {
-    if (loading || (!activeImage && message?.type !== 'error')) {
+    if (loading || (images.length === 0 && message?.type !== 'error')) {
       return null;
     }
 
+    const stepPct = isMobile ? 100 : 50;
+    const normalizedDot = images.length > 0 ? (slideIndex % images.length) : 0;
+
     return (
-      <section className="food-gallery-image-only" aria-label="Food monthly images">
+      <section
+        className="food-gallery-image-only"
+        aria-label="Food monthly images"
+        onMouseEnter={() => setIsPaused(true)}
+        onMouseLeave={() => setIsPaused(false)}
+      >
         {message?.type === 'error' && (
           <div className="food-gallery-load-error" role="alert" title={message.text}>
             <AlertCircle size={16} />
           </div>
         )}
 
-        <div className="food-gallery-image-layout">
-          <div className="food-gallery-main-frame">
-              {loading ? (
-                <div className="food-gallery-image-empty"><LoaderCircle size={24} className="animate-spin" /></div>
-              ) : activeImage ? (
-                <img
-                  key={activeImage.id}
-                  className="food-gallery-active-image"
-                  src={getAttachmentViewUrl(activeImage)}
-                  alt={`${getImagePeriodLabel(activeImage)} food operations`}
-                />
-              ) : (
-                <div className="food-gallery-image-empty"><ImageIcon size={30} /></div>
-              )}
+        {images.length === 1 ? (
+          <div className="food-gallery-single-wrap">
+            <button
+              type="button"
+              className="food-gallery-card"
+              onClick={() => openPreview(0)}
+              title="Click to view full image"
+            >
+              <img
+                className="food-gallery-active-image"
+                src={getAttachmentViewUrl(images[0])}
+                alt={`${getImagePeriodLabel(images[0])} food operations`}
+              />
+              <span className="food-gallery-zoom-pill">
+                <Maximize2 size={13} />
+                <span>Full Preview</span>
+              </span>
+            </button>
           </div>
+        ) : (
+          <div className="food-gallery-carousel-shell">
+            <button
+              type="button"
+              className="food-gallery-nav-arrow prev"
+              onClick={handlePrevSlide}
+              aria-label="Scroll left"
+            >
+              <ChevronLeft size={20} />
+            </button>
 
-        </div>
+            <div className="food-gallery-viewport">
+              <div
+                className={`food-gallery-track${skipTransition ? ' no-transition' : ''}`}
+                style={{ transform: `translate3d(-${slideIndex * stepPct}%, 0, 0)` }}
+                onTransitionEnd={handleTrackTransitionEnd}
+              >
+                {trackImages.map(({ img, realIdx, key }) => (
+                  <div key={key} className="food-gallery-slide">
+                    <button
+                      type="button"
+                      className="food-gallery-card"
+                      onClick={() => openPreview(realIdx)}
+                      title="Click to view full image"
+                    >
+                      <img
+                        className="food-gallery-active-image"
+                        src={getAttachmentViewUrl(img)}
+                        alt={img.file_name || `${getImagePeriodLabel(img)} food operations`}
+                      />
+                      <span className="food-gallery-zoom-pill">
+                        <Maximize2 size={13} />
+                        <span>Click to View Full</span>
+                      </span>
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              className="food-gallery-nav-arrow next"
+              onClick={handleNextSlide}
+              aria-label="Scroll right"
+            >
+              <ChevronRight size={20} />
+            </button>
+
+            <div className="food-gallery-dots" role="tablist" aria-label="Image slides">
+              {images.map((img, i) => (
+                <button
+                  key={img.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={normalizedDot === i}
+                  aria-label={`Show image ${i + 1}`}
+                  className={`food-gallery-dot${normalizedDot === i ? ' active' : ''}`}
+                  onClick={() => setSlideIndex(i)}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+
+        {previewModal}
       </section>
     );
   }
@@ -180,7 +432,7 @@ export default function FoodMonthlyImageSlider({
       backgroundColor: '#ffffff',
       border: '1px solid #E1E6F2',
       borderRadius: '16px',
-      padding: isDashboard ? '16px 18px' : '20px',
+      padding: '20px',
       boxShadow: '0 3px 14px rgba(20, 36, 92, 0.06)',
       boxSizing: 'border-box'
     }}>
@@ -214,40 +466,36 @@ export default function FoodMonthlyImageSlider({
           </div>
         </div>
 
-        {!isDashboard && (
-          <>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".png,.jpg,.jpeg,.webp,.gif,.bmp,image/png,image/jpeg,image/webp,image/gif,image/bmp"
-              multiple
-              onChange={uploadImages}
-              style={{ display: 'none' }}
-            />
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={uploading || !periodId}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '7px',
-                minHeight: '38px',
-                padding: '8px 14px',
-                border: 'none',
-                borderRadius: '9px',
-                backgroundColor: uploading || !periodId ? '#cbd5e1' : '#F5A524',
-                color: '#14245C',
-                fontSize: '12px',
-                fontWeight: '800',
-                cursor: uploading || !periodId ? 'not-allowed' : 'pointer'
-              }}
-            >
-              {uploading ? <LoaderCircle size={15} className="animate-spin" /> : <UploadCloud size={15} />}
-              <span>{uploading ? 'Uploading…' : 'Add images'}</span>
-            </button>
-          </>
-        )}
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".png,.jpg,.jpeg,.webp,.gif,.bmp,image/png,image/jpeg,image/webp,image/gif,image/bmp"
+          multiple
+          onChange={uploadImages}
+          style={{ display: 'none' }}
+        />
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          disabled={uploading || !periodId}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '7px',
+            minHeight: '38px',
+            padding: '8px 14px',
+            border: 'none',
+            borderRadius: '9px',
+            backgroundColor: uploading || !periodId ? '#cbd5e1' : '#F5A524',
+            color: '#14245C',
+            fontSize: '12px',
+            fontWeight: '800',
+            cursor: uploading || !periodId ? 'not-allowed' : 'pointer'
+          }}
+        >
+          {uploading ? <LoaderCircle size={15} className="animate-spin" /> : <UploadCloud size={15} />}
+          <span>{uploading ? 'Uploading…' : 'Add images'}</span>
+        </button>
       </div>
 
       {message && (
@@ -270,13 +518,20 @@ export default function FoodMonthlyImageSlider({
 
       {images.length > 0 ? (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: '12px' }}>
-          {images.map(image => (
+          {images.map((image, idx) => (
             <div key={image.id} style={{ position: 'relative', overflow: 'hidden', border: '1px solid #e2e8f0', borderRadius: '10px' }}>
-              <img
-                src={getAttachmentViewUrl(image)}
-                alt={image.file_name}
-                style={{ display: 'block', width: '100%', height: '122px', objectFit: 'cover', backgroundColor: '#f1f5f9' }}
-              />
+              <button
+                type="button"
+                onClick={() => openPreview(idx)}
+                title="Click to preview full image"
+                style={{ display: 'block', width: '100%', padding: 0, border: 'none', background: '#f1f5f9', cursor: 'pointer' }}
+              >
+                <img
+                  src={getAttachmentViewUrl(image)}
+                  alt={image.file_name}
+                  style={{ display: 'block', width: '100%', height: '122px', objectFit: 'cover', backgroundColor: '#f1f5f9' }}
+                />
+              </button>
               <div style={{ padding: '8px 10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
                 <span title={image.file_name} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: '#334155', fontSize: '11px', fontWeight: '700' }}>
                   {image.file_name}
@@ -305,6 +560,7 @@ export default function FoodMonthlyImageSlider({
         </div>
       )}
 
+      {previewModal}
     </section>
   );
 }
