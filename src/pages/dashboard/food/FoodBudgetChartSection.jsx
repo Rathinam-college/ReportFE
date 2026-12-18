@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { formatINR, formatLakhs, formatPeriodLabel } from '../../../utils/formatters';
 import { Wallet } from 'lucide-react';
-import { CANONICAL_FOOD_BUDGET_HEADS, FOOD_MONTH_COLS, mapFoodPeriodToColKey } from '../../data_entry/food_budget/FoodBudgetEntrySection';
+import { mapFoodPeriodToColKey } from '../../data_entry/food_budget/FoodBudgetEntrySection';
 
 const getFoodMonthVal = (row, col) => {
   if (!row || !col) return 0;
@@ -32,7 +32,7 @@ export default function FoodBudgetChartSection({
   const [loading, setLoading] = useState(false);
   const [monthFilter, setMonthFilter] = useState('all'); // 'all' | 'recorded'
 
-  // 1. Fetch live budget data from PostgreSQL or fallback
+  // 1. Fetch live budget data strictly from PostgreSQL
   const fetchBudget = async () => {
     try {
       setLoading(true);
@@ -41,24 +41,24 @@ export default function FoodBudgetChartSection({
       if (data && data.status === 'success' && Array.isArray(data.items)) {
         setBudgetData(data.items);
       } else {
-        setBudgetData(CANONICAL_FOOD_BUDGET_HEADS);
+        setBudgetData([]);
       }
     } catch (err) {
-      console.warn('[FoodBudgetChart] Fetch error, using canonical:', err);
-      setBudgetData(CANONICAL_FOOD_BUDGET_HEADS);
+      console.warn('[FoodBudgetChart] Fetch error:', err);
+      setBudgetData([]);
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    if (computedMatrix?.food_budget_tracking && Array.isArray(computedMatrix.food_budget_tracking) && computedMatrix.food_budget_tracking.length > 0) {
+    if (computedMatrix?.food_budget_tracking && Array.isArray(computedMatrix.food_budget_tracking)) {
       setBudgetData(computedMatrix.food_budget_tracking);
     }
     fetchBudget();
   }, [computedMatrix?.food_budget_tracking, activePeriod]);
 
-  // Dynamic month columns derived from live periods (or canonical FOOD_MONTH_COLS fallback)
+  // Dynamic month columns derived strictly from live DB billing periods
   const allFoodMonthCols = useMemo(() => {
     if (periods && periods.length > 0) {
       return periods.map(p => ({
@@ -67,7 +67,7 @@ export default function FoodBudgetChartSection({
         periodId: String(p.id)
       }));
     }
-    return FOOD_MONTH_COLS;
+    return [];
   }, [periods]);
 
   // Determine active month column
@@ -76,7 +76,7 @@ export default function FoodBudgetChartSection({
     const byId = allFoodMonthCols.find(c => String(c.periodId) === String(activePeriod));
     if (byId) return byId.key;
     const pObj = periods.find(p => String(p.id) === String(activePeriod));
-    return mapFoodPeriodToColKey(pObj) || 'oct_26_actual';
+    return mapFoodPeriodToColKey(pObj) || null;
   }, [activePeriod, periods, allFoodMonthCols]);
 
   // Visible month columns based on filter pill ('all' shows every month, 'recorded' hides empty non-active months)
@@ -95,14 +95,14 @@ export default function FoodBudgetChartSection({
   const activePeriodLabel = useMemo(() => {
     if (activePeriod === 'all') return 'All Months (Cumulative)';
     const pObj = periods.find(p => String(p.id) === String(activePeriod));
-    return pObj ? formatPeriodLabel(pObj) : "Oct'26";
+    return pObj ? formatPeriodLabel(pObj) : '';
   }, [activePeriod, periods]);
 
   const periodRangeLabel = useMemo(() => {
     if (visibleMonthCols && visibleMonthCols.length > 0) {
       return `${visibleMonthCols[0].label} – ${visibleMonthCols[visibleMonthCols.length - 1].label}`;
     }
-    return "Jun'26 – Oct'26";
+    return '';
   }, [visibleMonthCols]);
 
   // Calculate actual spend for a row depending on active month filter (for KPI cards)
@@ -260,7 +260,13 @@ export default function FoodBudgetChartSection({
               </tr>
             </thead>
             <tbody>
-              {budgetData.map((row, idx) => {
+              {budgetData.length === 0 ? (
+                <tr>
+                  <td colSpan={visibleMonthCols.length + 6} style={{ padding: '24px 16px', textAlign: 'center', color: '#64748b', fontSize: '13px', fontWeight: '600' }}>
+                    {loading ? 'Loading budget allocation records from database...' : 'No budget allocation records stored in database.'}
+                  </td>
+                </tr>
+              ) : budgetData.map((row, idx) => {
                 const sanc = Number(row.sanctioned_amount) || 0;
                 const totalSpent = visibleMonthCols.reduce((acc, m) => acc + getFoodMonthVal(row, m), 0);
                 const balance = sanc - totalSpent;

@@ -5,25 +5,6 @@ import {
   Wallet, X
 } from 'lucide-react';
 
-export const CANONICAL_FOOD_BUDGET_HEADS = [
-  { s_no: 1, budget_head: 'Food Material', sanctioned_amount: 126608030.0, month_limit: 0.0 },
-  { s_no: 2, budget_head: 'Food Team Salary', sanctioned_amount: 23020132.0, month_limit: 0.0 },
-  { s_no: 3, budget_head: 'Contract Labour Expenses', sanctioned_amount: 11292833.0, month_limit: 0.0 },
-  { s_no: 4, budget_head: 'Catering Vendor Expenses', sanctioned_amount: 5486000.0, month_limit: 0.0 },
-  { s_no: 5, budget_head: 'FC Maintenance/Power/Water/Vehicle', sanctioned_amount: 6170173.0, month_limit: 0.0 },
-  { s_no: 6, budget_head: 'Event/Additional Food', sanctioned_amount: 2263630.0, month_limit: 0.0 },
-  { s_no: 7, budget_head: 'Food Festival', sanctioned_amount: 2531639.0, month_limit: 0.0 },
-  { s_no: 8, budget_head: 'Staff Welfare', sanctioned_amount: 325000.0, month_limit: 0.0 }
-];
-
-export const FOOD_MONTH_COLS = [
-  { key: 'jun_26_actual', label: "Jun'26", periodId: '12' },
-  { key: 'jul_26_actual', label: "Jul'26", periodId: '14' },
-  { key: 'aug_26_actual', label: "Aug'26", periodId: '18' },
-  { key: 'sep_26_actual', label: "Sept'26", periodId: '19' },
-  { key: 'oct_26_actual', label: "Oct'26", periodId: '311' }
-];
-
 export const mapFoodPeriodToColKey = (pObj) => {
   if (!pObj) return null;
   const found = FOOD_MONTH_COLS.find((c) => String(c.periodId) === String(pObj.id));
@@ -72,7 +53,7 @@ export default function FoodBudgetEntrySection({
   const [newHeadSanctioned, setNewHeadSanctioned] = useState('');
   const [newHeadLimit, setNewHeadLimit] = useState('');
 
-  // 1. Fetch live budget tracking items
+  // 1. Fetch live budget tracking items strictly from PostgreSQL
   const fetchBudgetItems = async () => {
     try {
       setLoading(true);
@@ -81,13 +62,13 @@ export default function FoodBudgetEntrySection({
       if (data && data.status === 'success' && Array.isArray(data.items)) {
         setBudgetItems(data.items);
       } else {
-        setBudgetItems(CANONICAL_FOOD_BUDGET_HEADS);
+        setBudgetItems([]);
       }
       setDraftEdits({});
       setIsDirty(false);
     } catch (err) {
       console.error('[FoodBudgetEntry] Fetch error:', err);
-      setBudgetItems(CANONICAL_FOOD_BUDGET_HEADS);
+      setBudgetItems([]);
     } finally {
       setLoading(false);
     }
@@ -110,7 +91,7 @@ export default function FoodBudgetEntrySection({
     setIsDirty(true);
   };
 
-  // Dynamic month columns derived from live Food billing periods
+  // Dynamic month columns derived strictly from live Food DB billing periods
   const monthCols = useMemo(() => {
     if (periods && periods.length > 0) {
       return periods.map((p) => ({
@@ -119,7 +100,7 @@ export default function FoodBudgetEntrySection({
         periodId: String(p.id)
       }));
     }
-    return FOOD_MONTH_COLS;
+    return [];
   }, [periods]);
 
   // Helper to get effective value (scalar field or month column object)
