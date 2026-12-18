@@ -163,6 +163,7 @@ export default function MatrixTable({
           attachmentCount={attachmentCount}
           onOpenAttachments={onOpenAttachments}
           entryMessage={entryMessage}
+          setShowAddMonthModal={setShowAddMonthModal}
           currentUser={currentUser}
           onNavigateInternal={onNavigateInternal}
         />
@@ -195,6 +196,7 @@ export default function MatrixTable({
           attachmentCount={attachmentCount}
           onOpenAttachments={onOpenAttachments}
           entryMessage={entryMessage}
+          setShowAddMonthModal={setShowAddMonthModal}
           currentUser={currentUser}
           onNavigateInternal={onNavigateInternal}
         />
@@ -287,6 +289,7 @@ export default function MatrixTable({
           attachmentCount={attachmentCount}
           onOpenAttachments={onOpenAttachments}
           entryMessage={entryMessage}
+          setShowAddMonthModal={setShowAddMonthModal}
           currentUser={currentUser}
           onNavigateInternal={onNavigateInternal}
         />

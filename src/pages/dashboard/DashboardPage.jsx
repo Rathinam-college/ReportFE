@@ -1,8 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import MonthlyAttachmentsModal from '../../components/attachments/MonthlyAttachmentsModal';
-import MonthlyAttachmentsDashboardSection from '../../components/attachments/MonthlyAttachmentsDashboardSection';
 import FoodMonthlyImageSlider from '../../components/attachments/FoodMonthlyImageSlider';
-import MasterSheetSection from '../../components/attachments/MasterSheetSection';
 import { formatINR, formatLakhs, formatIndianCompact, DASH_COLORS } from '../../utils/formatters';
 import { getAssetUrl } from '../../utils/api';
 import { 
@@ -45,7 +43,8 @@ import AssetAuditOperationsDashboard from './asset_audit/AssetAuditOperationsDas
 import DevelopmentModulePage from '../development/DevelopmentModulePage';
 import FoodBudgetChartSection from './food/FoodBudgetChartSection';
 import FoodPowerWaterSection from './food/FoodPowerWaterSection';
-import PresentationsDashboardSection from '../../components/presentations/PresentationsDashboardSection';
+import FoodFeedbackSection from './food/FoodFeedbackSection';
+import FoodQuickLinksDock from './food/FoodQuickLinksDock';
 
 // Helper to determine the period of the latest recorded entry across modules
 export const getLastEnteredPeriod = (periods = [], matrix = null, module = 'food', branch = null) => {
@@ -1200,35 +1199,21 @@ export default function DashboardPage({
                   activePeriod={activePeriod}
                   activePeriodObj={activePeriodObj}
                 />
+                <FoodFeedbackSection
+                  periods={periods}
+                  activePeriod={activePeriod}
+                />
               </>
             )}
 
-            {/* e. ATTACHED FILES, PRESENTATIONS & BILLS */}
-            <MonthlyAttachmentsDashboardSection
-              module="food"
-              periodId={activePeriod === 'all' ? 'all' : (activePeriodObj?.id || activePeriod)}
-              periodLabel={activePeriod === 'all' ? 'All Months' : (activePeriodObj?.period_label || 'Focus Month')}
-              periods={periods}
-              currentUser={currentUser}
-            />
           </>
         )}
 
-        {/* FOOD MASTER SHEET (FULL YEAR & NEXT YEAR PREVIEW) */}
+        {/* SINGLE-LINE QUICK DOCK FOR ATTACHMENTS, MASTER SHEET & PRESENTATIONS POPUPS */}
         {currentModule === 'food' && (
-          <MasterSheetSection
-            module="food"
-            mode="dashboard"
-            currentUser={currentUser}
-          />
-        )}
-
-        {/* FOOD PRESENTATIONS & WEBSITE SLIDESHOW FUNCTION (Always visible on Food Dashboard) */}
-        {currentModule === 'food' && (
-          <PresentationsDashboardSection
-            module="food"
-            mode="dashboard"
-            periodId={activePeriod}
+          <FoodQuickLinksDock
+            activePeriod={activePeriod}
+            activePeriodObj={activePeriodObj}
             periods={periods}
             currentUser={currentUser}
             onNavigateInternal={onNavigateInternal}

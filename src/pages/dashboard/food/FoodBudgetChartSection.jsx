@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { formatINR, formatLakhs, formatPeriodLabel } from '../../../utils/formatters';
-import { Wallet } from 'lucide-react';
+import { formatINR, formatPeriodLabel } from '../../../utils/formatters';
 import { mapFoodPeriodToColKey } from '../../data_entry/food_budget/FoodBudgetEntrySection';
 
 const getFoodMonthVal = (row, col) => {
@@ -175,32 +174,22 @@ export default function FoodBudgetChartSection({
         overflow: 'hidden',
         boxShadow: '0 2px 10px rgba(20, 36, 92, 0.04)'
       }}>
-        {/* Formal Ledger Header */}
+        {/* Clean Ledger Title Header */}
         <div style={{
-          backgroundColor: 'var(--primary, #14245C)',
-          padding: '20px 24px 16px 24px',
-          borderBottom: '3px solid var(--accent, #F5A524)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '12px'
+          backgroundColor: '#ffffff',
+          padding: '18px 22px 14px 22px',
+          borderBottom: '1px solid #E1E6F2'
         }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-            <div style={{
-              width: '44px', height: '44px', borderRadius: '10px',
-              background: 'rgba(251,191,36,0.15)',
-              border: '2px solid rgba(251,191,36,0.4)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0
-            }}>
-              <Wallet size={22} color="#fbbf24" />
-            </div>
-            <div>
-              <div style={{ fontSize: '18px', fontWeight: '900', color: '#ffffff', letterSpacing: '-0.01em', lineHeight: 1.1 }}>
-                Budget Allocation &amp; Expenditure Ledger
-              </div>
-            </div>
-          </div>
+          <h2 style={{
+            margin: 0,
+            fontSize: '18px',
+            fontWeight: '800',
+            color: 'var(--primary, #14245C)',
+            letterSpacing: '-0.02em',
+            lineHeight: 1.2
+          }}>
+            Budget Allocation &amp; Expenditure Ledger
+          </h2>
         </div>
 
         {/* Scrollable Ledger Matrix Table */}

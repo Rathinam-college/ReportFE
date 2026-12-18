@@ -3,11 +3,12 @@ import { formatINR } from '../../utils/formatters';
 import { evaluateFormula } from '../../utils/formulaEngine';
 import { 
   Save, RefreshCw, FileSpreadsheet, CheckCircle2, Zap, Utensils, 
-  AlertCircle, FileText, Check, Plus, Trash2, Edit2, Layers, Table, Users, Award, Wallet, Presentation, Image as ImageIcon
+  AlertCircle, FileText, Check, Plus, Trash2, Edit2, Layers, Table, Users, Award, Wallet, Presentation, Image as ImageIcon, Star
 } from 'lucide-react';
 import FoodCardSpreadsheet from './cards/FoodCardSpreadsheet';
 import FoodBudgetEntrySection from './food_budget/FoodBudgetEntrySection';
 import FoodPowerWaterEntrySection from './FoodPowerWaterEntrySection';
+import FoodFeedbackEntrySection from './FoodFeedbackEntrySection';
 import PresentationsDashboardSection from '../../components/presentations/PresentationsDashboardSection';
 import { RemarkInlineInput } from '../../components/common/EntryRemarkControl';
 import FoodMonthlyImageSlider from '../../components/attachments/FoodMonthlyImageSlider';
@@ -33,10 +34,20 @@ export default function FoodSpreadsheetEntry({
   openAddCategoryModal,
   handleCloneFromPrev,
   handleToggleLock,
+  setShowAddMonthModal = null,
   currentUser = null,
   onNavigateInternal = null
 }) {
-  const [activeSubTab, setActiveSubTab] = useState('excel_grid'); // 'excel_grid' | 'budget' | 'power_water' | 'presentations'
+  const [activeSubTab, setActiveSubTab] = useState(() => {
+    try {
+      const target = sessionStorage.getItem('food_entry_target_subtab');
+      if (target) {
+        sessionStorage.removeItem('food_entry_target_subtab');
+        return target;
+      }
+    } catch {}
+    return 'excel_grid';
+  }); // 'excel_grid' | 'budget' | 'power_water' | 'feedback' | 'presentations'
   const [localMessage, setLocalMessage] = useState(null);
   const [isSavingLocal, setIsSavingLocal] = useState(false);
 
@@ -460,6 +471,27 @@ export default function FoodSpreadsheetEntry({
         </button>
         <button
           type="button"
+          onClick={() => setActiveSubTab('feedback')}
+          style={{
+            minHeight: '36px',
+            padding: '6px 14px',
+            borderRadius: '8px',
+            fontSize: '12px',
+            fontWeight: activeSubTab === 'feedback' ? '800' : '700',
+            border: 'none',
+            cursor: 'pointer',
+            backgroundColor: activeSubTab === 'feedback' ? '#14245C' : 'transparent',
+            color: activeSubTab === 'feedback' ? '#F5A524' : '#475569',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px'
+          }}
+        >
+          <Star size={14} />
+          <span>Feedback</span>
+        </button>
+        <button
+          type="button"
           onClick={() => setActiveSubTab('presentations')}
           style={{
             minHeight: '36px',
@@ -525,7 +557,7 @@ export default function FoodSpreadsheetEntry({
     </div>
   );
 
-  if (activeSubTab === 'budget' || activeSubTab === 'power_water' || activeSubTab === 'presentations' || activeSubTab === 'monthly_images' || activeSubTab === 'master_sheets') {
+  if (activeSubTab === 'budget' || activeSubTab === 'power_water' || activeSubTab === 'feedback' || activeSubTab === 'presentations' || activeSubTab === 'monthly_images' || activeSubTab === 'master_sheets') {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', width: '100%', fontFamily: 'Plus Jakarta Sans, sans-serif' }}>
         {subTabBar}
@@ -539,6 +571,17 @@ export default function FoodSpreadsheetEntry({
             activePeriodObj={activePeriodObj}
             handleToggleLock={handleToggleLock}
             onRefreshData={fetchData}
+          />
+        ) : activeSubTab === 'feedback' ? (
+          <FoodFeedbackEntrySection
+            periods={periods}
+            editingPeriodId={editingPeriodId}
+            setEditingPeriodId={setEditingPeriodId}
+            activePeriodObj={activePeriodObj}
+            handleToggleLock={handleToggleLock}
+            onRefreshData={fetchData}
+            setShowAddMonthModal={setShowAddMonthModal}
+            currentUser={currentUser}
           />
         ) : activeSubTab === 'presentations' ? (
           <PresentationsDashboardSection
