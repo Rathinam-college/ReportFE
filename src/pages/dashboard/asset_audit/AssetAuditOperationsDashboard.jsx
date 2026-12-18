@@ -423,7 +423,7 @@ export default function AssetAuditOperationsDashboard({
   const stickerTotal = stickerItems.reduce((a, b) => a + b.value, 0);
 
   const auditProgramItems = [
-    { label: 'Physical Tenant Entry', value: tenantTotal, sub: `${tenantItems.length} locations`, color: '#14245C' },
+    { label: 'New Asset Entries', value: tenantTotal, sub: `${tenantItems.length} locations`, color: '#14245C' },
     { label: 'Main Store Asset Codes', value: mainStoreTotalCodes, sub: `${mainStoreBillCats.length} categories`, color: '#F5A524' },
     { label: 'Asset Sticker Work', value: stickerTotal, sub: `${stickerItems.length} blocks`, color: '#18A058' },
     { label: 'IT Office Companies', value: itTotal, sub: `${itItems.length} companies`, color: '#0FA3A3' }
@@ -587,7 +587,7 @@ export default function AssetAuditOperationsDashboard({
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '14px' }}>
         {[
           { label: 'TOTAL CAMPUS ASSETS', val: catTotal, sub: `${catItems.length} categories`, bg: '#14245C', text: '#ffffff', accent: '#F5A524', Icon: Layers },
-          { label: 'PHYSICAL TENANT ENTRIES', val: tenantTotal, sub: `${tenantItems.length} audited sites`, bg: '#ffffff', text: '#14245C', accent: '#2F4BB8', Icon: CheckCircle2 },
+          { label: 'NEW ASSET ENTRIES', val: tenantTotal, sub: `${tenantItems.length} audited sites`, bg: '#ffffff', text: '#14245C', accent: '#2F4BB8', Icon: CheckCircle2 },
           { label: 'MAIN STORE ASSET CODES', val: mainStoreTotalCodes, sub: `${mainStoreBillCats.length} bill categories`, bg: '#ffffff', text: '#14245C', accent: '#0FA3A3', Icon: PackageCheck },
           { label: 'STICKER WORK COMPLETED', val: stickerTotal, sub: `${stickerItems.length} work sites`, bg: '#ffffff', text: '#14245C', accent: '#18A058', Icon: Sticker },
           { label: 'IT OFFICE TENANT ASSETS', val: itTotal, sub: `${itItems.length} companies`, bg: '#ffffff', text: '#14245C', accent: '#7A4DE0', Icon: Building2 }
@@ -654,7 +654,7 @@ export default function AssetAuditOperationsDashboard({
               { id: 'all', label: 'All Chart Views' },
               { id: 'category_summary', label: 'Asset Categories Chart' },
               { id: 'it_office_dept', label: 'IT Office Companies Chart' },
-              { id: 'tenant_master_entry', label: 'Tenant Entries Chart' },
+              { id: 'tenant_master_entry', label: 'New Asset Entries Chart' },
               { id: 'sticker_work', label: 'Sticker Work Chart' },
               { id: 'main_store_code', label: 'Main Store & Summary Mix' }
             ].map(f => {
@@ -798,7 +798,7 @@ export default function AssetAuditOperationsDashboard({
               <MultiViewChartCard
                 key={`prog-${globalChartStyle}`}
                 title="Audit Workstream Volume Comparison"
-                subtitle="Tenant Entry · Main Store Codes · Sticker Work · IT Office"
+                subtitle="New Asset Entries · Main Store Codes · Sticker Work · IT Office"
                 items={auditProgramItems}
                 total={auditProgramSum}
                 totalLabel="Audited Units"
