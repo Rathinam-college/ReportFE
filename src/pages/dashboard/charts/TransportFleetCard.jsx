@@ -1,6 +1,28 @@
 import React, { useState, useMemo } from 'react';
 import { Bus, Users, Fuel, Gauge, Wrench, ShieldCheck, DollarSign, ChevronDown, ChevronUp, Layers, CheckCircle2 } from 'lucide-react';
 
+function formatIndianCompact(val) {
+  if (val === undefined || val === null || val === '' || isNaN(Number(val))) return '—';
+  const num = Number(val);
+  if (num === 0) return '₹0';
+  const abs = Math.abs(num);
+  const sign = num < 0 ? '-' : '';
+
+  if (abs >= 10000000) {
+    const cr = abs / 10000000;
+    return `${sign}₹${cr.toFixed(cr >= 10 ? 1 : 2).replace(/\.00$/, '').replace(/(\.[1-9])0$/, '$1')} Cr`;
+  }
+  if (abs >= 100000) {
+    const lk = abs / 100000;
+    return `${sign}₹${lk.toFixed(lk >= 10 ? 1 : 2).replace(/\.00$/, '').replace(/(\.[1-9])0$/, '$1')} L`;
+  }
+  if (abs >= 1000) {
+    const k = abs / 1000;
+    return `${sign}₹${k.toFixed(1).replace(/\.0$/, '')} K`;
+  }
+  return `${sign}₹${num.toLocaleString('en-IN')}`;
+}
+
 /**
  * TransportFleetCard Component
  * Displays live Transport Fleet metrics, Vehicle Counts, Commuter Census,
@@ -635,26 +657,4 @@ export default function TransportFleetCard({
       )}
     </div>
   );
-}
-
-function formatIndianCompact(val) {
-  if (val === undefined || val === null || val === '' || isNaN(Number(val))) return '—';
-  const num = Number(val);
-  if (num === 0) return '₹0';
-  const abs = Math.abs(num);
-  const sign = num < 0 ? '-' : '';
-
-  if (abs >= 10000000) {
-    const cr = abs / 10000000;
-    return `${sign}₹${cr.toFixed(cr >= 10 ? 1 : 2).replace(/\.00$/, '').replace(/(\.[1-9])0$/, '$1')} Cr`;
-  }
-  if (abs >= 100000) {
-    const lk = abs / 100000;
-    return `${sign}₹${lk.toFixed(lk >= 10 ? 1 : 2).replace(/\.00$/, '').replace(/(\.[1-9])0$/, '$1')} L`;
-  }
-  if (abs >= 1000) {
-    const k = abs / 1000;
-    return `${sign}₹${k.toFixed(1).replace(/\.0$/, '')} K`;
-  }
-  return `${sign}₹${num.toLocaleString('en-IN')}`;
 }

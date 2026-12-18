@@ -342,6 +342,47 @@ export default function TransportVehicleExpensesTable({
     }
   };
 
+  // Filter vehicles by search term
+  const filteredVehicles = useMemo(() => {
+    if (!searchTerm.trim()) return vehicles;
+    const term = searchTerm.toLowerCase();
+    return vehicles.filter(v => 
+      (v.vehicle_no && v.vehicle_no.toLowerCase().includes(term)) ||
+      (v.make && v.make.toLowerCase().includes(term)) ||
+      (v.model && v.model.toLowerCase().includes(term)) ||
+      (v.branch && v.branch.toLowerCase().includes(term))
+    );
+  }, [vehicles, searchTerm]);
+
+  // Live Totals calculation for yellow row
+  const totals = useMemo(() => {
+    let fuel = 0, fc = 0, statutory = 0, repair = 0, cctv = 0, parking = 0, employee = 0, others = 0, emi = 0;
+    let totalExp = 0, diesel = 0, km = 0;
+
+    filteredVehicles.forEach(v => {
+      fuel += num(v.fuel_expenses);
+      fc += num(v.fc_cost);
+      statutory += num(v.statutory_cost);
+      repair += num(v.repair_maintenance);
+      cctv += num(v.cctv_replacement);
+      parking += num(v.parking_fastag);
+      employee += num(v.employee_cost);
+      others += num(v.other_cost);
+      emi += num(v.emi_cost);
+      totalExp += num(v.total_expenses);
+      diesel += num(v.diesel_litres);
+      km += num(v.km_run);
+    });
+
+    const avgMileage = diesel > 0 ? Number((km / diesel).toFixed(2)) : 0.0;
+
+    return {
+      count: filteredVehicles.length,
+      fuel, fc, statutory, repair, cctv, parking, employee, others, emi,
+      totalExp, diesel, km, avgMileage
+    };
+  }, [filteredVehicles]);
+
   // Export to CSV
   const handleExportCSV = () => {
     if (vehicles.length === 0) {
@@ -407,47 +448,6 @@ export default function TransportVehicleExpensesTable({
     link.click();
     document.body.removeChild(link);
   };
-
-  // Filter vehicles by search term
-  const filteredVehicles = useMemo(() => {
-    if (!searchTerm.trim()) return vehicles;
-    const term = searchTerm.toLowerCase();
-    return vehicles.filter(v => 
-      (v.vehicle_no && v.vehicle_no.toLowerCase().includes(term)) ||
-      (v.make && v.make.toLowerCase().includes(term)) ||
-      (v.model && v.model.toLowerCase().includes(term)) ||
-      (v.branch && v.branch.toLowerCase().includes(term))
-    );
-  }, [vehicles, searchTerm]);
-
-  // Live Totals calculation for yellow row
-  const totals = useMemo(() => {
-    let fuel = 0, fc = 0, statutory = 0, repair = 0, cctv = 0, parking = 0, employee = 0, others = 0, emi = 0;
-    let totalExp = 0, diesel = 0, km = 0;
-
-    filteredVehicles.forEach(v => {
-      fuel += num(v.fuel_expenses);
-      fc += num(v.fc_cost);
-      statutory += num(v.statutory_cost);
-      repair += num(v.repair_maintenance);
-      cctv += num(v.cctv_replacement);
-      parking += num(v.parking_fastag);
-      employee += num(v.employee_cost);
-      others += num(v.other_cost);
-      emi += num(v.emi_cost);
-      totalExp += num(v.total_expenses);
-      diesel += num(v.diesel_litres);
-      km += num(v.km_run);
-    });
-
-    const avgMileage = diesel > 0 ? Number((km / diesel).toFixed(2)) : 0.0;
-
-    return {
-      count: filteredVehicles.length,
-      fuel, fc, statutory, repair, cctv, parking, employee, others, emi,
-      totalExp, diesel, km, avgMileage
-    };
-  }, [filteredVehicles]);
 
   const isAllPeriodSelected = String(selectedPeriodId) === 'all';
   const pLabel = isAllPeriodSelected ? 'All Months' : (activePeriodObj?.period_label || "OCT'26");

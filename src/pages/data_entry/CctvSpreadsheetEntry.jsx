@@ -248,6 +248,8 @@ export default function CctvSpreadsheetEntry({
     return { headerBg: '#f1f5f9', rowBg: '#ffffff', text: '#0f172a' };
   };
 
+  const currentPeriod = periods.find(p => p.id === editingPeriodId) || periods[periods.length - 1];
+
   // Save Monthly Entry (Page 1..5)
   const handleSave = async () => {
     if (!editingPeriodId) return;
@@ -362,7 +364,6 @@ export default function CctvSpreadsheetEntry({
     }
   };
 
-  const currentPeriod = periods.find(p => p.id === editingPeriodId) || periods[periods.length - 1];
   const isDirty = Object.keys(dirtyFields).length > 0;
 
   return (

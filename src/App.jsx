@@ -348,63 +348,6 @@ export default function App() {
   }, [masterDataSubTab]);
 
   // --------------------------------------------------------------------------
-  // AUTHENTICATION HANDLERS
-  // --------------------------------------------------------------------------
-  const handleLogin = async (e) => {
-    if (e) e.preventDefault();
-    setLoginLoading(true);
-    setLoginError(null);
-
-    try {
-      const res = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(loginForm)
-      });
-
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.detail || 'Invalid login credentials');
-      }
-
-      const data = await res.json();
-      setCurrentUser(data.user);
-      localStorage.setItem('rathinam_user', JSON.stringify(data.user));
-      localStorage.setItem('rathinam_token', data.token);
-
-      // When login, first show dashboard page (unless opening a shared presentation link)
-      if (!sharedPresentationToken) {
-        setActiveTab('dashboard');
-        localStorage.setItem('rathinam_active_tab', 'dashboard');
-        window.location.hash = 'dashboard';
-      }
-
-      fetchData();
-    } catch (err) {
-      setLoginError(err.message || 'Login failed');
-    } finally {
-      setLoginLoading(false);
-    }
-  };
-
-  const handleQuickRoleSelect = (username, password) => {
-    setLoginForm({ username, password });
-    setLoginError(null);
-  };
-
-  const handleLogout = () => {
-    setCurrentUser(null);
-    setLoginForm({ username: 'admin', password: 'admin' });
-    setLoginError(null);
-    localStorage.removeItem('rathinam_user');
-    localStorage.removeItem('rathinam_token');
-    localStorage.removeItem('rathinam_active_tab');
-    localStorage.removeItem('rathinam_data_entry_subtab');
-    localStorage.removeItem('rathinam_master_subtab');
-    window.location.hash = '';
-  };
-
-  // --------------------------------------------------------------------------
   // DATA FETCHING & SYNCHRONIZATION
   // --------------------------------------------------------------------------
   const fetchMasterDetails = async (mod = null) => {
@@ -570,6 +513,63 @@ export default function App() {
     } finally {
       setLoading(false);
     }
+  };
+
+  // --------------------------------------------------------------------------
+  // AUTHENTICATION HANDLERS
+  // --------------------------------------------------------------------------
+  const handleLogin = async (e) => {
+    if (e) e.preventDefault();
+    setLoginLoading(true);
+    setLoginError(null);
+
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(loginForm)
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.detail || 'Invalid login credentials');
+      }
+
+      const data = await res.json();
+      setCurrentUser(data.user);
+      localStorage.setItem('rathinam_user', JSON.stringify(data.user));
+      localStorage.setItem('rathinam_token', data.token);
+
+      // When login, first show dashboard page (unless opening a shared presentation link)
+      if (!sharedPresentationToken) {
+        setActiveTab('dashboard');
+        localStorage.setItem('rathinam_active_tab', 'dashboard');
+        window.location.hash = 'dashboard';
+      }
+
+      fetchData();
+    } catch (err) {
+      setLoginError(err.message || 'Login failed');
+    } finally {
+      setLoginLoading(false);
+    }
+  };
+
+  const handleQuickRoleSelect = (username, password) => {
+    setLoginForm({ username, password });
+    setLoginError(null);
+  };
+
+  const handleLogout = () => {
+    setCurrentUser(null);
+    setLoginForm({ username: 'admin', password: 'admin' });
+    setLoginError(null);
+    localStorage.removeItem('rathinam_user');
+    localStorage.removeItem('rathinam_token');
+    localStorage.removeItem('rathinam_active_tab');
+    localStorage.removeItem('rathinam_data_entry_subtab');
+    localStorage.removeItem('rathinam_master_subtab');
+    window.location.hash = '';
   };
 
   useEffect(() => {

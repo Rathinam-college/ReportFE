@@ -155,6 +155,11 @@ export default function MonthlyAttachmentsModal({
     }
   };
 
+  const handleFilesSelected = (newFiles) => {
+    setSelectedFiles(prev => [...prev, ...newFiles]);
+    setActiveTab('upload');
+  };
+
   const handleDrop = (e) => {
     e.preventDefault();
     e.stopPropagation();
@@ -168,11 +173,6 @@ export default function MonthlyAttachmentsModal({
     if (e.target.files && e.target.files.length > 0) {
       handleFilesSelected(Array.from(e.target.files));
     }
-  };
-
-  const handleFilesSelected = (newFiles) => {
-    setSelectedFiles(prev => [...prev, ...newFiles]);
-    setActiveTab('upload');
   };
 
   const removeSelectedFile = (idx) => {

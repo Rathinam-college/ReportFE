@@ -100,6 +100,16 @@ export default function PresentationsDashboardSection({
     }
   }, [module, searchQuery, filterPeriod, mode, periodId]);
 
+  const loadFullPresentation = async (presId) => {
+    const res = await fetch(`/api/presentations/${presId}`);
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Could not load presentation');
+    }
+    const data = await res.json();
+    return data.presentation;
+  };
+
   useEffect(() => {
     fetchPresentations();
   }, [fetchPresentations]);
@@ -120,16 +130,6 @@ export default function PresentationsDashboardSection({
       document.getElementById('food-presentations-section')?.scrollIntoView({ behavior: 'smooth' });
     }
   }, [launchLatestSignal]);
-
-  const loadFullPresentation = async (presId) => {
-    const res = await fetch(`/api/presentations/${presId}`);
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.detail || 'Could not load presentation');
-    }
-    const data = await res.json();
-    return data.presentation;
-  };
 
   const handleCreateSubmit = async (e) => {
     e.preventDefault();

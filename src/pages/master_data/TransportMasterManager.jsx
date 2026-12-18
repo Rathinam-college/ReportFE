@@ -139,24 +139,16 @@ export default function TransportMasterManager() {
     setDragOverIdx(null);
   };
 
-  const handleDrop = async (e, targetIdx) => {
-    e.preventDefault();
-    if (draggedIdx === null || draggedIdx === targetIdx) {
-      setDraggedIdx(null);
-      setDragOverIdx(null);
-      return;
-    }
-    const fromIdx = draggedIdx;
-    setDraggedIdx(null);
-    setDragOverIdx(null);
-    await executeReorder(fromIdx, targetIdx);
-  };
-
-  const handleMoveStep = async (idx, step) => {
-    const targetIdx = idx + step;
-    if (targetIdx < 0 || targetIdx >= filteredParameters.length) return;
-    await executeReorder(idx, targetIdx);
-  };
+  // Filtered parameters
+  const filteredParameters = useMemo(() => {
+    return parameters.filter(p => {
+      const matchSearch = p.param_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                          p.section.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                          (p.formula && p.formula.toLowerCase().includes(searchTerm.toLowerCase()));
+      const matchSection = selectedSection === 'ALL' || p.section === selectedSection;
+      return matchSearch && matchSection;
+    });
+  }, [parameters, searchTerm, selectedSection]);
 
   const executeReorder = async (fromIdx, targetIdx) => {
     const sourceParam = filteredParameters[fromIdx];
@@ -204,6 +196,25 @@ export default function TransportMasterManager() {
     }
   };
 
+  const handleDrop = async (e, targetIdx) => {
+    e.preventDefault();
+    if (draggedIdx === null || draggedIdx === targetIdx) {
+      setDraggedIdx(null);
+      setDragOverIdx(null);
+      return;
+    }
+    const fromIdx = draggedIdx;
+    setDraggedIdx(null);
+    setDragOverIdx(null);
+    await executeReorder(fromIdx, targetIdx);
+  };
+
+  const handleMoveStep = async (idx, step) => {
+    const targetIdx = idx + step;
+    if (targetIdx < 0 || targetIdx >= filteredParameters.length) return;
+    await executeReorder(idx, targetIdx);
+  };
+
   // Group sections
   const existingSections = useMemo(() => {
     const secs = new Set(parameters.map(p => p.section).filter(Boolean));
@@ -236,17 +247,6 @@ export default function TransportMasterManager() {
     }
     return { bg: '#faf5ff', text: '#7e22ce', border: '#e9d5ff', badge: '#a855f7' };
   };
-
-  // Filtered parameters
-  const filteredParameters = useMemo(() => {
-    return parameters.filter(p => {
-      const matchSearch = p.param_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                          p.section.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                          (p.formula && p.formula.toLowerCase().includes(searchTerm.toLowerCase()));
-      const matchSection = selectedSection === 'ALL' || p.section === selectedSection;
-      return matchSearch && matchSection;
-    });
-  }, [parameters, searchTerm, selectedSection]);
 
   const totalCalculated = parameters.filter(p => !!p.formula).length;
 
