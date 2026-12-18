@@ -7,8 +7,6 @@ import {
 
 export const mapFoodPeriodToColKey = (pObj) => {
   if (!pObj) return null;
-  const found = FOOD_MONTH_COLS.find((c) => String(c.periodId) === String(pObj.id));
-  if (found) return found.key;
   const code = String(pObj.period_code || '').trim();
   const label = String(pObj.period_label || '').toLowerCase();
   if (code === '2026-06' || (label.includes('jun') && label.includes('26'))) return 'jun_26_actual';
