@@ -56,7 +56,7 @@ export default function AuditOperationsDashboard({
   onRefreshAttachments
 }) {
   const [searchTerm, setSearchTerm] = useState('');
-  const [activeTopic, setActiveTopic] = useState('non_academic_report');
+  const [activeTopic, setActiveTopic] = useState('nc_tracker');
   const [showCategoryScores, setShowCategoryScores] = useState(false);
   const [loading, setLoading] = useState(false);
   const [summaryData, setSummaryData] = useState({
@@ -162,9 +162,9 @@ export default function AuditOperationsDashboard({
   );
 
   const topics = [
+    { id: 'nc_tracker', label: 'NC tracker 2026', count: kpis.ncTotal > 0 ? kpis.ncTotal : '—' },
     { id: 'non_academic_report', label: 'Non-academic report', count: kpis.naCount > 0 ? kpis.naCount : '—' },
     { id: 'non_academic_schedule', label: 'Audit schedule', count: kpis.schEntered > 0 ? kpis.schEntered : '—' },
-    { id: 'nc_tracker', label: 'NC tracker 2026', count: kpis.ncTotal > 0 ? kpis.ncTotal : '—' },
     { id: 'internal_report', label: 'Internal audit report', count: kpis.intEntered > 0 ? kpis.intEntered : '—' }
   ];
 
