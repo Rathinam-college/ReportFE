@@ -6,6 +6,7 @@ import {
 import DepartmentQuickLinksDock from '../../../components/attachments/DepartmentQuickLinksDock';
 import YearMonthFilter from '../../../components/common/YearMonthFilter';
 import ModuleHeaderBadge from '../../../components/common/ModuleHeaderBadge';
+import AssetAuditObservationPanel from '../../data_entry/AssetAuditObservationPanel';
 
 const PALETTE = [
   '#14245C', '#2F4BB8', '#0FA3A3', '#18A058', '#F5A524',
@@ -656,7 +657,8 @@ export default function AssetAuditOperationsDashboard({
               { id: 'it_office_dept', label: 'IT Office Companies Chart' },
               { id: 'tenant_master_entry', label: 'New Asset Entries Chart' },
               { id: 'sticker_work', label: 'Sticker Work Chart' },
-              { id: 'main_store_code', label: 'Main Store & Summary Mix' }
+              { id: 'main_store_code', label: 'Main Store & Summary Mix' },
+              { id: 'observation_tracker', label: 'Observation Tracker (Mail Log)' }
             ].map(f => {
               const active = activeChartSection === f.id;
               return (
@@ -911,6 +913,14 @@ export default function AssetAuditOperationsDashboard({
             );
           })}
         </div>
+      )}
+
+      {/* Asset Audit Point Observation Tracker (Mail Communication Log) */}
+      {(viewMode === 'table' || activeChartSection === 'all' || activeChartSection === 'observation_tracker' || !hasAnyData) && (
+        <AssetAuditObservationPanel
+          mode="dashboard"
+          onOpenEntry={() => onOpenDataEntry?.(!isAllMonths ? Number(activePeriod) : null)}
+        />
       )}
 
       <DepartmentQuickLinksDock

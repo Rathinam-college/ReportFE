@@ -4,6 +4,7 @@ import {
 } from 'lucide-react';
 import MonthlyAttachmentsDashboardSection from '../../components/attachments/MonthlyAttachmentsDashboardSection';
 import YearMonthFilter from '../../components/common/YearMonthFilter';
+import AssetAuditObservationPanel from './AssetAuditObservationPanel';
 
 const SECTION_TABS = [
   { key: 'all', label: 'All 5 Tables' },
@@ -11,7 +12,8 @@ const SECTION_TABS = [
   { key: 'it_office_dept', label: 'IT Office Companies' },
   { key: 'main_store_code', label: 'Main Store Codes' },
   { key: 'tenant_master_entry', label: 'Tenant Master Entry' },
-  { key: 'sticker_work', label: 'Sticker Work' }
+  { key: 'sticker_work', label: 'Sticker Work' },
+  { key: 'observation_tracker', label: 'Observation Tracker (Mail Log)' }
 ];
 
 export default function AssetAuditSpreadsheetEntry({
@@ -389,7 +391,13 @@ export default function AssetAuditSpreadsheetEntry({
         </div>
       )}
 
-      {loading && visibleSections.length === 0 ? (
+      {activeSectionTab === 'observation_tracker' ? (
+        <AssetAuditObservationPanel
+          mode="entry"
+          currentUser={currentUser}
+          onSaved={() => fetchData?.('asset_audit')}
+        />
+      ) : loading && visibleSections.length === 0 ? (
         <div style={{ padding: '32px', textAlign: 'center', color: '#64748b' }}>Loading Asset Audit tables...</div>
       ) : (
         visibleSections.map((sec) => {

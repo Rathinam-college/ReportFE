@@ -198,45 +198,20 @@ export default function AuditSpreadsheetEntry({
     try {
       const res = await fetch(`/api/audit/summary?period_id=${editingPeriodId}`);
       const data = await res.json();
+      if (!res.ok) throw new Error(data?.detail || 'Failed to load Audit data');
       if (data?.status === 'success') {
         const repList = data.non_academic_report || [];
-        if (repList.length > 0) {
-          setNaReportRows(repList);
-        } else {
-          const mRep = await fetchActiveMasters('non_academic_report');
-          setNaReportRows(mRep.map((m, idx) => mapMasterRowForTopic('non_academic_report', m, idx)));
-        }
-
         const schList = data.non_academic_schedule || [];
-        if (schList.length > 0) {
-          setNaScheduleRows(schList);
-        } else {
-          const mSch = await fetchActiveMasters('non_academic_schedule');
-          setNaScheduleRows(mSch.map((m, idx) => mapMasterRowForTopic('non_academic_schedule', m, idx)));
-        }
-
         const ncList = data.nc_tracker || [];
-        if (ncList.length > 0) {
-          setNcTrackerRows(ncList);
-        } else {
-          const mNc = await fetchActiveMasters('nc_tracker');
-          setNcTrackerRows(mNc.map((m, idx) => mapMasterRowForTopic('nc_tracker', m, idx)));
-        }
         const intList = data.internal_report || [];
+
+        setNaReportRows(repList);
+        setNaScheduleRows(schList);
+        setNcTrackerRows(ncList);
+        setInternalRows(intList);
         if (intList.length > 0) {
-          setInternalRows(intList);
           if (intList[0].cycle_no) setInternalCycleNo(intList[0].cycle_no);
           if (intList[0].criteria) setInternalCriteria(intList[0].criteria);
-        } else {
-          // Auto-populate departments from Audit Master Data if this month has no saved internal audit rows yet
-          const activeMasters = await fetchActiveMasters('internal_report');
-          if (activeMasters.length > 0) {
-            setInternalCycleNo(activeMasters[0].default_cycle_no || '12');
-            setInternalCriteria(activeMasters[0].default_criteria || 'QMS - 9001:2015');
-            setInternalRows(activeMasters.map((m, idx) => mapMasterRowForTopic('internal_report', m, idx)));
-          } else {
-            setInternalRows([]);
-          }
         }
       }
     } catch (err) {
@@ -250,53 +225,137 @@ export default function AuditSpreadsheetEntry({
     loadTopicData();
   }, [editingPeriodId]);
 
-  const handleSaveActiveTopic = async () => {
-    if (!editingPeriodId || isClosed) return;
-    setSaving(true);
-    setStatusMsg(null);
-    try {
-      let url = '';
-      let payload = { period_id: Number(editingPeriodId) };
-      if (activeTopic === 'non_academic_report') {
-        url = '/api/audit/non-academic-report';
-        payload.rows = naReportRows.map((r) => ({
-          ...r,
-          max_score: r.max_score !== undefined && r.max_score !== null && String(r.max_score).trim() !== ''
-            ? r.max_score
-            : (getDepartmentMaxScore(r.department) ?? '')
-        }));
-      } else if (activeTopic === 'non_academic_schedule') {
-        url = '/api/audit/non-academic-schedule';
-        payload.rows = naScheduleRows;
-      } else if (activeTopic === 'nc_tracker') {
-        url = '/api/audit/nc-tracker';
-        payload.rows = ncTrackerRows;
-      } else {
-        url = '/api/audit/internal-report';
-        payload.cycle_no = internalCycleNo;
-        payload.criteria = internalCriteria;
-        payload.rows = internalRows.map((r) => ({
+  const getTopicState = (topic) => {
+    if (topic === 'non_academic_report') return { rows: naReportRows, setRows: setNaReportRows };
+    if (topic === 'non_academic_schedule') return { rows: naScheduleRows, setRows: setNaScheduleRows };
+    if (topic === 'nc_tracker') return { rows: ncTrackerRows, setRows: setNcTrackerRows };
+    return { rows: internalRows, setRows: setInternalRows };
+  };
+
+  const buildTopicSaveRequest = (topic, rowsToSave) => {
+    const base = { period_id: Number(editingPeriodId) };
+    if (topic === 'non_academic_report') {
+      return {
+        url: '/api/audit/non-academic-report',
+        payload: {
+          ...base,
+          rows: rowsToSave.map((r) => ({
+            ...r,
+            max_score: r.max_score !== undefined && r.max_score !== null && String(r.max_score).trim() !== ''
+              ? r.max_score
+              : (getDepartmentMaxScore(r.department) ?? '')
+          }))
+        }
+      };
+    }
+    if (topic === 'non_academic_schedule') {
+      return { url: '/api/audit/non-academic-schedule', payload: { ...base, rows: rowsToSave } };
+    }
+    if (topic === 'nc_tracker') {
+      return { url: '/api/audit/nc-tracker', payload: { ...base, rows: rowsToSave } };
+    }
+    return {
+      url: '/api/audit/internal-report',
+      payload: {
+        ...base,
+        cycle_no: internalCycleNo,
+        criteria: internalCriteria,
+        rows: rowsToSave.map((r) => ({
           ...r,
           cycle_no: internalCycleNo,
           criteria: internalCriteria
-        }));
+        }))
       }
+    };
+  };
 
+  const refreshSingleTopic = async (topic) => {
+    const res = await fetch(`/api/audit/summary?period_id=${editingPeriodId}`);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data?.status !== 'success') return;
+    const freshRows = data[topic] || [];
+    getTopicState(topic).setRows(freshRows);
+    if (topic === 'internal_report' && freshRows.length > 0) {
+      if (freshRows[0].cycle_no) setInternalCycleNo(freshRows[0].cycle_no);
+      if (freshRows[0].criteria) setInternalCriteria(freshRows[0].criteria);
+    }
+  };
+
+  const saveTopicRows = async (topic, rowsToSave, options = {}) => {
+    if (!editingPeriodId || isClosed) return false;
+    const blankDeptCount = rowsToSave.filter((r) => !String(r.department || '').trim()).length;
+    setSaving(true);
+    setStatusMsg(null);
+    try {
+      const { url, payload } = buildTopicSaveRequest(topic, rowsToSave);
       const resp = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
-      const resData = await resp.json();
+      const resData = await resp.json().catch(() => ({}));
       if (!resp.ok) throw new Error(resData?.detail || 'Failed to save');
-      setStatusMsg({ type: 'success', text: resData?.message || 'Saved successfully' });
+
+      if (options.applyRowsOnSuccess) {
+        getTopicState(topic).setRows(rowsToSave);
+      }
+      if (options.reloadAfterSave !== false && blankDeptCount === 0) {
+        await refreshSingleTopic(topic);
+      }
+
+      if (blankDeptCount > 0 && !options.ignoreBlankWarning) {
+        setStatusMsg({
+          type: 'warning',
+          text: `${resData?.message || 'Saved valid rows'}. Warning: ${blankDeptCount} row(s) with blank Department / Function were skipped.`
+        });
+      } else {
+        setStatusMsg({
+          type: 'success',
+          text: options.successText || resData?.message || 'Saved successfully'
+        });
+      }
       if (fetchData) fetchData('audit');
       setTimeout(() => setStatusMsg(null), 4000);
+      return true;
     } catch (err) {
-      setStatusMsg({ type: 'error', text: err.message || 'Save failed' });
+      setStatusMsg({
+        type: 'error',
+        text: options.errorPrefix ? `${options.errorPrefix}: ${err.message || 'Request failed'}` : (err.message || 'Save failed')
+      });
+      return false;
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleSaveActiveTopic = async () => {
+    const { rows } = getTopicState(activeTopic);
+    await saveTopicRows(activeTopic, rows);
+  };
+
+  const handleDeleteRow = async (topic, targetIdx) => {
+    if (isClosed || saving) return;
+    const { rows, setRows } = getTopicState(topic);
+    const removedRow = rows[targetIdx];
+    if (!removedRow) return;
+    const nextRows = rows.filter((_, i) => i !== targetIdx);
+    const deptLabel = String(removedRow.department || '').trim();
+
+    if (!removedRow.id && !deptLabel) {
+      setRows(nextRows);
+      setStatusMsg({ type: 'success', text: 'Unsaved blank row removed.' });
+      setTimeout(() => setStatusMsg(null), 2500);
+      return;
+    }
+
+    await saveTopicRows(topic, nextRows, {
+      applyRowsOnSuccess: true,
+      ignoreBlankWarning: true,
+      successText: deptLabel
+        ? `Deleted "${deptLabel}" and saved to database.`
+        : 'Row deleted and saved to database.',
+      errorPrefix: 'Delete failed (row kept)'
+    });
   };
 
   const handleAddRow = () => {
@@ -554,9 +613,9 @@ export default function AuditSpreadsheetEntry({
         <div style={{
           padding: '10px 16px',
           borderRadius: '10px',
-          backgroundColor: statusMsg.type === 'success' ? '#E4F6EC' : '#FBE3E3',
-          border: `1px solid ${statusMsg.type === 'success' ? '#a7f3d0' : '#fecaca'}`,
-          color: statusMsg.type === 'success' ? '#0F6B3A' : '#A32626',
+          backgroundColor: statusMsg.type === 'success' ? '#E4F6EC' : statusMsg.type === 'warning' ? '#FFF7ED' : '#FBE3E3',
+          border: `1px solid ${statusMsg.type === 'success' ? '#a7f3d0' : statusMsg.type === 'warning' ? '#fdba74' : '#fecaca'}`,
+          color: statusMsg.type === 'success' ? '#0F6B3A' : statusMsg.type === 'warning' ? '#9A3412' : '#A32626',
           fontSize: '13px',
           fontWeight: '700',
           display: 'flex',
@@ -603,7 +662,7 @@ export default function AuditSpreadsheetEntry({
                 </thead>
                 <tbody>
                   {naReportRows.length === 0 ? (
-                    <tr><td colSpan={18} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No rows yet. Click "+ Add Row" to add departments.</td></tr>
+                    <tr><td colSpan={18} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No rows yet. Click &quot;+ Add Row&quot; or &quot;Sync Master Data&quot;.</td></tr>
                   ) : naReportRows.map((row, idx) => {
                     const effectiveMaxScore = row.max_score !== undefined && row.max_score !== null && String(row.max_score).trim() !== ''
                       ? row.max_score
@@ -648,7 +707,13 @@ export default function AuditSpreadsheetEntry({
                         <td style={{ padding: '6px 6px' }}><input disabled={isClosed} value={row.remarks || ''} onChange={(e) => setNaReportRows(p => p.map((r, i) => i === idx ? { ...r, remarks: e.target.value } : r))} placeholder="Optional remark..." style={inputStyle()} /></td>
                         <td style={{ padding: '6px 8px', textAlign: 'center' }}>
                           {!isClosed && (
-                            <button type="button" onClick={() => setNaReportRows(p => p.filter((_, i) => i !== idx))} style={{ color: '#A32626', background: 'none', border: 'none', cursor: 'pointer' }}>
+                            <button
+                              type="button"
+                              disabled={saving}
+                              onClick={() => handleDeleteRow('non_academic_report', idx)}
+                              style={{ color: '#A32626', background: 'none', border: 'none', cursor: saving ? 'not-allowed' : 'pointer', opacity: saving ? 0.5 : 1 }}
+                              title="Delete row and save to database"
+                            >
                               <Trash2 size={14} />
                             </button>
                           )}
@@ -678,7 +743,7 @@ export default function AuditSpreadsheetEntry({
                 </thead>
                 <tbody>
                   {naScheduleRows.length === 0 ? (
-                    <tr><td colSpan={9} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No schedule rows yet. Click "+ Add Row".</td></tr>
+                    <tr><td colSpan={9} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No schedule rows yet. Click &quot;+ Add Row&quot; or &quot;Sync Master Data&quot;.</td></tr>
                   ) : naScheduleRows.map((row, idx) => (
                     <tr key={idx} style={{ borderBottom: '1px solid #E1E6F2' }}>
                       <td style={{ padding: '6px 8px', textAlign: 'center', fontWeight: '700' }}>{idx + 1}</td>
@@ -691,7 +756,13 @@ export default function AuditSpreadsheetEntry({
                       <td style={{ padding: '6px 8px' }}><input disabled={isClosed} value={row.remarks || ''} onChange={(e) => setNaScheduleRows(p => p.map((r, i) => i === idx ? { ...r, remarks: e.target.value } : r))} style={inputStyle()} /></td>
                       <td style={{ padding: '6px 8px', textAlign: 'center' }}>
                         {!isClosed && (
-                          <button type="button" onClick={() => setNaScheduleRows(p => p.filter((_, i) => i !== idx))} style={{ color: '#A32626', background: 'none', border: 'none', cursor: 'pointer' }}>
+                          <button
+                            type="button"
+                            disabled={saving}
+                            onClick={() => handleDeleteRow('non_academic_schedule', idx)}
+                            style={{ color: '#A32626', background: 'none', border: 'none', cursor: saving ? 'not-allowed' : 'pointer', opacity: saving ? 0.5 : 1 }}
+                            title="Delete row and save to database"
+                          >
                             <Trash2 size={14} />
                           </button>
                         )}
@@ -794,7 +865,7 @@ export default function AuditSpreadsheetEntry({
                     </thead>
                     <tbody>
                       {deptGroups.length === 0 ? (
-                        <tr><td colSpan={13} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No NC records yet. Click &quot;+ Add Row&quot;.</td></tr>
+                        <tr><td colSpan={13} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No NC records yet. Click &quot;+ Add Row&quot; or &quot;Sync Master Data&quot;.</td></tr>
                       ) : deptGroups.map((grp, gIdx) => {
                         const rowSpan = grp.items.length;
                         const firstRow = grp.items[0].row;
@@ -982,9 +1053,10 @@ export default function AuditSpreadsheetEntry({
                               {!isClosed && (
                                 <button
                                   type="button"
-                                  onClick={() => setNcTrackerRows(p => p.filter((_, i) => i !== origIdx))}
-                                  style={{ color: '#A32626', background: 'none', border: 'none', cursor: 'pointer' }}
-                                  title="Delete NC row"
+                                  disabled={saving}
+                                  onClick={() => handleDeleteRow('nc_tracker', origIdx)}
+                                  style={{ color: '#A32626', background: 'none', border: 'none', cursor: saving ? 'not-allowed' : 'pointer', opacity: saving ? 0.5 : 1 }}
+                                  title="Delete NC row and save to database"
                                 >
                                   <Trash2 size={14} />
                                 </button>
@@ -1044,7 +1116,7 @@ export default function AuditSpreadsheetEntry({
                   </thead>
                   <tbody>
                     {internalRows.length === 0 ? (
-                      <tr><td colSpan={6} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No internal audit rows yet. Click "+ Add Row".</td></tr>
+                      <tr><td colSpan={6} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No internal audit rows yet. Click &quot;+ Add Row&quot; or &quot;Sync Master Data&quot;.</td></tr>
                     ) : internalRows.map((row, idx) => (
                       <tr key={idx} style={{ borderBottom: '1px solid #E1E6F2' }}>
                         <td style={{ padding: '6px 8px', textAlign: 'center', fontWeight: '700' }}>{idx + 1}</td>
@@ -1060,7 +1132,13 @@ export default function AuditSpreadsheetEntry({
                         <td style={{ padding: '6px 10px' }}><input disabled={isClosed} value={row.remarks || ''} onChange={(e) => setInternalRows(p => p.map((r, i) => i === idx ? { ...r, remarks: e.target.value } : r))} style={inputStyle()} /></td>
                         <td style={{ padding: '6px 8px', textAlign: 'center' }}>
                           {!isClosed && (
-                            <button type="button" onClick={() => setInternalRows(p => p.filter((_, i) => i !== idx))} style={{ color: '#A32626', background: 'none', border: 'none', cursor: 'pointer' }}>
+                            <button
+                              type="button"
+                              disabled={saving}
+                              onClick={() => handleDeleteRow('internal_report', idx)}
+                              style={{ color: '#A32626', background: 'none', border: 'none', cursor: saving ? 'not-allowed' : 'pointer', opacity: saving ? 0.5 : 1 }}
+                              title="Delete row and save to database"
+                            >
                               <Trash2 size={14} />
                             </button>
                           )}
