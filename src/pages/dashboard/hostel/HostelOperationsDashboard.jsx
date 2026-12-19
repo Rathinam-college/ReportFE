@@ -15,7 +15,7 @@ import HostelReportsModal from './HostelReportsModal';
 import HostelDashboardCensusView from '../HostelDashboardCensusView';
 import HostelDashboardDataTable from '../HostelDashboardDataTable';
 import MonthlyAttachmentsModal from '../../../components/attachments/MonthlyAttachmentsModal';
-import MonthlyAttachmentsDashboardSection from '../../../components/attachments/MonthlyAttachmentsDashboardSection';
+import DepartmentQuickLinksDock from '../../../components/attachments/DepartmentQuickLinksDock';
 import DashboardRemarksBanner, { extractPeriodRecordRemarks } from '../../../components/common/DashboardRemarksBanner';
 import YearMonthFilter from '../../../components/common/YearMonthFilter';
 import ModuleHeaderBadge from '../../../components/common/ModuleHeaderBadge';
@@ -371,12 +371,12 @@ export default function HostelOperationsDashboard({
             />
           </div>
 
-          {/* 2B. MONTHLY SUPPORTING ATTACHMENTS, PRESENTATIONS & BILLS FOR ACTIVE MONTH */}
+          {/* 2B. MONTHLY ATTACHMENTS, MASTER SHEET & PRESENTATION STUDIO */}
           <div style={{ marginTop: '20px' }}>
-            <MonthlyAttachmentsDashboardSection
+            <DepartmentQuickLinksDock
               module="hostel"
-              periodId={isAllMonths ? 'all' : (activePeriodObj?.id || activePeriod)}
-              periodLabel={isAllMonths ? 'All Months' : (activePeriodObj?.period_label || "Oct'25")}
+              activePeriod={isAllMonths ? 'all' : (activePeriodObj?.id || activePeriod)}
+              activePeriodObj={activePeriodObj}
               periods={effectivePeriods}
               currentUser={null}
               onRefresh={onRefreshAttachments}

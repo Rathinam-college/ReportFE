@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import {
   ArrowUpRight, RefreshCw, Search
 } from 'lucide-react';
-import MonthlyAttachmentsDashboardSection from '../../../components/attachments/MonthlyAttachmentsDashboardSection';
+import DepartmentQuickLinksDock from '../../../components/attachments/DepartmentQuickLinksDock';
 import YearMonthFilter from '../../../components/common/YearMonthFilter';
 import ModuleHeaderBadge from '../../../components/common/ModuleHeaderBadge';
 
@@ -1508,11 +1508,11 @@ export default function PurchaseOperationsDashboard({
         </>
       )}
 
-      {/* Monthly Attachments Section */}
-      <MonthlyAttachmentsDashboardSection
+      {/* Attachments, Master Sheet & Presentation Studio */}
+      <DepartmentQuickLinksDock
         module="purchase"
-        periodId={isAllMonths ? 'all' : (activePeriodObj?.id || activePeriod)}
-        periodLabel={isAllMonths ? 'All Months' : (activePeriodObj?.period_label || 'Selected Month')}
+        activePeriod={isAllMonths ? 'all' : (activePeriodObj?.id || activePeriod)}
+        activePeriodObj={activePeriodObj}
         periods={periods}
         currentUser={null}
         onRefresh={onRefreshAttachments}

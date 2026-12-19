@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import MonthlyAttachmentsModal from '../../components/attachments/MonthlyAttachmentsModal';
+import MasterSheetSection from '../../components/attachments/MasterSheetSection';
+import PresentationsDashboardSection from '../../components/presentations/PresentationsDashboardSection';
 import { formatINR } from '../../utils/formatters';
-import { Plus, Copy, Lock, Unlock, CheckCircle2, AlertTriangle, RefreshCw, Paperclip } from 'lucide-react';
+import { Plus, Copy, Lock, Unlock, CheckCircle2, AlertTriangle, RefreshCw, Paperclip, FileSpreadsheet, Presentation, ClipboardList } from 'lucide-react';
 import MatrixTable from './MatrixTable';
 import AddMonthModal from './AddMonthModal';
 import YearMonthFilter from '../../components/common/YearMonthFilter';
@@ -61,6 +63,11 @@ export default function DataEntryPage({
 }) {
   const [showAttachmentsModal, setShowAttachmentsModal] = useState(false);
   const [attachmentCount, setAttachmentCount] = useState(0);
+  const [entryWorkspaceTab, setEntryWorkspaceTab] = useState('entry'); // 'entry' | 'master_sheets' | 'presentations'
+
+  useEffect(() => {
+    setEntryWorkspaceTab('entry');
+  }, [selectedModule]);
 
   useEffect(() => {
     if (editingPeriodId && selectedModule && selectedModule !== 'development') {
@@ -74,17 +81,101 @@ export default function DataEntryPage({
     }
   }, [editingPeriodId, selectedModule]);
 
+  const displayMod = MODULE_LABELS[selectedModule] || 'Operations';
+  const periods = computedMatrix?.periods || [];
+
+  const departmentEntryTabBar = selectedModule !== 'food' ? (
+    <div style={{
+      display: 'flex',
+      alignItems: 'center',
+      gap: '8px',
+      flexWrap: 'wrap',
+      backgroundColor: '#F3F5FA',
+      padding: '6px',
+      borderRadius: '14px',
+      border: '1px solid #E1E6F2',
+      width: 'fit-content'
+    }}>
+      {[
+        { id: 'entry', label: `${displayMod} Data Entry`, Icon: ClipboardList },
+        { id: 'master_sheets', label: 'Master Sheet (Upload & Link)', Icon: FileSpreadsheet },
+        { id: 'presentations', label: 'Presentation Studio', Icon: Presentation }
+      ].map(({ id, label, Icon }) => {
+        const isActive = entryWorkspaceTab === id;
+        return (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setEntryWorkspaceTab(id)}
+            style={{
+              padding: '8px 16px',
+              borderRadius: '10px',
+              border: 'none',
+              fontSize: '12.5px',
+              fontWeight: isActive ? '800' : '700',
+              cursor: 'pointer',
+              backgroundColor: isActive ? '#14245C' : 'transparent',
+              color: isActive ? '#F5A524' : '#475569',
+              boxShadow: isActive ? '0 3px 10px rgba(20, 36, 92, 0.2)' : 'none',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '7px',
+              transition: 'all 0.15s ease'
+            }}
+          >
+            <Icon size={14} />
+            <span>{label}</span>
+          </button>
+        );
+      })}
+    </div>
+  ) : null;
+
+  if (selectedModule !== 'food' && entryWorkspaceTab === 'master_sheets') {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        {departmentEntryTabBar}
+        <MasterSheetSection
+          key={`ms-${selectedModule}`}
+          module={selectedModule}
+          mode="entry"
+          currentUser={currentUser}
+        />
+      </div>
+    );
+  }
+
+  if (selectedModule !== 'food' && entryWorkspaceTab === 'presentations') {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        {departmentEntryTabBar}
+        <PresentationsDashboardSection
+          key={`pres-${selectedModule}`}
+          module={selectedModule}
+          mode="entry"
+          periodId={editingPeriodId}
+          periods={periods}
+          currentUser={currentUser}
+          onNavigateInternal={onNavigateInternal}
+        />
+      </div>
+    );
+  }
+
   if (selectedModule === 'development') {
     return (
-  <DevelopmentModulePage
-    view="entry"
-    periods={computedMatrix?.periods || []}
-    activePeriod={editingPeriodId}
-    activePeriodObj={activePeriodObj}
-    setActivePeriod={setEditingPeriodId}
-    currentUser={currentUser}
-    onRefreshAttachments={fetchData}
-  />
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        {departmentEntryTabBar}
+        <DevelopmentModulePage
+          view="entry"
+          periods={periods}
+          activePeriod={editingPeriodId}
+          activePeriodObj={activePeriodObj}
+          setActivePeriod={setEditingPeriodId}
+          currentUser={currentUser}
+          onRefreshAttachments={fetchData}
+        />
+      </div>
     );
   }
 
@@ -142,11 +233,9 @@ export default function DataEntryPage({
     );
   }
 
-  const displayMod = MODULE_LABELS[selectedModule] || 'Operations';
   const moduleLabel = selectedModule === 'food' ? 'Food Operations' : selectedModule === 'hostel' ? 'Hostel Resident Operations' : selectedModule === 'transport' ? 'Transport & Fleet Operations' : `${displayMod} Operations`;
   const matrixTitle = selectedModule === 'food' ? 'Food Expense Matrix' : selectedModule === 'hostel' ? 'Hostel Operations & Expense Matrix' : selectedModule === 'transport' ? 'Transport Fleet Operations & Expense Matrix' : `${displayMod} Operations Matrix`;
 
-  const periods = computedMatrix.periods || [];
   const currentIdx = periods.findIndex(p => p.id === editingPeriodId);
   const prevPeriod = currentIdx > 0 ? periods[currentIdx - 1] : null;
   const currentPeriod = periods.find(p => p.id === editingPeriodId) || activePeriodObj;
@@ -154,6 +243,7 @@ export default function DataEntryPage({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+      {departmentEntryTabBar}
       
       {/* Sticky Unified Toolbar: Month Filter + Attachments + Clone + Lock in One Place */}
       {selectedModule !== 'hostel' && selectedModule !== 'cctv' && (

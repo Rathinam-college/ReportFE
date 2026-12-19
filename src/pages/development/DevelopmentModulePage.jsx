@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import initialReportData from './data_store.json';
 import MonthlyAttachmentsDashboardSection from '../../components/attachments/MonthlyAttachmentsDashboardSection';
+import DepartmentQuickLinksDock from '../../components/attachments/DepartmentQuickLinksDock';
 import YearMonthFilter from '../../components/common/YearMonthFilter';
 import './DevelopmentModulePage.css';
 
@@ -561,7 +562,8 @@ export default function DevelopmentModulePage({
                 ]} rows={actionRows.slice(0, 5)} />
               </section>
 
-              {(view === 'dashboard' || view === 'entry') && <MonthlyAttachmentsDashboardSection module="development" periodId={periodId} periodLabel={periodLabel} periods={periods} currentUser={currentUser} onRefresh={onRefreshAttachments} />}
+              {view === 'dashboard' && <DepartmentQuickLinksDock module="development" activePeriod={periodId} activePeriodObj={periods.find(p => String(p.id) === String(periodId)) || null} periods={periods} currentUser={currentUser} onRefresh={onRefreshAttachments} />}
+              {view === 'entry' && <MonthlyAttachmentsDashboardSection module="development" periodId={periodId} periodLabel={periodLabel} periods={periods} currentUser={currentUser} onRefresh={onRefreshAttachments} />}
               {view === 'entry' && <section className="dev-card dev-entry-shortcut"><div><span className="dev-eyebrow">DATA ENTRY</span><h3>Development records</h3><p>Create a project, action, milestone, workstream, risk or meeting from this workspace.</p></div><button className="dev-button dev-button-primary" onClick={() => openNewRecord('action')}><Plus size={15} /> Create record</button></section>}
             </div>
           )}

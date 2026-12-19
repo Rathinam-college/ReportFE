@@ -3,7 +3,7 @@ import {
   ClipboardList, ArrowUpRight, RefreshCw, Search, BarChart3, PieChart as PieIcon,
   Table2, Building2, Tags, PackageCheck, Sticker, CheckCircle2, Layers
 } from 'lucide-react';
-import MonthlyAttachmentsDashboardSection from '../../../components/attachments/MonthlyAttachmentsDashboardSection';
+import DepartmentQuickLinksDock from '../../../components/attachments/DepartmentQuickLinksDock';
 import YearMonthFilter from '../../../components/common/YearMonthFilter';
 import ModuleHeaderBadge from '../../../components/common/ModuleHeaderBadge';
 
@@ -913,10 +913,10 @@ export default function AssetAuditOperationsDashboard({
         </div>
       )}
 
-      <MonthlyAttachmentsDashboardSection
+      <DepartmentQuickLinksDock
         module="asset_audit"
-        periodId={isAllMonths ? 'all' : (activePeriodObj?.id || activePeriod)}
-        periodLabel={isAllMonths ? 'All Months' : (activePeriodObj?.period_label || 'Selected Month')}
+        activePeriod={isAllMonths ? 'all' : (activePeriodObj?.id || activePeriod)}
+        activePeriodObj={activePeriodObj}
         periods={matrixPeriods}
         currentUser={null}
         onRefresh={onRefreshAttachments}

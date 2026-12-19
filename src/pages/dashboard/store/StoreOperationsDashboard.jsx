@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Package, ArrowUpRight, RefreshCw, Search, Paperclip } from 'lucide-react';
-import MonthlyAttachmentsDashboardSection from '../../../components/attachments/MonthlyAttachmentsDashboardSection';
+import DepartmentQuickLinksDock from '../../../components/attachments/DepartmentQuickLinksDock';
 import YearMonthFilter from '../../../components/common/YearMonthFilter';
 import ModuleHeaderBadge from '../../../components/common/ModuleHeaderBadge';
 
@@ -198,10 +198,10 @@ export default function StoreOperationsDashboard({
         </button>
       </div>
 
-      <MonthlyAttachmentsDashboardSection
+      <DepartmentQuickLinksDock
         module="store"
-        periodId={isAllMonths ? 'all' : (activePeriodObj?.id || activePeriod)}
-        periodLabel={isAllMonths ? 'All Months' : (activePeriodObj?.period_label || 'Selected Month')}
+        activePeriod={isAllMonths ? 'all' : (activePeriodObj?.id || activePeriod)}
+        activePeriodObj={activePeriodObj}
         periods={periods}
         currentUser={null}
         onRefresh={onRefreshAttachments}

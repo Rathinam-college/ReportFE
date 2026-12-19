@@ -13,7 +13,7 @@ import TransportDashboardCensusView from '../TransportDashboardCensusView';
 import HeroSummary from '../charts/HeroSummary';
 import CategoryCard from '../charts/CategoryCard';
 import TransportVehicleDetailsModal from './TransportVehicleDetailsModal';
-import MonthlyAttachmentsDashboardSection from '../../../components/attachments/MonthlyAttachmentsDashboardSection';
+import DepartmentQuickLinksDock from '../../../components/attachments/DepartmentQuickLinksDock';
 import DashboardRemarksBanner, { extractPeriodRecordRemarks } from '../../../components/common/DashboardRemarksBanner';
 import YearMonthFilter from '../../../components/common/YearMonthFilter';
 import ModuleHeaderBadge from '../../../components/common/ModuleHeaderBadge';
@@ -654,6 +654,108 @@ export default function TransportOperationsDashboard({
     );
   }, [vehiclesList, vehicleSearchTerm]);
 
+  // Dated Fee Collection Status (Demand, Paid, Unpaid)
+  // Rules: 0 / blank / null is treated as no entry; fall back to the latest earlier month with a non-zero value.
+  const feeCollectionStatus = useMemo(() => {
+    const formatAsOfDate = (isoDate) => {
+      if (!isoDate) return '';
+      const parts = String(isoDate).slice(0, 10).split('-');
+      if (parts.length !== 3) return String(isoDate);
+      const dt = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+      if (Number.isNaN(dt.getTime())) return String(isoDate);
+      return dt.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+    };
+
+    const getPeriodLabel = (p) => p?.period_label || p?.period_code || '';
+    const getPeriodAsOf = (p) => {
+      if (!p) return '';
+      const lbl = getPeriodLabel(p);
+      const dtStr = formatAsOfDate(p.end_date);
+      return dtStr ? `${lbl} (${dtStr})` : lbl;
+    };
+
+    const extractFee = (pid) => {
+      const d = effectiveMatrix?.transport_census_by_branch?.[activeBranch]?.[String(pid)] || {};
+      const demand = num(d.fee_demand, 0) || num(d.demand_fee, 0);
+      const paid = num(d.fee_collected, 0) || num(d.paid_fee, 0);
+      const discount = num(d.fee_discount, 0);
+      const rawUnpaid = num(d.fee_unpaid, 0) || num(d.unpaid_fee, 0);
+      return { demand, paid, discount, rawUnpaid };
+    };
+
+    const sortedPeriods = [...visiblePeriods].sort((a, b) =>
+      String(a.start_date || a.period_code || '').localeCompare(String(b.start_date || b.period_code || ''))
+    );
+
+    let searchPeriods = sortedPeriods;
+    if (!isAllMonths && activePeriod) {
+      const selIdx = sortedPeriods.findIndex((p) => String(p.id) === String(activePeriod));
+      if (selIdx >= 0) {
+        searchPeriods = sortedPeriods.slice(0, selIdx + 1);
+      }
+    }
+
+    let demandEntry = null;
+    let paidEntry = null;
+    let rawUnpaidEntry = null;
+
+    for (let i = searchPeriods.length - 1; i >= 0; i -= 1) {
+      const p = searchPeriods[i];
+      const f = extractFee(p.id);
+      if (!demandEntry && f.demand > 0) {
+        demandEntry = { value: f.demand, discount: f.discount, period: p };
+      }
+      if (!paidEntry && f.paid > 0) {
+        paidEntry = { value: f.paid, period: p };
+      }
+      if (!rawUnpaidEntry && f.rawUnpaid > 0) {
+        rawUnpaidEntry = { value: f.rawUnpaid, period: p };
+      }
+      if (demandEntry && paidEntry && rawUnpaidEntry) break;
+    }
+
+    const demandVal = demandEntry ? demandEntry.value : 0;
+    const paidVal = paidEntry ? paidEntry.value : 0;
+    const discountVal = demandEntry ? demandEntry.discount : 0;
+
+    let unpaidVal = 0;
+    let unpaidPeriod = null;
+    let hasUnpaid = false;
+
+    if (demandEntry) {
+      unpaidVal = Math.max(0, demandVal - discountVal - paidVal);
+      hasUnpaid = true;
+      const dIdx = searchPeriods.findIndex((p) => String(p.id) === String(demandEntry.period.id));
+      const pIdx = paidEntry ? searchPeriods.findIndex((p) => String(p.id) === String(paidEntry.period.id)) : -1;
+      unpaidPeriod = pIdx > dIdx ? paidEntry.period : demandEntry.period;
+    } else if (rawUnpaidEntry) {
+      unpaidVal = rawUnpaidEntry.value;
+      unpaidPeriod = rawUnpaidEntry.period;
+      hasUnpaid = true;
+    }
+
+    const selectedPeriod = !isAllMonths
+      ? (sortedPeriods.find((p) => String(p.id) === String(activePeriod)) || activePeriodObj)
+      : null;
+    const latestAsOfPeriod = unpaidPeriod || demandEntry?.period || paidEntry?.period || null;
+    const isFallback = Boolean(
+      selectedPeriod && latestAsOfPeriod && String(latestAsOfPeriod.id) !== String(selectedPeriod.id)
+    );
+    const hasAnyData = Boolean(demandEntry || paidEntry || rawUnpaidEntry);
+    const paidPct = demandVal > 0 ? Math.min(100, (paidVal / demandVal) * 100) : 0;
+    const unpaidPct = demandVal > 0 ? Math.min(100, (unpaidVal / demandVal) * 100) : 0;
+
+    return {
+      hasAnyData,
+      isFallback,
+      selectedLabel: getPeriodLabel(selectedPeriod),
+      latestAsOfLabel: getPeriodAsOf(latestAsOfPeriod),
+      demand: { value: demandVal, hasValue: Boolean(demandEntry), asOf: getPeriodAsOf(demandEntry?.period) },
+      paid: { value: paidVal, hasValue: Boolean(paidEntry), pct: paidPct, asOf: getPeriodAsOf(paidEntry?.period) },
+      unpaid: { value: unpaidVal, hasValue: hasUnpaid, pct: unpaidPct, asOf: getPeriodAsOf(unpaidPeriod) }
+    };
+  }, [visiblePeriods, activeBranch, effectiveMatrix, isAllMonths, activePeriod, activePeriodObj]);
+
   // Operational Fleet Performance Stats (Strictly from DB: vehicle entries & census entries)
   const opDieselLitres = isAllMonths
     ? (vehicleStats?.summary ? num(vehicleStats.summary.diesel_litres, 0) : getParamAllMonthsTotal(activeBranch, 'diesel_litres'))
@@ -958,6 +1060,183 @@ export default function TransportOperationsDashboard({
                 hidePercentage={cat.isPersonCategory}
               />
             ))}
+          </div>
+
+          {/* ----------------------------------------------------------------------- */}
+          {/* 1.75. FEE COLLECTION STATUS (DEMAND · PAID · UNPAID · AS-OF MONTH)      */}
+          {/* ----------------------------------------------------------------------- */}
+          <div style={{
+            backgroundColor: '#ffffff',
+            borderRadius: '20px',
+            border: '1px solid #E1E6F2',
+            padding: '22px 24px',
+            boxShadow: '0 2px 10px rgba(20, 36, 92, 0.04)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '16px',
+            width: '100%',
+            boxSizing: 'border-box'
+          }}>
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '10px'
+            }}>
+              <div>
+                <h2 style={{ fontSize: '16.5px', fontWeight: '800', color: 'var(--primary, #14245C)', margin: 0 }}>
+                  Fee Collection Status (Demand, Paid &amp; Unpaid)
+                </h2>
+                <p style={{ fontSize: '12px', fontWeight: '600', color: '#64748b', margin: '3px 0 0 0' }}>
+                  {feeCollectionStatus.hasAnyData
+                    ? (feeCollectionStatus.isFallback
+                        ? `No non-zero entry in ${feeCollectionStatus.selectedLabel} — showing latest available month: ${feeCollectionStatus.latestAsOfLabel}`
+                        : `Showing latest non-zero fee figures · As of ${feeCollectionStatus.latestAsOfLabel}`)
+                    : `No non-zero Demand, Paid, or Unpaid entries recorded yet for ${activeBranchObj.label}`}
+                </p>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <span style={{
+                  fontSize: '11px',
+                  fontWeight: '800',
+                  padding: '4px 11px',
+                  borderRadius: '9999px',
+                  backgroundColor: '#F3F5FA',
+                  color: '#14245C',
+                  border: '1px solid #E1E6F2'
+                }}>
+                  {activeBranchObj.label}
+                </span>
+                {feeCollectionStatus.hasAnyData && (
+                  <span style={{
+                    fontSize: '11.5px',
+                    fontWeight: '800',
+                    padding: '4px 12px',
+                    borderRadius: '9999px',
+                    backgroundColor: feeCollectionStatus.isFallback ? '#FFF4DB' : '#E4F6EC',
+                    color: feeCollectionStatus.isFallback ? '#92400E' : '#0F6B3A',
+                    border: `1px solid ${feeCollectionStatus.isFallback ? '#F5C451' : '#86EFAC'}`
+                  }}>
+                    As of {feeCollectionStatus.latestAsOfLabel}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+              gap: '14px'
+            }}>
+              {[
+                {
+                  key: 'demand',
+                  label: 'Demand',
+                  value: feeCollectionStatus.demand.hasValue ? formatINR(feeCollectionStatus.demand.value) : '—',
+                  compact: feeCollectionStatus.demand.hasValue ? formatIndianCompact(feeCollectionStatus.demand.value) : 'No entry yet',
+                  badge: null,
+                  asOf: feeCollectionStatus.demand.hasValue ? `As of ${feeCollectionStatus.demand.asOf}` : 'No non-zero entry',
+                  bg: '#F4F7FF',
+                  border: '#C7D7FE',
+                  accent: '#1E3A8A',
+                  badgeBg: '#DBEAFE',
+                  badgeColor: '#1E40AF'
+                },
+                {
+                  key: 'paid',
+                  label: 'Paid',
+                  value: feeCollectionStatus.paid.hasValue
+                    ? formatINR(feeCollectionStatus.paid.value)
+                    : (feeCollectionStatus.demand.hasValue ? '₹0' : '—'),
+                  compact: feeCollectionStatus.paid.hasValue
+                    ? formatIndianCompact(feeCollectionStatus.paid.value)
+                    : 'No paid entry yet',
+                  badge: feeCollectionStatus.demand.hasValue ? `${feeCollectionStatus.paid.pct.toFixed(1)}%` : null,
+                  asOf: feeCollectionStatus.paid.hasValue ? `As of ${feeCollectionStatus.paid.asOf}` : 'No non-zero paid entry',
+                  bg: '#F0FDF4',
+                  border: '#BBF7D0',
+                  accent: '#0F6B3A',
+                  badgeBg: '#DCFCE7',
+                  badgeColor: '#166534'
+                },
+                {
+                  key: 'unpaid',
+                  label: 'Unpaid',
+                  value: feeCollectionStatus.unpaid.hasValue ? formatINR(feeCollectionStatus.unpaid.value) : '—',
+                  compact: feeCollectionStatus.unpaid.hasValue
+                    ? (feeCollectionStatus.unpaid.value > 0 ? formatIndianCompact(feeCollectionStatus.unpaid.value) : 'Fully Paid')
+                    : 'No entry yet',
+                  badge: feeCollectionStatus.demand.hasValue ? `${feeCollectionStatus.unpaid.pct.toFixed(1)}%` : null,
+                  asOf: feeCollectionStatus.unpaid.hasValue ? `As of ${feeCollectionStatus.unpaid.asOf}` : 'No non-zero entry',
+                  bg: '#FEF2F2',
+                  border: '#FECACA',
+                  accent: '#A32626',
+                  badgeBg: '#FEE2E2',
+                  badgeColor: '#991B1B'
+                }
+              ].map((tile) => (
+                <div
+                  key={tile.key}
+                  style={{
+                    backgroundColor: tile.bg,
+                    border: `1px solid ${tile.border}`,
+                    borderRadius: '14px',
+                    padding: '16px 18px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '6px'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                    <span style={{ fontSize: '12px', fontWeight: '800', color: tile.accent, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                      {tile.label}
+                    </span>
+                    {tile.badge && (
+                      <span style={{
+                        fontSize: '11px',
+                        fontWeight: '800',
+                        padding: '2px 8px',
+                        borderRadius: '9999px',
+                        backgroundColor: tile.badgeBg,
+                        color: tile.badgeColor
+                      }}>
+                        {tile.badge}
+                      </span>
+                    )}
+                  </div>
+                  <div style={{ fontSize: '22px', fontWeight: '900', color: '#0F172A', letterSpacing: '-0.02em', lineHeight: 1.2 }}>
+                    {tile.value}
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', marginTop: '2px' }}>
+                    <span style={{ fontSize: '11.5px', fontWeight: '700', color: '#475569' }}>
+                      {tile.compact}
+                    </span>
+                    <span style={{ fontSize: '11px', fontWeight: '700', color: tile.accent }}>
+                      {tile.asOf}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {feeCollectionStatus.demand.hasValue && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11.5px', fontWeight: '700', color: '#475569' }}>
+                  <span>Collection Progress ({feeCollectionStatus.paid.pct.toFixed(1)}% Paid)</span>
+                  <span>{feeCollectionStatus.unpaid.pct.toFixed(1)}% Unpaid</span>
+                </div>
+                <div style={{ width: '100%', height: '8px', borderRadius: '9999px', backgroundColor: '#FEE2E2', overflow: 'hidden' }}>
+                  <div style={{
+                    width: `${feeCollectionStatus.paid.pct}%`,
+                    height: '100%',
+                    borderRadius: '9999px',
+                    backgroundColor: '#16A34A',
+                    transition: 'width 0.3s ease'
+                  }} />
+                </div>
+              </div>
+            )}
           </div>
 
 {/* ----------------------------------------------------------------------- */}
@@ -1565,14 +1844,13 @@ export default function TransportOperationsDashboard({
         </div>
       )}
 
-      {/* MONTHLY SUPPORTING ATTACHMENTS, PRESENTATIONS & BILLS FOR ACTIVE MONTH */}
+      {/* MONTHLY ATTACHMENTS, MASTER SHEET & PRESENTATION STUDIO */}
       <div style={{ marginTop: '18px' }}>
-        <MonthlyAttachmentsDashboardSection
+        <DepartmentQuickLinksDock
           module="transport"
-          periodId={isAllMonths ? 'all' : (activePeriodObj?.id || activePeriod)}
-          periodLabel={isAllMonths ? 'All Months' : (activePeriodObj?.period_label || '—')}
+          activePeriod={isAllMonths ? 'all' : (activePeriodObj?.id || activePeriod)}
+          activePeriodObj={activePeriodObj}
           periods={visiblePeriods}
-          branch={activeBranch}
           currentUser={null}
         />
       </div>

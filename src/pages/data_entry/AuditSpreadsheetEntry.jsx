@@ -54,6 +54,29 @@ const getDepartmentMaxScore = (dept) => {
   return null;
 };
 
+const toDateInputValue = (val) => {
+  const s = String(val || '').trim();
+  if (!s) return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const m = s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);
+  if (m) {
+    const dd = m[1].padStart(2, '0');
+    const mm = m[2].padStart(2, '0');
+    const yyyy = m[3];
+    if (Number(mm) >= 1 && Number(mm) <= 12 && Number(dd) >= 1 && Number(dd) <= 31) {
+      return `${yyyy}-${mm}-${dd}`;
+    }
+  }
+  return '';
+};
+
+const fromDateInputValue = (iso) => {
+  const s = String(iso || '').trim();
+  if (!s) return '';
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return m ? `${m[3]}.${m[2]}.${m[1]}` : s;
+};
+
 export default function AuditSpreadsheetEntry({
   activePeriodObj,
   computedMatrix,
@@ -246,6 +269,26 @@ export default function AuditSpreadsheetEntry({
         url = '/api/audit/non-academic-schedule';
         payload.rows = naScheduleRows;
       } else if (activeTopic === 'nc_tracker') {
+        const missingEndDates = [];
+        ncTrackerRows.forEach((r, idx) => {
+          const dept = String(r.department || '').trim();
+          if (!dept) return;
+          const isRowClosed = String(r.status || '').trim().toLowerCase() === 'closed';
+          const endDt = String(r.closed_date || '').trim();
+          if (isRowClosed && !endDt) {
+            missingEndDates.push(`${dept} (${r.nc_no || `Row ${idx + 1}`})`);
+          }
+        });
+        if (missingEndDates.length > 0) {
+          const sample = missingEndDates.slice(0, 5).join(', ');
+          const extra = missingEndDates.length > 5 ? ` and ${missingEndDates.length - 5} more` : '';
+          setStatusMsg({
+            type: 'error',
+            text: `End date is mandatory when Status is Closed. Please enter End date for: ${sample}${extra}.`
+          });
+          setSaving(false);
+          return;
+        }
         url = '/api/audit/nc-tracker';
         payload.rows = ncTrackerRows;
       } else {
@@ -751,7 +794,7 @@ export default function AuditSpreadsheetEntry({
                     </div>
                   </div>
 
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', minWidth: '1200px', border: '1px solid #CBD5E1' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', minWidth: '1320px', border: '1px solid #CBD5E1' }}>
                     <thead>
                       <tr style={{ backgroundColor: '#14245C', color: '#ffffff' }}>
                         <th style={{ padding: '10px 6px', width: '50px', textAlign: 'center', borderRight: '1px solid rgba(255,255,255,0.15)' }}>Sl.no</th>
@@ -763,14 +806,15 @@ export default function AuditSpreadsheetEntry({
                         <th style={{ padding: '10px 8px', width: '110px', textAlign: 'center', borderRight: '1px solid rgba(255,255,255,0.15)' }}>Severity</th>
                         <th style={{ padding: '10px 8px', minWidth: '130px', textAlign: 'center', borderRight: '1px solid rgba(255,255,255,0.15)' }}>Responsibility</th>
                         <th style={{ padding: '10px 10px', minWidth: '240px', textAlign: 'left', borderRight: '1px solid rgba(255,255,255,0.15)' }}>Action Taken</th>
-                        <th style={{ padding: '10px 8px', width: '110px', textAlign: 'center', borderRight: '1px solid rgba(255,255,255,0.15)' }}>Target date</th>
+                        <th style={{ padding: '10px 8px', width: '140px', textAlign: 'center', borderRight: '1px solid rgba(255,255,255,0.15)' }}>Target date</th>
                         <th style={{ padding: '10px 8px', width: '115px', textAlign: 'center', borderRight: '1px solid rgba(255,255,255,0.15)' }}>Status</th>
+                        <th style={{ padding: '10px 8px', width: '145px', textAlign: 'center', borderRight: '1px solid rgba(255,255,255,0.15)' }}>End date</th>
                         <th style={{ padding: '10px 6px', width: '48px', textAlign: 'center' }}>Del</th>
                       </tr>
                     </thead>
                     <tbody>
                       {deptGroups.length === 0 ? (
-                        <tr><td colSpan={12} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No NC records yet. Click &quot;+ Add Row&quot;.</td></tr>
+                        <tr><td colSpan={13} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No NC records yet. Click &quot;+ Add Row&quot;.</td></tr>
                       ) : deptGroups.map((grp, gIdx) => {
                         const rowSpan = grp.items.length;
                         const firstRow = grp.items[0].row;
@@ -884,13 +928,27 @@ export default function AuditSpreadsheetEntry({
                               />
                             </td>
                             <td style={{ padding: '6px 6px', borderRight: '1px solid #E2E8F0' }}>
-                              <input
-                                disabled={isClosed}
-                                value={row.target_date || ''}
-                                placeholder="dd.mm.yyyy"
-                                onChange={(e) => setNcTrackerRows(p => p.map((r, i) => i === origIdx ? { ...r, target_date: e.target.value } : r))}
-                                style={{ ...inputStyle(), textAlign: 'center' }}
-                              />
+                              {(() => {
+                                const isoTarget = toDateInputValue(row.target_date);
+                                const rawTarget = String(row.target_date || '').trim();
+                                return (
+                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                                    <input
+                                      type="date"
+                                      disabled={isClosed}
+                                      value={isoTarget}
+                                      onChange={(e) => setNcTrackerRows(p => p.map((r, i) => i === origIdx ? { ...r, target_date: fromDateInputValue(e.target.value) } : r))}
+                                      style={{ ...inputStyle(), textAlign: 'center', minWidth: '130px' }}
+                                      title={rawTarget || 'Select target date'}
+                                    />
+                                    {rawTarget && !isoTarget && (
+                                      <span style={{ fontSize: '9.5px', fontWeight: '600', color: '#64748b', textAlign: 'center', lineHeight: 1.1 }}>
+                                        {rawTarget}
+                                      </span>
+                                    )}
+                                  </div>
+                                );
+                              })()}
                             </td>
                             <td style={{ padding: '6px 6px', borderRight: '1px solid #E2E8F0' }}>
                               <select
@@ -909,6 +967,43 @@ export default function AuditSpreadsheetEntry({
                                 <option value="Closed">Closed</option>
                                 <option value="Open">Open</option>
                               </select>
+                            </td>
+                            <td style={{ padding: '6px 6px', borderRight: '1px solid #E2E8F0' }}>
+                              {(() => {
+                                const isStatusClosed = String(row.status || '').trim().toLowerCase() === 'closed';
+                                const rawEnd = String(row.closed_date || '').trim();
+                                const isoEnd = toDateInputValue(rawEnd);
+                                const missingEndDate = isStatusClosed && !rawEnd;
+                                return (
+                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                                    <input
+                                      type="date"
+                                      disabled={isClosed}
+                                      required={isStatusClosed}
+                                      value={isoEnd}
+                                      onChange={(e) => setNcTrackerRows(p => p.map((r, i) => i === origIdx ? { ...r, closed_date: fromDateInputValue(e.target.value) } : r))}
+                                      style={{
+                                        ...inputStyle(),
+                                        textAlign: 'center',
+                                        minWidth: '130px',
+                                        borderColor: missingEndDate ? '#DC2626' : (isStatusClosed ? '#16A34A' : '#CBD5E1'),
+                                        backgroundColor: missingEndDate ? '#FEF2F2' : '#ffffff'
+                                      }}
+                                      title={isStatusClosed ? 'End date is mandatory when Status is Closed' : (rawEnd || 'Select completion / end date')}
+                                    />
+                                    {missingEndDate && (
+                                      <span style={{ fontSize: '9.5px', fontWeight: '700', color: '#DC2626', textAlign: 'center', lineHeight: 1.1 }}>
+                                        Required
+                                      </span>
+                                    )}
+                                    {rawEnd && !isoEnd && (
+                                      <span style={{ fontSize: '9.5px', fontWeight: '600', color: '#64748b', textAlign: 'center', lineHeight: 1.1 }}>
+                                        {rawEnd}
+                                      </span>
+                                    )}
+                                  </div>
+                                );
+                              })()}
                             </td>
                             <td style={{ padding: '6px 6px', textAlign: 'center' }}>
                               {!isClosed && (

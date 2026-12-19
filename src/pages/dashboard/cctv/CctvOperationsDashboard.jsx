@@ -7,7 +7,7 @@ import {
   Server, Fingerprint, X
 } from 'lucide-react';
 import { CANONICAL_CCTV_PARAMETERS } from '../../data_entry/CctvSpreadsheetEntry';
-import MonthlyAttachmentsDashboardSection from '../../../components/attachments/MonthlyAttachmentsDashboardSection';
+import DepartmentQuickLinksDock from '../../../components/attachments/DepartmentQuickLinksDock';
 import YearMonthFilter from '../../../components/common/YearMonthFilter';
 import ModuleHeaderBadge from '../../../components/common/ModuleHeaderBadge';
 import './CctvOperationsDashboard.css';
@@ -2019,14 +2019,14 @@ export default function CctvOperationsDashboard({
       )}
 
       {/* ========================================================================= */}
-      {/* SECTION 4 · ATTACHMENTS (HIDDEN IN CAMERA DETAILS SUB-PAGE)               */}
+      {/* SECTION 4 · ATTACHMENTS, MASTER SHEET & PRESENTATIONS                     */}
       {/* ========================================================================= */}
       {!showCameraDetailsPage && (
-        <section aria-label="Attached Files and Presentations" style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-          <MonthlyAttachmentsDashboardSection
+        <section aria-label="Attached Files, Master Sheet and Presentations" style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+          <DepartmentQuickLinksDock
             module="cctv"
-            periodId={isAllMonths ? 'all' : (activePeriodObj?.id || activePeriod)}
-            periodLabel={isAllMonths ? 'All Months' : (activePeriodObj?.period_label || 'Selected Month')}
+            activePeriod={isAllMonths ? 'all' : (activePeriodObj?.id || activePeriod)}
+            activePeriodObj={activePeriodObj}
             periods={periods}
             currentUser={null}
             onRefresh={() => { fetchPeriodAttachments(); onRefreshAttachments?.(); }}

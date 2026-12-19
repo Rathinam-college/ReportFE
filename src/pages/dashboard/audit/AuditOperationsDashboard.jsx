@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { ArrowUpRight, RefreshCw, Search, CheckCircle2, AlertTriangle, Calendar, FileCheck } from 'lucide-react';
-import MonthlyAttachmentsDashboardSection from '../../../components/attachments/MonthlyAttachmentsDashboardSection';
+import { ArrowUpRight, RefreshCw, Search, CheckCircle2, AlertTriangle, Calendar, FileCheck, X } from 'lucide-react';
+import DepartmentQuickLinksDock from '../../../components/attachments/DepartmentQuickLinksDock';
 import YearMonthFilter from '../../../components/common/YearMonthFilter';
 import ModuleHeaderBadge from '../../../components/common/ModuleHeaderBadge';
 
@@ -58,6 +58,7 @@ export default function AuditOperationsDashboard({
   const [searchTerm, setSearchTerm] = useState('');
   const [activeTopic, setActiveTopic] = useState('nc_tracker');
   const [showCategoryScores, setShowCategoryScores] = useState(false);
+  const [ncDetailModal, setNcDetailModal] = useState(null); // { department, periodId, periodLabel, statusFilter: 'all' | 'open' | 'closed' }
   const [loading, setLoading] = useState(false);
   const [summaryData, setSummaryData] = useState({
     non_academic_report: [],
@@ -65,6 +66,20 @@ export default function AuditOperationsDashboard({
     nc_tracker: [],
     internal_report: []
   });
+
+  useEffect(() => {
+    if (!ncDetailModal) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setNcDetailModal(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [ncDetailModal]);
+
+  const isClosedNc = (st) => {
+    const s = String(st || '').toLowerCase();
+    return s.includes('clos') || s.includes('comp') || s.includes('done');
+  };
 
   const activePeriodObj = periods.find(p => String(p.id) === String(activePeriod)) || null;
   const isAllMonths = !activePeriod || activePeriod === 'all';
@@ -869,14 +884,24 @@ export default function AuditOperationsDashboard({
                             <text x="56" y="69" textAnchor="middle" fill="#64748b" fontSize="10" fontWeight="700">Total NCs</text>
                           </svg>
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12.5px', fontWeight: '700', color: '#14245C' }}>
+                            <button
+                              type="button"
+                              onClick={() => kpis.ncOpen > 0 && setNcDetailModal({ department: null, periodId: null, periodLabel: isAllMonths ? 'All Months' : (activePeriodObj?.period_label || 'Selected Month'), statusFilter: 'open' })}
+                              style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12.5px', fontWeight: '700', color: '#14245C', background: 'none', border: 'none', padding: '2px 4px', cursor: kpis.ncOpen > 0 ? 'pointer' : 'default', textAlign: 'left', borderRadius: '6px' }}
+                              title="Click to view open / in-progress NCs"
+                            >
                               <span style={{ width: '10px', height: '10px', borderRadius: '9999px', backgroundColor: '#D6455D', display: 'inline-block' }} />
-                              <span>In progress: {kpis.ncTotal > 0 ? kpis.ncOpen : '—'}</span>
-                            </div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12.5px', fontWeight: '700', color: '#14245C' }}>
+                              <span style={{ textDecoration: kpis.ncOpen > 0 ? 'underline' : 'none', textUnderlineOffset: '3px' }}>In progress: {kpis.ncTotal > 0 ? kpis.ncOpen : '—'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => kpis.ncClosed > 0 && setNcDetailModal({ department: null, periodId: null, periodLabel: isAllMonths ? 'All Months' : (activePeriodObj?.period_label || 'Selected Month'), statusFilter: 'closed' })}
+                              style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12.5px', fontWeight: '700', color: '#14245C', background: 'none', border: 'none', padding: '2px 4px', cursor: kpis.ncClosed > 0 ? 'pointer' : 'default', textAlign: 'left', borderRadius: '6px' }}
+                              title="Click to view closed NCs and their end dates"
+                            >
                               <span style={{ width: '10px', height: '10px', borderRadius: '9999px', backgroundColor: '#18A058', display: 'inline-block' }} />
-                              <span>Closed: {kpis.ncTotal > 0 ? kpis.ncClosed : '—'}</span>
-                            </div>
+                              <span style={{ textDecoration: kpis.ncClosed > 0 ? 'underline' : 'none', textUnderlineOffset: '3px' }}>Closed: {kpis.ncTotal > 0 ? kpis.ncClosed : '—'}</span>
+                            </button>
                           </div>
                         </div>
 
@@ -923,10 +948,6 @@ export default function AuditOperationsDashboard({
                         deptMap.get(key).byPeriod[pidKey].push(r);
                       });
                       const deptList = Array.from(deptMap.values());
-                      const isClosedNc = (st) => {
-                        const s = String(st || '').toLowerCase();
-                        return s.includes('clos') || s.includes('comp') || s.includes('done');
-                      };
 
                       return (
                         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px', minWidth: '880px' }}>
@@ -994,17 +1015,34 @@ export default function AuditOperationsDashboard({
                                       >
                                         {cnt > 0 ? (
                                           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px' }}>
-                                            <span style={{ fontWeight: '800', color: '#14245C' }}>{cnt} NC{cnt > 1 ? 's' : ''}</span>
+                                            <button
+                                              type="button"
+                                              onClick={() => setNcDetailModal({ department: dept.department, periodId: String(p.id), periodLabel: p.period_label, statusFilter: 'all' })}
+                                              style={{ fontWeight: '800', color: '#14245C', background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: '12.5px', textDecoration: 'underline', textDecorationColor: 'rgba(20,36,92,0.28)', textUnderlineOffset: '2px' }}
+                                              title={`View all ${cnt} NCs for ${dept.department} (${p.period_label})`}
+                                            >
+                                              {cnt} NC{cnt > 1 ? 's' : ''}
+                                            </button>
                                             <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', justifyContent: 'center' }}>
                                               {openCnt > 0 && (
-                                                <span style={{ padding: '1px 7px', borderRadius: '999px', fontSize: '10.5px', fontWeight: '800', backgroundColor: '#FBE3E3', color: '#A32626' }}>
+                                                <button
+                                                  type="button"
+                                                  onClick={() => setNcDetailModal({ department: dept.department, periodId: String(p.id), periodLabel: p.period_label, statusFilter: 'open' })}
+                                                  style={{ padding: '2px 8px', borderRadius: '999px', fontSize: '10.5px', fontWeight: '800', backgroundColor: '#FBE3E3', color: '#A32626', border: '1px solid #F5BFC5', cursor: 'pointer' }}
+                                                  title={`View ${openCnt} open NCs for ${dept.department} (${p.period_label})`}
+                                                >
                                                   {openCnt} Open
-                                                </span>
+                                                </button>
                                               )}
                                               {closedCnt > 0 && (
-                                                <span style={{ padding: '1px 7px', borderRadius: '999px', fontSize: '10.5px', fontWeight: '800', backgroundColor: '#E4F6EC', color: '#0F6B3A' }}>
+                                                <button
+                                                  type="button"
+                                                  onClick={() => setNcDetailModal({ department: dept.department, periodId: String(p.id), periodLabel: p.period_label, statusFilter: 'closed' })}
+                                                  style={{ padding: '2px 8px', borderRadius: '999px', fontSize: '10.5px', fontWeight: '800', backgroundColor: '#E4F6EC', color: '#0F6B3A', border: '1px solid #A7F3D0', cursor: 'pointer' }}
+                                                  title={`View ${closedCnt} closed NCs and end dates for ${dept.department} (${p.period_label})`}
+                                                >
                                                   {closedCnt} Closed
-                                                </span>
+                                                </button>
                                               )}
                                             </div>
                                           </div>
@@ -1015,7 +1053,16 @@ export default function AuditOperationsDashboard({
                                     );
                                   })}
                                   <td style={{ padding: '9px 12px', textAlign: 'right', fontWeight: '800', color: '#14245C', backgroundColor: '#F3F5FA', borderLeft: '1px solid #E1E6F2', whiteSpace: 'nowrap' }}>
-                                    {rowTotal > 0 ? `${rowTotal} (${rowClosed} closed)` : '—'}
+                                    {rowTotal > 0 ? (
+                                      <button
+                                        type="button"
+                                        onClick={() => setNcDetailModal({ department: dept.department, periodId: null, periodLabel: 'All Months', statusFilter: 'all' })}
+                                        style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontWeight: '800', color: '#14245C', fontSize: '12.5px', textDecoration: 'underline', textDecorationColor: 'rgba(20,36,92,0.28)', textUnderlineOffset: '2px' }}
+                                        title={`View all ${rowTotal} NCs for ${dept.department}`}
+                                      >
+                                        {rowTotal} ({rowClosed} closed)
+                                      </button>
+                                    ) : '—'}
                                   </td>
                                 </tr>
                               );
@@ -1037,13 +1084,31 @@ export default function AuditOperationsDashboard({
                                   grandTotal += mCnt;
                                   return (
                                     <td key={`nc-tot-${p.id}`} style={{ padding: '11px 12px', textAlign: 'center', color: '#F5A524', borderLeft: '1px solid rgba(255,255,255,0.12)', whiteSpace: 'nowrap' }}>
-                                      {mCnt > 0 ? `${mCnt} (${mClosed} closed)` : '—'}
+                                      {mCnt > 0 ? (
+                                        <button
+                                          type="button"
+                                          onClick={() => setNcDetailModal({ department: null, periodId: String(p.id), periodLabel: p.period_label, statusFilter: 'all' })}
+                                          style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: '#F5A524', fontWeight: '800', fontSize: '12.5px', textDecoration: 'underline', textDecorationColor: 'rgba(245,165,36,0.45)', textUnderlineOffset: '2px' }}
+                                          title={`View all ${mCnt} NCs for ${p.period_label}`}
+                                        >
+                                          {mCnt} ({mClosed} closed)
+                                        </button>
+                                      ) : '—'}
                                     </td>
                                   );
                                 });
                                 cells.push(
                                   <td key="nc-grand-tot" style={{ padding: '11px 12px', textAlign: 'right', color: '#F5A524', backgroundColor: '#10183A', borderLeft: '1px solid rgba(255,255,255,0.15)', whiteSpace: 'nowrap' }}>
-                                    {grandTotal > 0 ? grandTotal.toLocaleString('en-IN') : '—'}
+                                    {grandTotal > 0 ? (
+                                      <button
+                                        type="button"
+                                        onClick={() => setNcDetailModal({ department: null, periodId: null, periodLabel: 'All Months', statusFilter: 'all' })}
+                                        style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: '#F5A524', fontWeight: '800', fontSize: '12.5px', textDecoration: 'underline', textDecorationColor: 'rgba(245,165,36,0.45)', textUnderlineOffset: '2px' }}
+                                        title="View all NCs across all months"
+                                      >
+                                        {grandTotal.toLocaleString('en-IN')}
+                                      </button>
+                                    ) : '—'}
                                   </td>
                                 );
                                 return cells;
@@ -1065,12 +1130,13 @@ export default function AuditOperationsDashboard({
                             <th style={{ padding: '10px 10px', textAlign: 'left' }}>Responsible</th>
                             <th style={{ padding: '10px 10px', textAlign: 'left' }}>Target date</th>
                             <th style={{ padding: '10px 10px', textAlign: 'left' }}>Status</th>
+                            <th style={{ padding: '10px 10px', textAlign: 'left' }}>End date</th>
                             <th style={{ padding: '10px 10px', textAlign: 'left' }}>Remarks</th>
                           </tr>
                         </thead>
                         <tbody>
                           {filterByDept(filledNcs).length === 0 ? (
-                            <tr><td colSpan={10} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No Non-Conformity records for this period.</td></tr>
+                            <tr><td colSpan={11} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No Non-Conformity records for this period.</td></tr>
                           ) : filterByDept(filledNcs).map((r, i) => {
                             const st = getStatusStyle(r.status);
                             return (
@@ -1089,6 +1155,9 @@ export default function AuditOperationsDashboard({
                                   <span style={{ padding: '3px 10px', borderRadius: '999px', fontSize: '11.5px', fontWeight: '700', backgroundColor: st.bg, color: st.color }}>
                                     {r.status || 'Open'}
                                   </span>
+                                </td>
+                                <td style={{ padding: '9px 10px', fontWeight: r.closed_date ? '700' : '400', color: r.closed_date ? '#0F6B3A' : '#94a3b8' }}>
+                                  {r.closed_date || '—'}
                                 </td>
                                 <td style={{ padding: '9px 10px', color: '#475569' }}>{r.remarks || '—'}</td>
                               </tr>
@@ -1337,15 +1406,218 @@ export default function AuditOperationsDashboard({
         </div>
       </div>
 
-      {/* Supporting Attachments & Bills */}
-      <MonthlyAttachmentsDashboardSection
+      {/* Attachments, Master Sheet & Presentation Studio */}
+      <DepartmentQuickLinksDock
         module="audit"
-        periodId={isAllMonths ? 'all' : (activePeriodObj?.id || activePeriod)}
-        periodLabel={isAllMonths ? 'All Months' : (activePeriodObj?.period_label || 'Selected Month')}
+        activePeriod={isAllMonths ? 'all' : (activePeriodObj?.id || activePeriod)}
+        activePeriodObj={activePeriodObj}
         periods={periods}
         currentUser={null}
         onRefresh={onRefreshAttachments}
       />
+
+      {/* NC Details Drilldown Modal (Open / Closed + End date) */}
+      {ncDetailModal && (() => {
+        const periodLabelMap = new Map(periods.map((p) => [String(p.id), p.period_label || p.period_code || `Period ${p.id}`]));
+        const scopedRows = filledNcs.filter((r) => {
+          if (ncDetailModal.department && (String(r.department || '').trim() || 'Other') !== ncDetailModal.department) return false;
+          if (ncDetailModal.periodId && String(r.period_id) !== String(ncDetailModal.periodId)) return false;
+          return true;
+        });
+        const openCount = scopedRows.filter((r) => !isClosedNc(r.status)).length;
+        const closedCount = scopedRows.filter((r) => isClosedNc(r.status)).length;
+        const modalFilter = ncDetailModal.statusFilter || 'all';
+        const visibleRows = scopedRows.filter((r) => {
+          if (modalFilter === 'open') return !isClosedNc(r.status);
+          if (modalFilter === 'closed') return isClosedNc(r.status);
+          return true;
+        });
+        const headerDept = ncDetailModal.department || 'All Departments';
+        const headerPeriod = ncDetailModal.periodLabel || 'All Months';
+
+        return (
+          <div
+            onClick={() => setNcDetailModal(null)}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              zIndex: 1150,
+              backgroundColor: 'rgba(15, 23, 42, 0.58)',
+              backdropFilter: 'blur(3px)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '20px'
+            }}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              role="dialog"
+              aria-modal="true"
+              aria-label={`NC Details for ${headerDept}`}
+              style={{
+                width: '100%',
+                maxWidth: '1320px',
+                maxHeight: '88vh',
+                backgroundColor: '#ffffff',
+                borderRadius: '18px',
+                border: '1px solid #CBD5E1',
+                boxShadow: '0 24px 60px rgba(15, 23, 42, 0.35)',
+                display: 'flex',
+                flexDirection: 'column',
+                overflow: 'hidden'
+              }}
+            >
+              {/* Modal Top Bar */}
+              <div style={{
+                backgroundColor: '#14245C',
+                color: '#ffffff',
+                padding: '14px 20px',
+                borderBottom: '3px solid #F5A524',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '12px'
+              }}>
+                <div>
+                  <div style={{ fontSize: '15.5px', fontWeight: '900' }}>
+                    NC Details · {headerDept} ({headerPeriod})
+                  </div>
+                  <div style={{ fontSize: '11.5px', fontWeight: '600', color: 'rgba(255,255,255,0.78)', marginTop: '2px' }}>
+                    Showing {visibleRows.length} of {scopedRows.length} NC{scopedRows.length === 1 ? '' : 's'}
+                    {modalFilter === 'closed' ? ' · Closed with End date' : modalFilter === 'open' ? ' · Open / In Progress' : ''}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setNcDetailModal(null)}
+                  aria-label="Close NC details"
+                  style={{
+                    width: '32px',
+                    height: '32px',
+                    borderRadius: '8px',
+                    border: 'none',
+                    backgroundColor: 'rgba(255,255,255,0.14)',
+                    color: '#ffffff',
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center'
+                  }}
+                >
+                  <X size={17} />
+                </button>
+              </div>
+
+              {/* Filter Toggle Pills */}
+              <div style={{
+                padding: '12px 20px',
+                backgroundColor: '#F7F9FD',
+                borderBottom: '1px solid #E1E6F2',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                flexWrap: 'wrap'
+              }}>
+                {[
+                  { id: 'all', label: `All (${scopedRows.length})`, activeBg: '#14245C', activeColor: '#ffffff' },
+                  { id: 'open', label: `Open (${openCount})`, activeBg: '#A32626', activeColor: '#ffffff' },
+                  { id: 'closed', label: `Closed (${closedCount})`, activeBg: '#0F6B3A', activeColor: '#ffffff' }
+                ].map((tab) => {
+                  const isSel = modalFilter === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setNcDetailModal((prev) => ({ ...prev, statusFilter: tab.id }))}
+                      style={{
+                        padding: '6px 14px',
+                        borderRadius: '9999px',
+                        border: isSel ? `1px solid ${tab.activeBg}` : '1px solid #CBD5E1',
+                        backgroundColor: isSel ? tab.activeBg : '#ffffff',
+                        color: isSel ? tab.activeColor : '#334155',
+                        fontSize: '12px',
+                        fontWeight: '800',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Scrollable Details Table */}
+              <div style={{ overflow: 'auto', flex: 1 }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px', minWidth: '1080px' }}>
+                  <thead>
+                    <tr style={{ backgroundColor: '#1E293B', color: '#ffffff', position: 'sticky', top: 0, zIndex: 2 }}>
+                      <th style={{ padding: '10px 8px', textAlign: 'center', width: '70px' }}>NC No</th>
+                      <th style={{ padding: '10px 10px', textAlign: 'left', width: '85px' }}>Month</th>
+                      <th style={{ padding: '10px 10px', textAlign: 'left', minWidth: '120px' }}>Department</th>
+                      <th style={{ padding: '10px 10px', textAlign: 'center', width: '95px' }}>NC Date</th>
+                      <th style={{ padding: '10px 10px', textAlign: 'left', minWidth: '240px' }}>NC Details</th>
+                      <th style={{ padding: '10px 8px', textAlign: 'center', width: '80px' }}>Severity</th>
+                      <th style={{ padding: '10px 10px', textAlign: 'left', width: '120px' }}>Responsible</th>
+                      <th style={{ padding: '10px 10px', textAlign: 'left', minWidth: '200px' }}>Action Taken</th>
+                      <th style={{ padding: '10px 10px', textAlign: 'center', width: '98px' }}>Target date</th>
+                      <th style={{ padding: '10px 10px', textAlign: 'center', width: '105px' }}>Status</th>
+                      <th style={{ padding: '10px 10px', textAlign: 'center', width: '112px' }}>End date</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visibleRows.length === 0 ? (
+                      <tr>
+                        <td colSpan={11} style={{ padding: '32px', textAlign: 'center', color: '#64748b', fontWeight: '600' }}>
+                          No {modalFilter === 'all' ? '' : `${modalFilter} `}NC records found for this selection.
+                        </td>
+                      </tr>
+                    ) : visibleRows.map((r, idx) => {
+                      const rowClosed = isClosedNc(r.status);
+                      const st = getStatusStyle(r.status);
+                      const monthLabel = periodLabelMap.get(String(r.period_id)) || '—';
+                      return (
+                        <tr key={r.id || `${r.period_id}-${r.nc_no}-${idx}`} style={{ borderBottom: '1px solid #E2E8F0', backgroundColor: idx % 2 === 0 ? '#ffffff' : '#F8FAFC' }}>
+                          <td style={{ padding: '9px 8px', textAlign: 'center', fontWeight: '800', color: '#14245C' }}>{r.nc_no || idx + 1}</td>
+                          <td style={{ padding: '9px 10px', fontWeight: '700', color: '#475569', whiteSpace: 'nowrap' }}>{monthLabel}</td>
+                          <td style={{ padding: '9px 10px', fontWeight: '700', color: '#0F172A' }}>{r.department || '—'}</td>
+                          <td style={{ padding: '9px 10px', textAlign: 'center', whiteSpace: 'nowrap' }}>{r.area || '—'}</td>
+                          <td style={{ padding: '9px 10px', color: '#334155', lineHeight: 1.4 }}>{r.nc_description || '—'}</td>
+                          <td style={{ padding: '9px 8px', textAlign: 'center' }}>
+                            {r.severity === 'Major' ? 'High' : (r.severity === 'Minor' ? 'Low' : (r.severity || 'Low'))}
+                          </td>
+                          <td style={{ padding: '9px 10px' }}>{r.responsible_person || '—'}</td>
+                          <td style={{ padding: '9px 10px', color: '#334155', lineHeight: 1.4 }}>{r.corrective_action || '—'}</td>
+                          <td style={{ padding: '9px 10px', textAlign: 'center', whiteSpace: 'nowrap' }}>{r.target_date || '—'}</td>
+                          <td style={{ padding: '9px 10px', textAlign: 'center', whiteSpace: 'nowrap' }}>
+                            <span style={{ padding: '3px 10px', borderRadius: '999px', fontSize: '11px', fontWeight: '800', backgroundColor: st.bg, color: st.color }}>
+                              {r.status || 'Open'}
+                            </span>
+                          </td>
+                          <td style={{ padding: '9px 10px', textAlign: 'center', whiteSpace: 'nowrap' }}>
+                            {rowClosed ? (
+                              r.closed_date ? (
+                                <span style={{ padding: '3px 9px', borderRadius: '8px', backgroundColor: '#E4F6EC', color: '#0F6B3A', fontSize: '11.5px', fontWeight: '800', border: '1px solid #A7F3D0' }}>
+                                  {r.closed_date}
+                                </span>
+                              ) : (
+                                <span style={{ fontSize: '11px', fontWeight: '600', color: '#B45309' }}>Not recorded</span>
+                              )
+                            ) : (
+                              <span style={{ color: '#94a3b8' }}>—</span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
