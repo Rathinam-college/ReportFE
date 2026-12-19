@@ -4,6 +4,7 @@ import {
 } from 'lucide-react';
 import MonthlyAttachmentsDashboardSection from '../../components/attachments/MonthlyAttachmentsDashboardSection';
 import YearMonthFilter from '../../components/common/YearMonthFilter';
+import { getNcDeptRank } from '../../utils/auditDeptOrder';
 
 const SCORE_FIELDS = [
   { key: 'admin_score', label: 'ADMIN' },
@@ -787,6 +788,7 @@ export default function AuditSpreadsheetEntry({
                 }
                 deptIndexMap.get(key).items.push({ row, origIdx });
               });
+              deptGroups.sort((a, b) => getNcDeptRank(a.department) - getNcDeptRank(b.department));
 
               const updateDeptField = (deptKey, field, value) => {
                 if (isClosed) return;

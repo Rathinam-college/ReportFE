@@ -3,6 +3,7 @@ import { ArrowUpRight, RefreshCw, Search, CheckCircle2, AlertTriangle, Calendar,
 import DepartmentQuickLinksDock from '../../../components/attachments/DepartmentQuickLinksDock';
 import YearMonthFilter from '../../../components/common/YearMonthFilter';
 import ModuleHeaderBadge from '../../../components/common/ModuleHeaderBadge';
+import { NC_DEPT_SHORTCUTS, getNcDeptRank } from '../../../utils/auditDeptOrder';
 
 const SCORE_COLS = [
   { key: 'admin_score', label: 'ADMIN' },
@@ -857,18 +858,7 @@ export default function AuditOperationsDashboard({
                     const circ = 2 * Math.PI * r;
                     const closedDash = tot > 0 ? (kpis.ncClosed / tot) * circ : 0;
                     const openDash = tot > 0 ? (kpis.ncOpen / tot) * circ : 0;
-                    const shortcuts = [
-                      { label: 'KPM', q: 'KPM' },
-                      { label: 'RPS', q: 'RPS' },
-                      { label: 'RTC', q: 'RTC' },
-                      { label: 'Physio', q: 'Physio' },
-                      { label: 'RGU', q: 'RGU' },
-                      { label: 'Pharmacy', q: 'Pharmacy' },
-                      { label: 'ZIA', q: 'ZIA' },
-                      { label: 'TIPS', q: 'TIPS' },
-                      { label: 'IT & CCTV', q: 'IT' },
-                      { label: 'Stores', q: 'Stores' }
-                    ];
+                    const shortcuts = NC_DEPT_SHORTCUTS;
                     return (
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '18px', padding: '16px', backgroundColor: '#F7F9FD', borderRadius: '14px', border: '1px solid #E1E6F2' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '18px', flexWrap: 'wrap' }}>
@@ -947,7 +937,7 @@ export default function AuditOperationsDashboard({
                         if (!deptMap.get(key).byPeriod[pidKey]) deptMap.get(key).byPeriod[pidKey] = [];
                         deptMap.get(key).byPeriod[pidKey].push(r);
                       });
-                      const deptList = Array.from(deptMap.values());
+                      const deptList = Array.from(deptMap.values()).sort((a, b) => getNcDeptRank(a.department) - getNcDeptRank(b.department));
 
                       return (
                         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px', minWidth: '880px' }}>
@@ -1137,7 +1127,7 @@ export default function AuditOperationsDashboard({
                         <tbody>
                           {filterByDept(filledNcs).length === 0 ? (
                             <tr><td colSpan={11} style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>No Non-Conformity records for this period.</td></tr>
-                          ) : filterByDept(filledNcs).map((r, i) => {
+                          ) : [...filterByDept(filledNcs)].sort((a, b) => getNcDeptRank(a.department) - getNcDeptRank(b.department)).map((r, i) => {
                             const st = getStatusStyle(r.status);
                             return (
                               <tr key={r.id || i} style={{ borderBottom: '1px solid #E1E6F2' }}>
