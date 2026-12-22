@@ -364,6 +364,28 @@ export default function HostelExpensesBudgetSection({
     return periods || [];
   }, [monthFilter, periods, visibleMonthCols]);
 
+  // Month-wise Total Occupied from Hostel census DB records
+  const monthOccupiedMap = useMemo(() => {
+    const map = {};
+    (visibleMonthCols || []).forEach(m => {
+      const c = m.periodId !== undefined
+        ? (allHostelCensusMap[String(m.periodId)] || allHostelCensusMap[m.periodId] || {})
+        : {};
+      map[m.key] = num(c.total_occupied, num(c.students_total, 0) + num(c.staff_total, 0));
+    });
+    return map;
+  }, [visibleMonthCols, allHostelCensusMap]);
+
+  const totalOccupiedSum = useMemo(() => {
+    return (visibleMonthCols || []).reduce((acc, m) => acc + num(monthOccupiedMap[m.key], 0), 0);
+  }, [visibleMonthCols, monthOccupiedMap]);
+
+  const formatPerPerson = (amount) => {
+    if (!amount || amount <= 0 || Number.isNaN(amount)) return '—';
+    if (amount < 10) return `₹${amount.toFixed(2)}`;
+    return formatINR(amount);
+  };
+
   return (
     <section style={{ display: 'flex', flexDirection: 'column', gap: '20px', width: '100%' }}>
       {/* HOSTEL BUDGET TRACKING SUMMARY */}
@@ -597,7 +619,7 @@ export default function HostelExpensesBudgetSection({
             </div>
 
             {/* Ledger Matrix Table */}
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', minWidth: '980px' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', minWidth: '1120px' }}>
               <thead>
                 {/* Sub-header: group labels */}
                 <tr style={{ backgroundColor: '#f1f5f9', borderBottom: '1px solid #e2e8f0' }}>
@@ -607,7 +629,7 @@ export default function HostelExpensesBudgetSection({
                   <th colSpan={visibleMonthCols.length} style={{ padding: '7px 14px', textAlign: 'center', fontSize: '10px', fontWeight: '800', color: '#1d4ed8', textTransform: 'uppercase', letterSpacing: '0.08em', borderRight: '2px solid #cbd5e1', backgroundColor: '#eff6ff' }}>
                     Month-wise Actual Expenditure (₹)
                   </th>
-                  <th colSpan={3} style={{ padding: '7px 14px', textAlign: 'center', fontSize: '10px', fontWeight: '800', color: '#065f46', textTransform: 'uppercase', letterSpacing: '0.08em', backgroundColor: '#ecfdf5' }}>
+                  <th colSpan={4} style={{ padding: '7px 14px', textAlign: 'center', fontSize: '10px', fontWeight: '800', color: '#065f46', textTransform: 'uppercase', letterSpacing: '0.08em', backgroundColor: '#ecfdf5' }}>
                     Summary
                   </th>
                 </tr>
@@ -652,6 +674,9 @@ export default function HostelExpensesBudgetSection({
                   <th style={{ padding: '11px 14px', textAlign: 'center', minWidth: '90px', backgroundColor: '#3b0764', color: '#d8b4fe' }}>
                     % UTILIZED
                   </th>
+                  <th style={{ padding: '11px 14px', textAlign: 'right', minWidth: '125px', backgroundColor: '#134e4a', color: '#5eead4', borderLeft: '1px solid rgba(255,255,255,0.12)' }}>
+                    PER PERSON COST (₹)
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -661,6 +686,7 @@ export default function HostelExpensesBudgetSection({
                   const balance = sanc - totalSpent;
                   const utilPct = sanc > 0 ? ((totalSpent / sanc) * 100) : 0;
                   const isOver = totalSpent > sanc && sanc > 0;
+                  const perPersonCost = totalOccupiedSum > 0 && totalSpent > 0 ? (totalSpent / totalOccupiedSum) : 0;
 
                   return (
                     <tr key={head.budget_head || idx} style={{
@@ -731,6 +757,15 @@ export default function HostelExpensesBudgetSection({
                           {utilPct.toFixed(1)}%
                         </span>
                       </td>
+
+                      {/* Per Person Cost (Cost / Total Occupied) */}
+                      <td
+                        style={{ padding: '12px 14px', textAlign: 'right', fontWeight: '800', color: perPersonCost > 0 ? '#0f766e' : '#94a3b8', backgroundColor: '#f0fdfa', borderLeft: '1px solid #ccfbf1', whiteSpace: 'nowrap' }}
+                        className="currency-font"
+                        title={perPersonCost > 0 ? `${formatINR(totalSpent)} ÷ ${totalOccupiedSum.toLocaleString('en-IN')} occupied` : undefined}
+                      >
+                        {formatPerPerson(perPersonCost)}
+                      </td>
                     </tr>
                   );
                 })}
@@ -774,6 +809,103 @@ export default function HostelExpensesBudgetSection({
                     }}>
                       {totalSanctionedSum > 0 ? ((allMonthsActualSum / totalSanctionedSum) * 100).toFixed(1) : '0.0'}%
                     </span>
+                  </td>
+                  <td
+                    style={{ padding: '14px 14px', textAlign: 'right', fontSize: '13.5px', fontWeight: '900', color: '#0f766e', backgroundColor: '#ccfbf1', borderLeft: '1px solid #5eead4', whiteSpace: 'nowrap' }}
+                    className="currency-font"
+                    title={totalOccupiedSum > 0 ? `${formatINR(allMonthsActualSum)} ÷ ${totalOccupiedSum.toLocaleString('en-IN')} occupied` : undefined}
+                  >
+                    {formatPerPerson(totalOccupiedSum > 0 ? (allMonthsActualSum / totalOccupiedSum) : 0)}
+                  </td>
+                </tr>
+
+                {/* Total Occupied Row */}
+                <tr style={{ backgroundColor: '#f0f9ff', borderBottom: '2px solid #bae6fd', fontWeight: '800', color: '#0c4a6e' }}>
+                  <td style={{ padding: '12px 10px', textAlign: 'center' }}>
+                    <Users size={14} color="#0c4a6e" style={{ verticalAlign: 'middle' }} />
+                  </td>
+                  <td style={{ padding: '12px 14px', fontSize: '12.5px', fontWeight: '900', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                    Total Occupied
+                  </td>
+                  <td style={{ padding: '12px 14px', textAlign: 'right', color: '#64748b', backgroundColor: '#e0f2fe', borderRight: '2px solid #bae6fd' }}>
+                    —
+                  </td>
+                  {visibleMonthCols.map((m) => {
+                    const occ = num(monthOccupiedMap[m.key], 0);
+                    const isActive = activePeriod !== 'all' && m.key === activeMonthCol;
+                    return (
+                      <td key={`occ-${m.key}`} style={{
+                        padding: '12px 10px', textAlign: 'right', fontSize: '12.5px', fontWeight: isActive ? '900' : '800',
+                        backgroundColor: isActive ? '#dbeafe' : '#f0f9ff',
+                        color: occ > 0 ? '#0c4a6e' : '#94a3b8',
+                        borderRight: '1px solid #bae6fd'
+                      }}>
+                        {occ > 0 ? occ.toLocaleString('en-IN') : '—'}
+                      </td>
+                    );
+                  })}
+                  <td style={{ padding: '12px 14px', textAlign: 'right', fontSize: '13px', fontWeight: '900', color: '#0c4a6e', backgroundColor: '#e0f2fe', borderLeft: '2px solid #7dd3fc' }}>
+                    {totalOccupiedSum > 0 ? totalOccupiedSum.toLocaleString('en-IN') : '—'}
+                  </td>
+                  <td style={{ padding: '12px 14px', textAlign: 'right', color: '#64748b', backgroundColor: '#f0f9ff' }}>
+                    —
+                  </td>
+                  <td style={{ padding: '12px 14px', textAlign: 'center', color: '#64748b', backgroundColor: '#f0f9ff' }}>
+                    —
+                  </td>
+                  <td style={{ padding: '12px 14px', textAlign: 'right', color: '#64748b', backgroundColor: '#f0f9ff', borderLeft: '1px solid #bae6fd' }}>
+                    —
+                  </td>
+                </tr>
+
+                {/* Cost Per Person Row (Monthly Grand Total ÷ Total Occupied) */}
+                <tr style={{ backgroundColor: '#f0fdfa', borderBottom: '2px solid #5eead4', fontWeight: '800', color: '#0f766e' }}>
+                  <td style={{ padding: '12px 10px', textAlign: 'center' }}>
+                    <IndianRupee size={14} color="#0f766e" style={{ verticalAlign: 'middle' }} />
+                  </td>
+                  <td style={{ padding: '12px 14px', fontSize: '12.5px', fontWeight: '900', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                    Cost Per Person
+                  </td>
+                  <td style={{ padding: '12px 14px', textAlign: 'right', color: '#64748b', backgroundColor: '#ccfbf1', borderRight: '2px solid #99f6e4' }}>
+                    —
+                  </td>
+                  {visibleMonthCols.map((m) => {
+                    const mSum = activeBudgetHeads.reduce((acc, h) => acc + num(h[m.key], 0), 0);
+                    const occ = num(monthOccupiedMap[m.key], 0);
+                    const mPerPerson = occ > 0 && mSum > 0 ? (mSum / occ) : 0;
+                    const isActive = activePeriod !== 'all' && m.key === activeMonthCol;
+                    return (
+                      <td
+                        key={`cpp-${m.key}`}
+                        style={{
+                          padding: '12px 10px', textAlign: 'right', fontSize: '12.5px', fontWeight: isActive ? '900' : '800',
+                          backgroundColor: isActive ? '#99f6e4' : '#f0fdfa',
+                          color: mPerPerson > 0 ? '#0f766e' : '#94a3b8',
+                          borderRight: '1px solid #99f6e4',
+                          whiteSpace: 'nowrap'
+                        }}
+                        className="currency-font"
+                        title={mPerPerson > 0 ? `${formatINR(mSum)} ÷ ${occ.toLocaleString('en-IN')} occupied` : undefined}
+                      >
+                        {formatPerPerson(mPerPerson)}
+                      </td>
+                    );
+                  })}
+                  <td
+                    style={{ padding: '12px 14px', textAlign: 'right', fontSize: '13px', fontWeight: '900', color: '#0f766e', backgroundColor: '#ccfbf1', borderLeft: '2px solid #5eead4', whiteSpace: 'nowrap' }}
+                    className="currency-font"
+                    title={totalOccupiedSum > 0 && allMonthsActualSum > 0 ? `${formatINR(allMonthsActualSum)} ÷ ${totalOccupiedSum.toLocaleString('en-IN')} occupied` : undefined}
+                  >
+                    {formatPerPerson(totalOccupiedSum > 0 && allMonthsActualSum > 0 ? (allMonthsActualSum / totalOccupiedSum) : 0)}
+                  </td>
+                  <td style={{ padding: '12px 14px', textAlign: 'right', color: '#64748b', backgroundColor: '#f0fdfa' }}>
+                    —
+                  </td>
+                  <td style={{ padding: '12px 14px', textAlign: 'center', color: '#64748b', backgroundColor: '#f0fdfa' }}>
+                    —
+                  </td>
+                  <td style={{ padding: '12px 14px', textAlign: 'right', color: '#64748b', backgroundColor: '#f0fdfa', borderLeft: '1px solid #99f6e4' }}>
+                    —
                   </td>
                 </tr>
               </tfoot>

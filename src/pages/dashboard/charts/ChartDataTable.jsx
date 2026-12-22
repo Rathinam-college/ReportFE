@@ -314,6 +314,19 @@ export default function ChartDataTable({
     );
   };
 
+  const isCostPerPersonCategory = (catName = '') => {
+    const c = String(catName || '').toLowerCase().trim();
+    return (
+      c.includes('cost per person') ||
+      c.includes('cost/person') ||
+      c.includes('cost / person') ||
+      c.includes('cost per occupant')
+    );
+  };
+
+  const isBottomMetricCategory = (catName = '') =>
+    isPersonCountCategory(catName) || isCostPerPersonCategory(catName);
+
   const formatPersonCount = (val) => {
     if (val === undefined || val === null || val === '' || isNaN(Number(val))) return '0';
     const num = Number(val);
@@ -378,6 +391,40 @@ export default function ChartDataTable({
     });
     return subs;
   }, [categories, periods]);
+
+  // Total person count per period and overall (from Person category, unaffected by search/filter)
+  const personCategoryTotals = useMemo(() => {
+    const personCat = categories.find(cat => isPersonCountCategory(cat.category_name || cat.name));
+    if (!personCat) return { byPeriod: {}, total: 0 };
+    const catId = personCat.category_id || personCat.id;
+    const sub = categorySubtotals[catId] || {};
+    const byPeriod = {};
+    let total = 0;
+    periods.forEach(p => {
+      const cnt = Number(sub[p.id] || 0);
+      byPeriod[p.id] = cnt;
+      total += cnt;
+    });
+    return { byPeriod, total };
+  }, [categories, periods, categorySubtotals]);
+
+  const formatCostPerPersonCell = (amount, isBold = false) => {
+    const numAmt = Number(amount) || 0;
+    const denom = personCategoryTotals.total || 0;
+    if (denom <= 0 || numAmt <= 0) {
+      return <span style={{ color: '#94a3b8' }}>—</span>;
+    }
+    const cpp = numAmt / denom;
+    return (
+      <span
+        style={{ fontWeight: isBold ? '800' : '600', color: '#0f766e', whiteSpace: 'nowrap' }}
+        className="currency-font"
+        title={`${formatIndianFull(numAmt)} ÷ ${Math.round(denom).toLocaleString('en-IN')} persons`}
+      >
+        ₹{cpp.toLocaleString('en-IN', cpp < 10 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 2 })}
+      </span>
+    );
+  };
 
   // Max monthly amount per category (to scale sparklines proportionally)
   const categoryMaxMonths = useMemo(() => {
@@ -1004,102 +1051,125 @@ export default function ChartDataTable({
                       {displayMode === 'percentage_only' ? '% Share' : displayMode === 'amount_only' ? 'Amount (₹)' : '₹ & % Share'}
                     </div>
                   </th>
+                  {selectedModule === 'food' && (
+                    <th style={{ padding: '10px 12px', textAlign: 'right', minWidth: '125px', backgroundColor: '#f0fdfa', color: '#0f766e', borderLeft: '1px solid #99f6e4' }}>
+                      <div style={{ fontWeight: '800' }}>Cost Per Person</div>
+                      <div style={{ fontSize: '10px', fontWeight: '600', color: '#0d9488' }}>
+                        Total ÷ Person
+                      </div>
+                    </th>
+                  )}
                 </tr>
               </thead>
               <tbody>
-                {filteredCategories.map(cat => {
-                  const isPersonCat = isPersonCountCategory(cat.categoryName);
-                  return (
-                    <React.Fragment key={cat.categoryId}>
-                      {/* Category Header Row with Subtotals */}
-                      <tr style={{
-                        backgroundColor: '#f8fafc',
-                        borderTop: '1.5px solid var(--border-card, #e6e8f2)',
-                        borderBottom: '1px solid var(--border-card, #e6e8f2)',
-                        fontWeight: '700'
-                      }}>
-                        <td style={{ padding: '8px 10px' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <span style={{
-                              width: '9px',
-                              height: '9px',
-                              borderRadius: '50%',
-                              backgroundColor: cat.color,
-                              flexShrink: 0
-                            }} />
-                            <strong style={{ color: '#0f172a', fontSize: '13px' }}>
-                              {cat.categoryName}
-                            </strong>
-                          </div>
-                        </td>
-                        <td style={{ padding: '8px 10px', fontSize: '11px', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>
-                          Subtotal
-                        </td>
-                        {periods.map(p => {
-                          const catAmt = categorySubtotals[cat.categoryId]?.[p.id] || 0;
-                          return (
-                            <td key={p.id} style={{ padding: '8px 10px', textAlign: 'right' }}>
-                              {renderCellMetric(catAmt, monthlyGrandTotals.byPeriod[p.id], isPersonCat, true)}
+                {(() => {
+                  const mainSpreadsheetCategories = selectedModule === 'food'
+                    ? filteredCategories.filter(cat => !isBottomMetricCategory(cat.categoryName))
+                    : filteredCategories;
+                  return mainSpreadsheetCategories.map(cat => {
+                    const isPersonCat = isPersonCountCategory(cat.categoryName);
+                    return (
+                      <React.Fragment key={cat.categoryId}>
+                        {/* Category Header Row with Subtotals */}
+                        <tr style={{
+                          backgroundColor: '#f8fafc',
+                          borderTop: '1.5px solid var(--border-card, #e6e8f2)',
+                          borderBottom: '1px solid var(--border-card, #e6e8f2)',
+                          fontWeight: '700'
+                        }}>
+                          <td style={{ padding: '8px 10px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                              <span style={{
+                                width: '9px',
+                                height: '9px',
+                                borderRadius: '50%',
+                                backgroundColor: cat.color,
+                                flexShrink: 0
+                              }} />
+                              <strong style={{ color: '#0f172a', fontSize: '13px' }}>
+                                {cat.categoryName}
+                              </strong>
+                            </div>
+                          </td>
+                          <td style={{ padding: '8px 10px', fontSize: '11px', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>
+                            Subtotal
+                          </td>
+                          {periods.map(p => {
+                            const catAmt = categorySubtotals[cat.categoryId]?.[p.id] || 0;
+                            return (
+                              <td key={p.id} style={{ padding: '8px 10px', textAlign: 'right' }}>
+                                {renderCellMetric(catAmt, monthlyGrandTotals.byPeriod[p.id], isPersonCat, true)}
+                              </td>
+                            );
+                          })}
+                          <td style={{ padding: '8px 10px', textAlign: 'right' }}>
+                            {renderCellMetric(
+                              categorySubtotals[cat.categoryId]?.total || 0,
+                              monthlyGrandTotals.grandOverall,
+                              isPersonCat,
+                              true
+                            )}
+                          </td>
+                          <td style={{ padding: '8px 10px', textAlign: 'right' }}>
+                            {renderCellMetric(
+                              periods.length > 0 ? (categorySubtotals[cat.categoryId]?.total || 0) / periods.length : 0,
+                              monthlyGrandTotals.avgMonthly,
+                              isPersonCat,
+                              true
+                            )}
+                          </td>
+                          {selectedModule === 'food' && (
+                            <td style={{ padding: '8px 12px', textAlign: 'right', backgroundColor: '#f0fdfa', borderLeft: '1px solid #ccfbf1' }}>
+                              {isPersonCat ? <span style={{ color: '#94a3b8' }}>—</span> : formatCostPerPersonCell(categorySubtotals[cat.categoryId]?.total || 0, true)}
                             </td>
+                          )}
+                        </tr>
+
+                        {/* Line Items Rows */}
+                        {cat.items.map(it => {
+                          const isItemPerson = isPersonCountItem(cat.categoryName, it.description || it.name);
+                          const itTotal = it.total || 0;
+                          const itAvg = periods.length > 0 ? itTotal / periods.length : 0;
+                          return (
+                            <tr
+                              key={it.id || it.description}
+                              style={{
+                                borderBottom: '1px solid var(--border-card, #e6e8f2)',
+                                transition: 'background-color 0.15s ease'
+                              }}
+                              onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#fafbfc'}
+                              onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                            >
+                              <td style={{ padding: '6px 10px' }}></td>
+                              <td style={{ padding: '6px 10px', fontWeight: '500', color: '#334155' }}>
+                                {it.description || it.name}
+                              </td>
+                              {periods.map(p => {
+                                const val = it.amounts?.[p.id] ?? 0;
+                                return (
+                                  <td key={p.id} style={{ padding: '6px 10px', textAlign: 'right' }}>
+                                    {renderCellMetric(val, monthlyGrandTotals.byPeriod[p.id], isItemPerson, false)}
+                                  </td>
+                                );
+                              })}
+                              <td style={{ padding: '6px 10px', textAlign: 'right' }}>
+                                {renderCellMetric(itTotal, monthlyGrandTotals.grandOverall, isItemPerson, false)}
+                              </td>
+                              <td style={{ padding: '6px 10px', textAlign: 'right' }}>
+                                {renderCellMetric(itAvg, monthlyGrandTotals.avgMonthly, isItemPerson, false)}
+                              </td>
+                              {selectedModule === 'food' && (
+                                <td style={{ padding: '6px 12px', textAlign: 'right', backgroundColor: '#f7fefc', borderLeft: '1px solid #ccfbf1' }}>
+                                  {isItemPerson ? <span style={{ color: '#94a3b8' }}>—</span> : formatCostPerPersonCell(itTotal, false)}
+                                </td>
+                              )}
+                            </tr>
                           );
                         })}
-                        <td style={{ padding: '8px 10px', textAlign: 'right' }}>
-                          {renderCellMetric(
-                            categorySubtotals[cat.categoryId]?.total || 0,
-                            monthlyGrandTotals.grandOverall,
-                            isPersonCat,
-                            true
-                          )}
-                        </td>
-                        <td style={{ padding: '8px 10px', textAlign: 'right' }}>
-                          {renderCellMetric(
-                            periods.length > 0 ? (categorySubtotals[cat.categoryId]?.total || 0) / periods.length : 0,
-                            monthlyGrandTotals.avgMonthly,
-                            isPersonCat,
-                            true
-                          )}
-                        </td>
-                      </tr>
-
-                      {/* Line Items Rows */}
-                      {cat.items.map(it => {
-                        const isItemPerson = isPersonCountItem(cat.categoryName, it.description || it.name);
-                        const itTotal = it.total || 0;
-                        const itAvg = periods.length > 0 ? itTotal / periods.length : 0;
-                        return (
-                          <tr
-                            key={it.id || it.description}
-                            style={{
-                              borderBottom: '1px solid var(--border-card, #e6e8f2)',
-                              transition: 'background-color 0.15s ease'
-                            }}
-                            onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#fafbfc'}
-                            onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-                          >
-                            <td style={{ padding: '6px 10px' }}></td>
-                            <td style={{ padding: '6px 10px', fontWeight: '500', color: '#334155' }}>
-                              {it.description || it.name}
-                            </td>
-                            {periods.map(p => {
-                              const val = it.amounts?.[p.id] ?? 0;
-                              return (
-                                <td key={p.id} style={{ padding: '6px 10px', textAlign: 'right' }}>
-                                  {renderCellMetric(val, monthlyGrandTotals.byPeriod[p.id], isItemPerson, false)}
-                                </td>
-                              );
-                            })}
-                            <td style={{ padding: '6px 10px', textAlign: 'right' }}>
-                              {renderCellMetric(itTotal, monthlyGrandTotals.grandOverall, isItemPerson, false)}
-                            </td>
-                            <td style={{ padding: '6px 10px', textAlign: 'right' }}>
-                              {renderCellMetric(itAvg, monthlyGrandTotals.avgMonthly, isItemPerson, false)}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </React.Fragment>
-                  );
-                })}
+                      </React.Fragment>
+                    );
+                  });
+                })()}
               </tbody>
               <tfoot>
                 <tr style={{
@@ -1136,7 +1206,129 @@ export default function ChartDataTable({
                       true
                     )}
                   </td>
+                  {selectedModule === 'food' && (
+                    <td style={{ padding: '10px 12px', textAlign: 'right', backgroundColor: '#ccfbf1', borderLeft: '1px solid #5eead4' }}>
+                      {formatCostPerPersonCell(monthlyGrandTotals.grandOverall, true)}
+                    </td>
+                  )}
                 </tr>
+
+                {/* Food Metric Rows below Total Monthly Expenditure: Person (Total Person Count) & Cost Per Person */}
+                {selectedModule === 'food' && (() => {
+                  const bottomRows = filteredCategories
+                    .filter(cat => isBottomMetricCategory(cat.categoryName))
+                    .sort((a, b) => (isPersonCountCategory(a.categoryName) ? 0 : 1) - (isPersonCountCategory(b.categoryName) ? 0 : 1));
+
+                  const formatRateValue = (val) => {
+                    const n = Number(val) || 0;
+                    if (displayMode === 'percentage_only') return '—';
+                    if (n <= 0) return '—';
+                    return `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+                  };
+
+                  return bottomRows.map(cat => {
+                    const isPersonCat = isPersonCountCategory(cat.categoryName);
+                    const sub = categorySubtotals[cat.categoryId] || {};
+                    const activePeriodCount = periods.filter(p => Number(sub[p.id] || 0) > 0).length;
+                    const avgRate = activePeriodCount > 0
+                      ? periods.reduce((acc, p) => acc + (Number(sub[p.id] || 0) > 0 ? Number(sub[p.id]) : 0), 0) / activePeriodCount
+                      : 0;
+                    const headerBg = isPersonCat ? '#f0f9ff' : '#f0fdfa';
+                    const headerBorder = isPersonCat ? '#7dd3fc' : '#5eead4';
+                    const labelColor = isPersonCat ? '#0c4a6e' : '#0f766e';
+
+                    return (
+                      <React.Fragment key={`footer-${cat.categoryId}`}>
+                        <tr style={{
+                          backgroundColor: headerBg,
+                          borderTop: `2px solid ${headerBorder}`,
+                          borderBottom: `1px solid ${headerBorder}`,
+                          fontWeight: '800',
+                          color: labelColor
+                        }}>
+                          <td style={{ padding: '9px 10px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                              <span style={{
+                                width: '9px',
+                                height: '9px',
+                                borderRadius: '50%',
+                                backgroundColor: cat.color,
+                                flexShrink: 0
+                              }} />
+                              <strong style={{ color: labelColor, fontSize: '13px' }}>
+                                {cat.categoryName}
+                              </strong>
+                            </div>
+                          </td>
+                          <td style={{ padding: '9px 10px', fontSize: '11px', fontWeight: '800', color: labelColor, textTransform: 'uppercase' }}>
+                            {isPersonCat ? 'Total Person Count' : 'Avg / Rate'}
+                          </td>
+                          {periods.map(p => {
+                            const val = Number(sub[p.id] || 0);
+                            return (
+                              <td key={p.id} style={{ padding: '9px 10px', textAlign: 'right', fontWeight: '800', color: val > 0 ? labelColor : '#94a3b8' }} className={isPersonCat ? undefined : 'currency-font'}>
+                                {isPersonCat ? formatPersonCount(val) : formatRateValue(val)}
+                              </td>
+                            );
+                          })}
+                          <td style={{ padding: '9px 10px', textAlign: 'right', fontWeight: '900', color: labelColor }} className={isPersonCat ? undefined : 'currency-font'}>
+                            {isPersonCat ? formatPersonCount(sub.total || 0) : '—'}
+                          </td>
+                          <td style={{ padding: '9px 10px', textAlign: 'right', fontWeight: '800', color: labelColor }} className={isPersonCat ? undefined : 'currency-font'}>
+                            {isPersonCat
+                              ? formatPersonCount(activePeriodCount > 0 ? (sub.total || 0) / activePeriodCount : 0)
+                              : formatRateValue(avgRate)}
+                          </td>
+                          <td style={{ padding: '9px 12px', textAlign: 'right', color: '#94a3b8', backgroundColor: headerBg, borderLeft: '1px solid #ccfbf1' }}>
+                            —
+                          </td>
+                        </tr>
+
+                        {cat.items.map(it => {
+                          const itActiveCount = periods.filter(p => Number(it.amounts?.[p.id] ?? 0) > 0).length;
+                          const itTotal = Number(it.total || 0);
+                          const itAvg = itActiveCount > 0
+                            ? periods.reduce((acc, p) => {
+                                const v = Number(it.amounts?.[p.id] ?? 0);
+                                return acc + (v > 0 ? v : 0);
+                              }, 0) / itActiveCount
+                            : 0;
+                          return (
+                            <tr
+                              key={`footer-item-${it.id || it.description}`}
+                              style={{
+                                backgroundColor: isPersonCat ? '#f8fcff' : '#f7fefc',
+                                borderBottom: '1px solid var(--border-card, #e6e8f2)'
+                              }}
+                            >
+                              <td style={{ padding: '6px 10px' }}></td>
+                              <td style={{ padding: '6px 10px', fontWeight: '600', color: '#334155' }}>
+                                {it.description || it.name}
+                              </td>
+                              {periods.map(p => {
+                                const val = Number(it.amounts?.[p.id] ?? 0);
+                                return (
+                                  <td key={p.id} style={{ padding: '6px 10px', textAlign: 'right', fontWeight: '600', color: val > 0 ? '#0f172a' : '#94a3b8' }} className={isPersonCat ? undefined : 'currency-font'}>
+                                    {isPersonCat ? formatPersonCount(val) : formatRateValue(val)}
+                                  </td>
+                                );
+                              })}
+                              <td style={{ padding: '6px 10px', textAlign: 'right', fontWeight: '700', color: '#0f172a' }} className={isPersonCat ? undefined : 'currency-font'}>
+                                {isPersonCat ? formatPersonCount(itTotal) : '—'}
+                              </td>
+                              <td style={{ padding: '6px 10px', textAlign: 'right', fontWeight: '600', color: '#0f172a' }} className={isPersonCat ? undefined : 'currency-font'}>
+                                {isPersonCat ? formatPersonCount(itAvg) : formatRateValue(itAvg)}
+                              </td>
+                              <td style={{ padding: '6px 12px', textAlign: 'right', color: '#94a3b8', backgroundColor: isPersonCat ? '#f8fcff' : '#f7fefc', borderLeft: '1px solid #ccfbf1' }}>
+                                —
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </React.Fragment>
+                    );
+                  });
+                })()}
               </tfoot>
             </table>
           </div>
