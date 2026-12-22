@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { Users, IndianRupee } from 'lucide-react';
 import { formatINR, formatPeriodLabel } from '../../../utils/formatters';
 import { mapFoodPeriodToColKey } from '../../data_entry/food_budget/FoodBudgetEntrySection';
 
@@ -140,6 +141,51 @@ export default function FoodBudgetChartSection({
     }, 0);
   }, [budgetData, visibleMonthCols]);
 
+  // Month-wise Person headcount from Food matrix Person category
+  const monthPersonMap = useMemo(() => {
+    const map = {};
+    const cats = computedMatrix?.categories || [];
+    const personCat = cats.find((c) => {
+      const nm = String(c.category_name || c.name || '').trim().toLowerCase();
+      return !nm.includes('cost') && (
+        nm === 'person' ||
+        nm === 'persons' ||
+        nm === 'total person' ||
+        nm === 'total persons' ||
+        nm === 'headcount' ||
+        nm === 'students' ||
+        nm === 'census'
+      );
+    });
+    visibleMonthCols.forEach((m) => {
+      const pid = String(m.periodId || '');
+      if (!personCat || !pid) {
+        map[m.key] = 0;
+        return;
+      }
+      const subAmt = personCat.subtotal?.amounts?.[pid] ?? personCat.subtotal?.amounts?.[Number(pid)];
+      if (subAmt !== undefined && subAmt !== null && subAmt !== '') {
+        map[m.key] = Number(subAmt) || 0;
+        return;
+      }
+      map[m.key] = (personCat.items || []).reduce((acc, it) => {
+        const v = it.amounts?.[pid] ?? it.amounts?.[Number(pid)] ?? 0;
+        return acc + (Number(v) || 0);
+      }, 0);
+    });
+    return map;
+  }, [computedMatrix?.categories, visibleMonthCols]);
+
+  const totalPersonSum = useMemo(() => {
+    return visibleMonthCols.reduce((acc, m) => acc + (Number(monthPersonMap[m.key]) || 0), 0);
+  }, [visibleMonthCols, monthPersonMap]);
+
+  const formatPerPerson = (amount) => {
+    if (!amount || amount <= 0 || Number.isNaN(amount)) return '—';
+    if (amount < 10) return `₹${amount.toFixed(2)}`;
+    return formatINR(amount);
+  };
+
   const currentBudgetTarget = activeColKey === 'all' ? totalSanctionedBudget : totalMonthlyLimit;
   const isOverallUnderBudget = totalCurrentActual <= currentBudgetTarget;
   const overallUtilizationPct = currentBudgetTarget > 0 ? ((totalCurrentActual / currentBudgetTarget) * 100).toFixed(1) : 0;
@@ -194,7 +240,7 @@ export default function FoodBudgetChartSection({
 
         {/* Scrollable Ledger Matrix Table */}
         <div style={{ overflowX: 'auto', width: '100%' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '12px', minWidth: '980px' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '12px', minWidth: '1120px' }}>
             <thead>
               <tr style={{ backgroundColor: '#f1f5f9', borderBottom: '1px solid #e2e8f0' }}>
                 <th colSpan={3} style={{ padding: '7px 14px', textAlign: 'left', fontSize: '10px', fontWeight: '800', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.08em', borderRight: '2px solid #cbd5e1' }}>
@@ -203,7 +249,7 @@ export default function FoodBudgetChartSection({
                 <th colSpan={visibleMonthCols.length} style={{ padding: '7px 14px', textAlign: 'center', fontSize: '10px', fontWeight: '800', color: '#1d4ed8', textTransform: 'uppercase', letterSpacing: '0.08em', borderRight: '2px solid #cbd5e1', backgroundColor: '#eff6ff' }}>
                   Month-wise Actual Expenditure (&#8377;)
                 </th>
-                <th colSpan={3} style={{ padding: '7px 14px', textAlign: 'center', fontSize: '10px', fontWeight: '800', color: '#065f46', textTransform: 'uppercase', letterSpacing: '0.08em', backgroundColor: '#ecfdf5' }}>
+                <th colSpan={4} style={{ padding: '7px 14px', textAlign: 'center', fontSize: '10px', fontWeight: '800', color: '#065f46', textTransform: 'uppercase', letterSpacing: '0.08em', backgroundColor: '#ecfdf5' }}>
                   Summary
                 </th>
               </tr>
@@ -246,12 +292,15 @@ export default function FoodBudgetChartSection({
                 <th style={{ padding: '11px 14px', textAlign: 'center', minWidth: '95px', backgroundColor: '#3b0764', color: '#d8b4fe' }}>
                   % UTILIZED
                 </th>
+                <th style={{ padding: '11px 14px', textAlign: 'right', minWidth: '125px', backgroundColor: '#134e4a', color: '#5eead4', borderLeft: '1px solid rgba(255,255,255,0.12)' }}>
+                  PER PERSON COST (&#8377;)
+                </th>
               </tr>
             </thead>
             <tbody>
               {budgetData.length === 0 ? (
                 <tr>
-                  <td colSpan={visibleMonthCols.length + 6} style={{ padding: '24px 16px', textAlign: 'center', color: '#64748b', fontSize: '13px', fontWeight: '600' }}>
+                  <td colSpan={visibleMonthCols.length + 7} style={{ padding: '24px 16px', textAlign: 'center', color: '#64748b', fontSize: '13px', fontWeight: '600' }}>
                     {loading ? 'Loading budget allocation records from database...' : 'No budget allocation records stored in database.'}
                   </td>
                 </tr>
@@ -261,6 +310,7 @@ export default function FoodBudgetChartSection({
                 const balance = sanc - totalSpent;
                 const isOver = totalSpent > sanc && sanc > 0;
                 const utilPct = sanc > 0 ? ((totalSpent / sanc) * 100) : 0;
+                const perPersonCost = totalPersonSum > 0 && totalSpent > 0 ? (totalSpent / totalPersonSum) : 0;
                 const theme = HEAD_COLORS[idx % HEAD_COLORS.length];
 
                 return (
@@ -322,6 +372,13 @@ export default function FoodBudgetChartSection({
                         {utilPct.toFixed(1)}%
                       </span>
                     </td>
+                    <td
+                      style={{ padding: '11px 14px', textAlign: 'right', fontWeight: '800', color: perPersonCost > 0 ? '#0f766e' : '#94a3b8', backgroundColor: '#f0fdfa', borderLeft: '1px solid #ccfbf1', whiteSpace: 'nowrap' }}
+                      className="currency-font"
+                      title={perPersonCost > 0 ? `${formatINR(totalSpent)} ÷ ${Math.round(totalPersonSum).toLocaleString('en-IN')} persons` : undefined}
+                    >
+                      {formatPerPerson(perPersonCost)}
+                    </td>
                   </tr>
                 );
               })}
@@ -367,6 +424,109 @@ export default function FoodBudgetChartSection({
                   }}>
                     {totalSanctionedBudget > 0 ? ((allVisibleMonthsActualSum / totalSanctionedBudget) * 100).toFixed(1) : '0.0'}%
                   </span>
+                </td>
+                <td
+                  style={{ padding: '13px 14px', textAlign: 'right', fontSize: '13.5px', fontWeight: '900', color: '#0f766e', backgroundColor: '#ccfbf1', borderLeft: '1px solid #5eead4', whiteSpace: 'nowrap' }}
+                  className="currency-font"
+                  title={totalPersonSum > 0 && allVisibleMonthsActualSum > 0 ? `${formatINR(allVisibleMonthsActualSum)} ÷ ${Math.round(totalPersonSum).toLocaleString('en-IN')} persons` : undefined}
+                >
+                  {formatPerPerson(totalPersonSum > 0 && allVisibleMonthsActualSum > 0 ? (allVisibleMonthsActualSum / totalPersonSum) : 0)}
+                </td>
+              </tr>
+
+              {/* Person Row */}
+              <tr style={{ backgroundColor: '#f0f9ff', borderBottom: '2px solid #bae6fd', fontWeight: '800', color: '#0c4a6e' }}>
+                <td style={{ padding: '12px 10px', textAlign: 'center' }}>
+                  <Users size={14} color="#0c4a6e" style={{ verticalAlign: 'middle' }} />
+                </td>
+                <td style={{ padding: '12px 14px', fontSize: '12.5px', fontWeight: '900', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                  Person
+                </td>
+                <td style={{ padding: '12px 14px', textAlign: 'right', color: '#64748b', backgroundColor: '#e0f2fe', borderRight: '2px solid #bae6fd' }}>
+                  —
+                </td>
+                {visibleMonthCols.map((m) => {
+                  const pCnt = Number(monthPersonMap[m.key]) || 0;
+                  const isActive = activeColKey !== 'all' && m.key === activeColKey;
+                  return (
+                    <td key={`person-${m.key}`} style={{
+                      padding: '12px 10px',
+                      textAlign: 'right',
+                      fontSize: '12.5px',
+                      fontWeight: isActive ? '900' : '800',
+                      backgroundColor: isActive ? '#dbeafe' : '#f0f9ff',
+                      color: pCnt > 0 ? '#0c4a6e' : '#94a3b8',
+                      borderRight: '1px solid #bae6fd'
+                    }}>
+                      {pCnt > 0 ? Math.round(pCnt).toLocaleString('en-IN') : '—'}
+                    </td>
+                  );
+                })}
+                <td style={{ padding: '12px 14px', textAlign: 'right', fontSize: '13px', fontWeight: '900', color: '#0c4a6e', backgroundColor: '#e0f2fe', borderLeft: '2px solid #7dd3fc' }}>
+                  {totalPersonSum > 0 ? Math.round(totalPersonSum).toLocaleString('en-IN') : '—'}
+                </td>
+                <td style={{ padding: '12px 14px', textAlign: 'right', color: '#64748b', backgroundColor: '#f0f9ff' }}>
+                  —
+                </td>
+                <td style={{ padding: '12px 14px', textAlign: 'center', color: '#64748b', backgroundColor: '#f0f9ff' }}>
+                  —
+                </td>
+                <td style={{ padding: '12px 14px', textAlign: 'right', color: '#64748b', backgroundColor: '#f0f9ff', borderLeft: '1px solid #bae6fd' }}>
+                  —
+                </td>
+              </tr>
+
+              {/* Cost Per Person Row (Monthly Grand Total ÷ Person) */}
+              <tr style={{ backgroundColor: '#f0fdfa', borderBottom: '2px solid #5eead4', fontWeight: '800', color: '#0f766e' }}>
+                <td style={{ padding: '12px 10px', textAlign: 'center' }}>
+                  <IndianRupee size={14} color="#0f766e" style={{ verticalAlign: 'middle' }} />
+                </td>
+                <td style={{ padding: '12px 14px', fontSize: '12.5px', fontWeight: '900', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                  Cost Per Person
+                </td>
+                <td style={{ padding: '12px 14px', textAlign: 'right', color: '#64748b', backgroundColor: '#ccfbf1', borderRight: '2px solid #99f6e4' }}>
+                  —
+                </td>
+                {visibleMonthCols.map((m) => {
+                  const mSum = budgetData.reduce((acc, r) => acc + getFoodMonthVal(r, m), 0);
+                  const pCnt = Number(monthPersonMap[m.key]) || 0;
+                  const mPerPerson = pCnt > 0 && mSum > 0 ? (mSum / pCnt) : 0;
+                  const isActive = activeColKey !== 'all' && m.key === activeColKey;
+                  return (
+                    <td
+                      key={`cpp-${m.key}`}
+                      style={{
+                        padding: '12px 10px',
+                        textAlign: 'right',
+                        fontSize: '12.5px',
+                        fontWeight: isActive ? '900' : '800',
+                        backgroundColor: isActive ? '#99f6e4' : '#f0fdfa',
+                        color: mPerPerson > 0 ? '#0f766e' : '#94a3b8',
+                        borderRight: '1px solid #99f6e4',
+                        whiteSpace: 'nowrap'
+                      }}
+                      className="currency-font"
+                      title={mPerPerson > 0 ? `${formatINR(mSum)} ÷ ${Math.round(pCnt).toLocaleString('en-IN')} persons` : undefined}
+                    >
+                      {formatPerPerson(mPerPerson)}
+                    </td>
+                  );
+                })}
+                <td
+                  style={{ padding: '12px 14px', textAlign: 'right', fontSize: '13px', fontWeight: '900', color: '#0f766e', backgroundColor: '#ccfbf1', borderLeft: '2px solid #5eead4', whiteSpace: 'nowrap' }}
+                  className="currency-font"
+                  title={totalPersonSum > 0 && allVisibleMonthsActualSum > 0 ? `${formatINR(allVisibleMonthsActualSum)} ÷ ${Math.round(totalPersonSum).toLocaleString('en-IN')} persons` : undefined}
+                >
+                  {formatPerPerson(totalPersonSum > 0 && allVisibleMonthsActualSum > 0 ? (allVisibleMonthsActualSum / totalPersonSum) : 0)}
+                </td>
+                <td style={{ padding: '12px 14px', textAlign: 'right', color: '#64748b', backgroundColor: '#f0fdfa' }}>
+                  —
+                </td>
+                <td style={{ padding: '12px 14px', textAlign: 'center', color: '#64748b', backgroundColor: '#f0fdfa' }}>
+                  —
+                </td>
+                <td style={{ padding: '12px 14px', textAlign: 'right', color: '#64748b', backgroundColor: '#f0fdfa', borderLeft: '1px solid #99f6e4' }}>
+                  —
                 </td>
               </tr>
             </tfoot>
