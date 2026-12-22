@@ -23,6 +23,59 @@ const formatCrore = (lakhVal) => {
   return num.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 };
 
+const formatUnitValue = (lakhVal, { compact = false } = {}) => {
+  const num = Number(lakhVal || 0);
+  if (!Number.isFinite(num)) {
+    const unit = compact ? 'L' : 'Lakh';
+    return { numText: '0.00', unit, full: `₹0.00 ${unit}` };
+  }
+  if (Math.abs(num) >= 100) {
+    const crText = (num / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return { numText: crText, unit: 'Cr', full: `₹${crText} Cr` };
+  }
+  const lText = num.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const unit = compact ? 'L' : 'Lakh';
+  return { numText: lText, unit, full: `₹${lText} ${unit}` };
+};
+
+const normalizePurchaseRowsToLakhs = (rows, valueKey, descFilter, team) => {
+  if (team !== 'B' || !Array.isArray(rows) || rows.length === 0) return Array.isArray(rows) ? rows : [];
+  const isMatch = (r) => {
+    if (!descFilter) return true;
+    return String(r?.description || '').trim().toLowerCase().replace(/\s+/g, ' ').includes(descFilter);
+  };
+  let maxVal = 0;
+  rows.forEach((r) => {
+    if (!isMatch(r)) return;
+    const n = Number(String(r?.[valueKey] ?? '').replace(/,/g, ''));
+    if (Number.isFinite(n)) maxVal = Math.max(maxVal, Math.abs(n));
+  });
+  if (maxVal < 1000) return rows;
+  return rows.map((r) => {
+    if (!isMatch(r)) return r;
+    const raw = String(r?.[valueKey] ?? '').replace(/,/g, '');
+    const n = parseFloat(raw);
+    if (!Number.isFinite(n) || n === 0) return r;
+    const scaled = Number((n / 100000).toFixed(2));
+    return { ...r, [valueKey]: valueKey === 'po_value_lakh' ? scaled : String(scaled) };
+  });
+};
+
+const normalizePurchaseAllRowsMap = (allMap, valueKey, descFilter, team) => {
+  if (!allMap || typeof allMap !== 'object') return {};
+  const out = {};
+  Object.keys(allMap).forEach((pid) => {
+    out[pid] = normalizePurchaseRowsToLakhs(allMap[pid], valueKey, descFilter, team);
+  });
+  return out;
+};
+
+const formatRupeesFromLakhs = (lakhVal) => {
+  const num = Number(lakhVal || 0) * 100000;
+  if (!Number.isFinite(num)) return '0';
+  return Math.round(num).toLocaleString('en-IN');
+};
+
 const formatCount = (val) => {
   const num = Number(val || 0);
   if (!Number.isFinite(num)) return '0';
@@ -135,11 +188,11 @@ export default function PurchaseOperationsDashboard({
     setLoading(true);
     try {
       const qs1 = hasKnownPurchasePeriod
-        ? `?period_id=${Number(activePeriod)}&page_no=1&team=${teamFilter}`
-        : `?page_no=1&team=${teamFilter}`;
+        ? `?period_id=${Number(activePeriod)}&page_no=1&team=${teamFilter}&unit=lakh`
+        : `?page_no=1&team=${teamFilter}&unit=lakh`;
       const qs2 = hasKnownPurchasePeriod
-        ? `?period_id=${Number(activePeriod)}&team=${teamFilter}`
-        : `?team=${teamFilter}`;
+        ? `?period_id=${Number(activePeriod)}&team=${teamFilter}&unit=lakh`
+        : `?team=${teamFilter}&unit=lakh`;
       const [res1, res2] = await Promise.all([
         fetch(`/api/purchase/summary1${qs1}`),
         fetch(`/api/purchase/summary2${qs2}`)
@@ -157,12 +210,13 @@ export default function PurchaseOperationsDashboard({
           setActivePeriod?.(String(data.period_id));
         }
 
-        const all1 = data.all_rows && typeof data.all_rows === 'object' ? data.all_rows : {};
+        const all1Raw = data.all_rows && typeof data.all_rows === 'object' ? data.all_rows : {};
+        const all1 = normalizePurchaseAllRowsMap(all1Raw, 'qty_value', 'po released value', teamFilter);
         if (Object.keys(all1).length > 0) setAllSummary1Rows(all1);
 
         const resolvedRows1 = (!hasKnownPurchasePeriod && targetId && Array.isArray(all1[targetId]))
           ? all1[targetId]
-          : (Array.isArray(data.rows) ? data.rows : []);
+          : normalizePurchaseRowsToLakhs(Array.isArray(data.rows) ? data.rows : [], 'qty_value', 'po released value', teamFilter);
         setSummaryRows(resolvedRows1);
 
         if (targetId && serverPeriods.length > 0 && Object.keys(all1).length > 0 && targetId !== String(data.period_id)) {
@@ -172,7 +226,7 @@ export default function PurchaseOperationsDashboard({
           setPreviousRows(prevP && Array.isArray(all1[String(prevP.id)]) ? all1[String(prevP.id)] : []);
         } else {
           setPreviousPeriod(data.previous_period || null);
-          setPreviousRows(Array.isArray(data.previous_rows) ? data.previous_rows : []);
+          setPreviousRows(normalizePurchaseRowsToLakhs(Array.isArray(data.previous_rows) ? data.previous_rows : [], 'qty_value', 'po released value', teamFilter));
         }
 
         const matched = (serverPeriods.length > 0 ? serverPeriods : periods).find(p => String(p.id) === targetId);
@@ -184,12 +238,13 @@ export default function PurchaseOperationsDashboard({
         const targetId2 = (!isAllMonths && serverPeriods2.some(p => String(p.id) === String(activePeriod)))
           ? String(activePeriod)
           : (data2.period_id ? String(data2.period_id) : '');
-        const all2 = data2.all_rows && typeof data2.all_rows === 'object' ? data2.all_rows : {};
+        const all2Raw = data2.all_rows && typeof data2.all_rows === 'object' ? data2.all_rows : {};
+        const all2 = normalizePurchaseAllRowsMap(all2Raw, 'po_value_lakh', null, teamFilter);
         if (Object.keys(all2).length > 0) setAllSummary2Rows(all2);
 
         const resolvedRows2 = (!hasKnownPurchasePeriod && targetId2 && Array.isArray(all2[targetId2]))
           ? all2[targetId2]
-          : (Array.isArray(data2.rows) ? data2.rows : []);
+          : normalizePurchaseRowsToLakhs(Array.isArray(data2.rows) ? data2.rows : [], 'po_value_lakh', null, teamFilter);
         setSummary2Rows(resolvedRows2);
 
         if (targetId2 && serverPeriods2.length > 0 && Object.keys(all2).length > 0 && targetId2 !== String(data2.period_id)) {
@@ -197,7 +252,7 @@ export default function PurchaseOperationsDashboard({
           const prevP = idx > 0 ? serverPeriods2[idx - 1] : null;
           setPreviousSummary2Rows(prevP && Array.isArray(all2[String(prevP.id)]) ? all2[String(prevP.id)] : []);
         } else {
-          setPreviousSummary2Rows(Array.isArray(data2.previous_rows) ? data2.previous_rows : []);
+          setPreviousSummary2Rows(normalizePurchaseRowsToLakhs(Array.isArray(data2.previous_rows) ? data2.previous_rows : [], 'po_value_lakh', null, teamFilter));
         }
       }
     } catch (err) {
@@ -304,9 +359,12 @@ export default function PurchaseOperationsDashboard({
 
   const getS1Metric = (list, descSubstr) => {
     const targetNorm = String(descSubstr || '').trim().toLowerCase().replace(/\s+/g, ' ');
-    const found = (list || []).find((r) =>
+    const matches = (list || []).filter((r) =>
       String(r.description || '').trim().toLowerCase().replace(/\s+/g, ' ').includes(targetNorm)
     );
+    const nonEmpty = matches.filter((r) => String(r?.qty_value ?? '').trim() !== '');
+    const pool = nonEmpty.length > 0 ? nonEmpty : matches;
+    const found = pool.length > 0 ? pool[pool.length - 1] : null;
     return {
       val: found ? (parseFloat(found.qty_value) || 0) : 0,
       raw: found?.qty_value ?? '0',
@@ -672,10 +730,23 @@ export default function PurchaseOperationsDashboard({
                   PO RELEASED VALUE
                 </div>
                 <div style={{ fontSize: '44px', fontWeight: '800', color: '#F5A524', lineHeight: 1.1, marginTop: '8px', letterSpacing: '-0.02em' }}>
-                  ₹{formatCrore(poReleasedValue.val || chartSummary2TotalVal)} <span style={{ fontSize: '18px', fontWeight: '700' }}>Cr</span>
+                  {(() => {
+                    const heroValLakh = poReleasedValue.val || chartSummary2TotalVal;
+                    const primary = formatUnitValue(heroValLakh);
+                    return (
+                      <>
+                        ₹{primary.numText} <span style={{ fontSize: '18px', fontWeight: '700' }}>{primary.unit}</span>
+                      </>
+                    );
+                  })()}
                 </div>
                 <div style={{ fontSize: '12px', color: '#CBD5E1', marginTop: '4px', fontWeight: '700' }}>
-                  ₹{formatLakh(poReleasedValue.val || chartSummary2TotalVal)} Lakh
+                  {(() => {
+                    const heroValLakh = poReleasedValue.val || chartSummary2TotalVal;
+                    return heroValLakh >= 100
+                      ? `₹${formatLakh(heroValLakh)} Lakh · ₹${formatRupeesFromLakhs(heroValLakh)}`
+                      : `₹${formatCrore(heroValLakh)} Cr · ₹${formatRupeesFromLakhs(heroValLakh)}`;
+                  })()}
                 </div>
                 <p style={{ fontSize: '12.5px', color: '#E2E8F0', margin: '8px 0 0 0', fontWeight: '600' }}>
                   Across {formatCount(poReleased.val)} purchase orders from {activeDepartments.length} active departments
@@ -839,19 +910,24 @@ export default function PurchaseOperationsDashboard({
                   Share of PO value, top 5 departments
                 </h2>
                 <p style={{ fontSize: '12px', color: '#5A6590', margin: '3px 0 0 0', fontWeight: '600' }}>
-                  Distribution across ₹{formatLakh(totalDeptValAll)} Lakh total PO value
+                  Distribution across {totalDeptValAll >= 100 ? `${formatUnitValue(totalDeptValAll).full} (₹${formatLakh(totalDeptValAll)} Lakh)` : `₹${formatLakh(totalDeptValAll)} Lakh`} total PO value
                 </p>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '20px', flexWrap: 'wrap' }}>
-                <SvgDonut
-                  size={156}
-                  radius={54}
-                  strokeWidth={16}
-                  centerTop={`₹${formatLakh(totalDeptValAll)}`}
-                  centerBottom="Lakh"
-                  ariaLabel="Share of PO value across top 5 departments and other departments"
-                  segments={shareSegments}
-                />
+                {(() => {
+                  const donutCenter = formatUnitValue(totalDeptValAll);
+                  return (
+                    <SvgDonut
+                      size={156}
+                      radius={54}
+                      strokeWidth={16}
+                      centerTop={`₹${donutCenter.numText}`}
+                      centerBottom={donutCenter.unit}
+                      ariaLabel="Share of PO value across top 5 departments and other departments"
+                      segments={shareSegments}
+                    />
+                  );
+                })()}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', flex: 1, minWidth: '190px' }}>
                   {shareSegments.length === 0 ? (
                     <span style={{ fontSize: '12.5px', color: '#5A6590' }}>No active department PO values</span>
@@ -862,7 +938,7 @@ export default function PurchaseOperationsDashboard({
                         <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{seg.label}</span>
                       </span>
                       <span style={{ fontWeight: '800', color: '#14245C', whiteSpace: 'nowrap' }}>
-                        {seg.pct}% <span style={{ color: '#5A6590', fontWeight: '600' }}>(₹{formatLakh(seg.value)}L)</span>
+                        {seg.pct}% <span style={{ color: '#5A6590', fontWeight: '600' }}>({formatUnitValue(seg.value, { compact: true }).full})</span>
                       </span>
                     </div>
                   ))}
@@ -980,10 +1056,10 @@ export default function PurchaseOperationsDashboard({
                         }}
                       >
                         <span style={{ fontSize: '11.5px', fontWeight: '800', color: '#10183A', whiteSpace: 'nowrap' }}>
-                          {rankMetric === 'value' ? `₹${formatLakh(metricVal)}L` : formatCount(metricVal)}
+                          {rankMetric === 'value' ? formatUnitValue(metricVal, { compact: true }).full : formatCount(metricVal)}
                         </span>
                         <div
-                          title={`${dept.department}: ${dept.po_count} PO · ₹${formatLakh(dept.po_value_lakh)} L`}
+                          title={`${dept.department}: ${dept.po_count} PO · ${formatUnitValue(dept.po_value_lakh).full}`}
                           style={{
                             width: '100%',
                             maxWidth: '54px',
@@ -1433,7 +1509,10 @@ export default function PurchaseOperationsDashboard({
                             Last Month{previousPeriod ? ` (${previousPeriod.period_label})` : ''}
                           </th>
                           <th style={{ padding: '12px 14px', textAlign: 'center', width: '130px', fontWeight: '800' }}>PO Count</th>
-                          <th style={{ padding: '12px 14px', textAlign: 'center', width: '150px', fontWeight: '800' }}>PO Value in Lakh</th>
+                          <th style={{ padding: '12px 14px', textAlign: 'center', width: '165px', fontWeight: '800' }}>
+                            PO Value in Lakh
+                            {teamFilter === 'B' ? ' (from ₹)' : (teamFilter === 'all' ? ' (A + B)' : '')}
+                          </th>
                         </tr>
                       </thead>
                       <tbody>

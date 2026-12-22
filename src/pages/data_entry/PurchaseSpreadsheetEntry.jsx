@@ -78,6 +78,7 @@ export default function PurchaseSpreadsheetEntry({
   const [previousPeriod, setPreviousPeriod] = useState(null);
   const [previousRows, setPreviousRows] = useState([]);
   const [previousSummary2Rows, setPreviousSummary2Rows] = useState([]);
+  const [valueUnit, setValueUnit] = useState('lakh'); // 'lakh' | 'inr'
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [copying, setCopying] = useState(false);
@@ -94,13 +95,15 @@ export default function PurchaseSpreadsheetEntry({
     }
     setLoading(true);
     try {
+      const uidQs = currentUser?.id ? `&user_id=${encodeURIComponent(currentUser.id)}` : '';
       const url = pageNum === 1
-        ? `/api/purchase/summary1?period_id=${pid}&page_no=1&team=${team}&include_template=true`
-        : `/api/purchase/summary2?period_id=${pid}&team=${team}&include_template=true`;
+        ? `/api/purchase/summary1?period_id=${pid}&page_no=1&team=${team}&include_template=true${uidQs}`
+        : `/api/purchase/summary2?period_id=${pid}&team=${team}&include_template=true${uidQs}`;
       const res = await fetch(url);
       if (!res.ok) throw new Error(`Failed to load Purchase Summary ${pageNum}`);
       const data = await res.json();
       setPreviousPeriod(data.previous_period || null);
+      setValueUnit(data.value_unit || (team === 'B' ? 'inr' : 'lakh'));
       if (pageNum === 1) {
         const rawRows = Array.isArray(data.rows) && data.rows.length > 0 ? data.rows : DEFAULT_SUMMARY1_ROWS;
         setRows(applyPrPendingFormula(rawRows));
@@ -114,7 +117,7 @@ export default function PurchaseSpreadsheetEntry({
     } finally {
       setLoading(false);
     }
-  }, [activePage, activeTeam]);
+  }, [activePage, activeTeam, currentUser?.id]);
 
   useEffect(() => {
     if (!hasAnyTeam) return;
@@ -157,21 +160,12 @@ export default function PurchaseSpreadsheetEntry({
     }
   };
 
-  const handleDeleteRow = (idx) => {
-    if (isReadOnly) return;
-    if (activePage === 1) {
-      setRows((prev) => prev.filter((_, i) => i !== idx));
-    } else {
-      setSummary2Rows((prev) => prev.filter((_, i) => i !== idx));
-    }
-  };
-
-  const handleSave = async () => {
-    if (!editingPeriodId || isReadOnly) return;
+  const persistRows = async (pageNum, rowsToSave, options = {}) => {
+    if (!editingPeriodId || isReadOnly) return false;
     setSaving(true);
     setStatusMsg(null);
     try {
-      if (activePage === 1) {
+      if (pageNum === 1) {
         const res = await fetch('/api/purchase/summary1/save', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -182,7 +176,7 @@ export default function PurchaseSpreadsheetEntry({
             summary_name: 'Summary 1',
             user_id: currentUser?.id || null,
             updated_by: currentUser?.username || '',
-            rows: rows.map((r) => ({
+            rows: rowsToSave.map((r) => ({
               s_no: String(r.s_no ?? ''),
               description: String(r.description ?? ''),
               qty_value: String(r.qty_value ?? ''),
@@ -191,9 +185,9 @@ export default function PurchaseSpreadsheetEntry({
             })),
           }),
         });
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.detail || 'Save failed');
-        setRows(applyPrPendingFormula(Array.isArray(data.rows) ? data.rows : rows));
+        setRows(applyPrPendingFormula(Array.isArray(data.rows) ? data.rows : rowsToSave));
       } else {
         const res = await fetch('/api/purchase/summary2/save', {
           method: 'POST',
@@ -203,7 +197,7 @@ export default function PurchaseSpreadsheetEntry({
             team: activeTeam,
             user_id: currentUser?.id || null,
             updated_by: currentUser?.username || '',
-            rows: summary2Rows.map((r) => ({
+            rows: rowsToSave.map((r) => ({
               sl: String(r.sl ?? ''),
               department: String(r.department ?? ''),
               po_count: Number(r.po_count || 0),
@@ -211,20 +205,62 @@ export default function PurchaseSpreadsheetEntry({
             })),
           }),
         });
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.detail || 'Save failed');
-        setSummary2Rows(Array.isArray(data.rows) ? data.rows : summary2Rows);
+        setSummary2Rows(Array.isArray(data.rows) ? data.rows : rowsToSave);
       }
       setStatusMsg({
         type: 'success',
-        text: `Saved Team ${activeTeam} Page ${activePage} (Summary ${activePage}) for ${activePeriodObj?.period_label || 'selected month'}.`,
+        text: options.successText || `Saved Team ${activeTeam} Page ${pageNum} (Summary ${pageNum}) for ${activePeriodObj?.period_label || 'selected month'}.`,
       });
       fetchData?.('purchase');
+      return true;
     } catch (err) {
-      setStatusMsg({ type: 'error', text: err.message || `Failed to save Summary ${activePage}` });
+      setStatusMsg({
+        type: 'error',
+        text: options.errorPrefix ? `${options.errorPrefix}: ${err.message || 'Request failed'}` : (err.message || `Failed to save Summary ${pageNum}`),
+      });
+      return false;
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleDeleteRow = async (idx) => {
+    if (isReadOnly || saving) return;
+    if (activePage === 1) {
+      const removed = rows[idx];
+      if (!removed) return;
+      const nextRows = rows.filter((_, i) => i !== idx);
+      const label = String(removed.description || '').trim();
+      if (!removed.id && !label) {
+        setRows(nextRows);
+        setStatusMsg({ type: 'success', text: 'Unsaved blank row removed.' });
+        return;
+      }
+      await persistRows(1, nextRows, {
+        successText: label ? `Deleted "${label}" from database.` : 'Row deleted from database.',
+        errorPrefix: 'Delete failed (row kept)',
+      });
+    } else {
+      const removed = summary2Rows[idx];
+      if (!removed) return;
+      const nextRows = summary2Rows.filter((_, i) => i !== idx);
+      const label = String(removed.department || '').trim();
+      if (!removed.id && !label) {
+        setSummary2Rows(nextRows);
+        setStatusMsg({ type: 'success', text: 'Unsaved blank row removed.' });
+        return;
+      }
+      await persistRows(2, nextRows, {
+        successText: label ? `Deleted "${label}" from database.` : 'Department deleted from database.',
+        errorPrefix: 'Delete failed (row kept)',
+      });
+    }
+  };
+
+  const handleSave = async () => {
+    await persistRows(activePage, activePage === 1 ? rows : summary2Rows);
   };
 
   const handleCopyLastMonth = async () => {
@@ -580,7 +616,23 @@ export default function PurchaseSpreadsheetEntry({
           fontSize: '12.5px',
           fontWeight: '700'
         }}>
-          Viewing combined Total (Team A + Team B) — this aggregated total is displayed on the Purchase Dashboard. Switch to Team A or Team B to edit values.
+          Viewing combined Total (Team A Lakhs + Team B INR converted to Lakhs) — this deduplicated, unit-normalized total is displayed on the Purchase Dashboard. Switch to Team A or Team B to edit values.
+        </div>
+      )}
+
+      {activeTeam !== 'all' && (
+        <div style={{
+          padding: '9px 16px',
+          borderRadius: '10px',
+          backgroundColor: valueUnit === 'inr' ? '#FFF7ED' : '#EFF6FF',
+          border: `1px solid ${valueUnit === 'inr' ? '#FED7AA' : '#BFDBFE'}`,
+          color: valueUnit === 'inr' ? '#9A3412' : '#1E3A8A',
+          fontSize: '12px',
+          fontWeight: '700'
+        }}>
+          {valueUnit === 'inr'
+            ? `Team ${activeTeam} unit: INR Rupees (₹). Dashboard automatically converts Team ${activeTeam} values to Lakhs / Cr when displaying charts and Total (A + B).`
+            : `Team ${activeTeam} unit: INR Lakhs (₹L). Values are displayed in Lakhs / Cr on the Dashboard.`}
         </div>
       )}
 
@@ -866,6 +918,7 @@ export default function PurchaseSpreadsheetEntry({
                         <td style={{ padding: '7px 8px', textAlign: 'center' }}>
                           <button
                             type="button"
+                            disabled={saving}
                             onClick={() => handleDeleteRow(idx)}
                             style={{
                               padding: '5px',
@@ -873,12 +926,13 @@ export default function PurchaseSpreadsheetEntry({
                               border: '1px solid #FECACA',
                               backgroundColor: '#FEF2F2',
                               color: '#DC2626',
-                              cursor: 'pointer',
+                              cursor: saving ? 'not-allowed' : 'pointer',
+                              opacity: saving ? 0.5 : 1,
                               display: 'inline-flex',
                               alignItems: 'center',
                               justifyContent: 'center'
                             }}
-                            title="Delete row"
+                            title="Delete row from database"
                           >
                             <Trash2 size={14} />
                           </button>
@@ -914,10 +968,15 @@ export default function PurchaseSpreadsheetEntry({
           }}>
             <div>
               <h3 style={{ margin: 0, fontSize: '15px', fontWeight: '800', color: '#14245C' }}>
-                Department-wise PO Count &amp; Value in Lakh ({activePeriodObj?.period_label || 'Month'})
+                Department-wise PO Count &amp; {valueUnit === 'inr' ? 'Value (INR ₹)' : 'Value in Lakh'} ({activePeriodObj?.period_label || 'Month'})
               </h3>
               <p style={{ margin: '2px 0 0 0', fontSize: '12px', color: '#64748b' }}>
-                41 departments · Grand Total PO Count: <strong>{summary2Totals.poCount}</strong> · Grand Total Value: <strong>{summary2Totals.poVal.toFixed(2)} Lakh</strong>
+                {summary2Rows.length} departments · Grand Total PO Count: <strong>{summary2Totals.poCount}</strong> · Grand Total Value:{' '}
+                <strong>
+                  {valueUnit === 'inr'
+                    ? `₹${summary2Totals.poVal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (₹${(summary2Totals.poVal / 100000).toFixed(2)} Lakh)`
+                    : `${summary2Totals.poVal.toFixed(2)} Lakh`}
+                </strong>
               </p>
             </div>
             {!isReadOnly && (
@@ -963,7 +1022,7 @@ export default function PurchaseSpreadsheetEntry({
                     PO Count
                   </th>
                   <th style={{ padding: '11px 12px', textAlign: 'center', width: '160px', fontWeight: '800', borderRight: isReadOnly ? 'none' : '1px solid #cbd5e1' }}>
-                    PO Value in Lakh
+                    {valueUnit === 'inr' ? 'PO Value (INR ₹)' : 'PO Value in Lakh'}
                   </th>
                   {!isReadOnly && (
                     <th style={{ padding: '11px 10px', textAlign: 'center', width: '64px', fontWeight: '800' }}>
@@ -1087,6 +1146,7 @@ export default function PurchaseSpreadsheetEntry({
                         <td style={{ padding: '6px 8px', textAlign: 'center' }}>
                           <button
                             type="button"
+                            disabled={saving}
                             onClick={() => handleDeleteRow(idx)}
                             style={{
                               padding: '5px',
@@ -1094,12 +1154,13 @@ export default function PurchaseSpreadsheetEntry({
                               border: '1px solid #FECACA',
                               backgroundColor: '#FEF2F2',
                               color: '#DC2626',
-                              cursor: 'pointer',
+                              cursor: saving ? 'not-allowed' : 'pointer',
+                              opacity: saving ? 0.5 : 1,
                               display: 'inline-flex',
                               alignItems: 'center',
                               justifyContent: 'center'
                             }}
-                            title="Delete row"
+                            title="Delete row from database"
                           >
                             <Trash2 size={14} />
                           </button>
@@ -1123,7 +1184,9 @@ export default function PurchaseSpreadsheetEntry({
                     {summary2Totals.poCount}
                   </td>
                   <td style={{ padding: '11px 12px', textAlign: 'center', borderRight: isReadOnly ? 'none' : '1px solid #cbd5e1', fontSize: '14px' }}>
-                    {summary2Totals.poVal.toFixed(2)}
+                    {valueUnit === 'inr'
+                      ? `₹${summary2Totals.poVal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                      : summary2Totals.poVal.toFixed(2)}
                   </td>
                   {!isReadOnly && <td />}
                 </tr>
