@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   Mail, Plus, Trash2, Save, RefreshCw, Search, CheckCircle2,
-  AlertCircle, Filter, X, ArrowUpRight, Calendar, Building2
+  AlertCircle, Filter, X, Calendar, Building2
 } from 'lucide-react';
 
 const ISSUE_CATEGORIES = [
@@ -568,20 +568,6 @@ export default function AssetAuditObservationPanel({
             <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
             <span>Refresh</span>
           </button>
-          {onOpenEntry && (
-            <button
-              type="button"
-              onClick={onOpenEntry}
-              style={{
-                display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '7px 14px',
-                borderRadius: '9px', border: 'none', backgroundColor: '#F5A524', color: '#14245C',
-                fontSize: '12px', fontWeight: '800', cursor: 'pointer'
-              }}
-            >
-              <span>Edit Tracker</span>
-              <ArrowUpRight size={13} />
-            </button>
-          )}
         </div>
       </div>
 
@@ -822,7 +808,7 @@ export default function AssetAuditObservationPanel({
                 const sStyle = getStStyle(row.status || 'Communicated');
                 return (
                   <tr key={row.id || i} style={{ borderBottom: '1px solid #E2E8F0', backgroundColor: i % 2 === 0 ? '#ffffff' : '#F8FAFC' }}>
-                    <td style={{ padding: '10px', textAlign: 'center', fontWeight: '800', color: '#14245C' }}>{row.s_no || i + 1}</td>
+                    <td style={{ padding: '10px', textAlign: 'center', fontWeight: '800', color: '#14245C' }}>{i + 1}</td>
                     <td style={{ padding: '10px 12px', fontWeight: '800', color: '#0F172A' }}>{row.institution || '—'}</td>
                     <td style={{ padding: '10px 12px', fontWeight: '600', color: '#475569' }}>{row.floor_room || '—'}</td>
                     <td style={{ padding: '10px', textAlign: 'center' }}>
