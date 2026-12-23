@@ -3,11 +3,12 @@ import {
   Bus, Fuel, Wrench, ShieldCheck, DollarSign, Plus, Trash2, 
   Save, Download, RefreshCw, CheckCircle2, AlertCircle, 
   Calculator, Gauge, MapPin, ChevronRight, Layers, FileSpreadsheet,
-  Lock, Unlock
+  Lock, Unlock, SlidersHorizontal
 } from 'lucide-react';
 import { formatINR } from '../../utils/formatters';
 import { RemarkInlineInput } from '../../components/common/EntryRemarkControl';
 import YearMonthFilter from '../../components/common/YearMonthFilter';
+import TransportBusComparisonSheet from '../dashboard/transport/TransportBusComparisonSheet';
 
 export const TRANSPORT_BRANCH_LIST = [
   { id: 'Common', label: 'Common Fleet', icon: '🚌', badgeColor: '#d97706', badgeBg: '#fef3c7' },
@@ -44,6 +45,7 @@ export default function TransportVehicleExpensesTable({
   const [viewMode, setViewMode] = useState('table'); // 'table' | 'cards'
   const [selectedVehicleKey, setSelectedVehicleKey] = useState(null);
   const [monthlyVehiclesMap, setMonthlyVehiclesMap] = useState({});
+  const [showCompareSheet, setShowCompareSheet] = useState(false);
 
   useEffect(() => {
     setSelectedVehicleKey(null);
@@ -575,6 +577,30 @@ export default function TransportVehicleExpensesTable({
               }}
             />
           </div>
+
+          {/* Advanced Filter -> Opens Full-Screen Custom Bus Comparison Sheet */}
+          <button
+            type="button"
+            onClick={() => setShowCompareSheet(true)}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '6px 12px',
+              borderRadius: '7px',
+              border: '1px solid rgba(245, 165, 36, 0.55)',
+              backgroundColor: '#F5A524',
+              color: '#14245C',
+              fontSize: '11.5px',
+              fontWeight: '800',
+              cursor: 'pointer',
+              whiteSpace: 'nowrap'
+            }}
+            title="Open custom bus comparison sheet across all fleets and months"
+          >
+            <SlidersHorizontal size={13} />
+            <span>Advanced Filter</span>
+          </button>
 
           {/* Standalone Year -> Month Selector (Hidden when embedded in Data Entry page) */}
           {!embedded && (
@@ -1785,6 +1811,15 @@ export default function TransportVehicleExpensesTable({
           </div>
         </div>
       </div>
+
+      {/* Full-Screen Custom Bus Comparison Sheet (Local Preset Support) */}
+      <TransportBusComparisonSheet
+        isOpen={showCompareSheet}
+        onClose={() => setShowCompareSheet(false)}
+        periods={visiblePeriods}
+        initialPeriodId={selectedPeriodId}
+        initialBranch={selectedBranch}
+      />
     </div>
   );
 }
