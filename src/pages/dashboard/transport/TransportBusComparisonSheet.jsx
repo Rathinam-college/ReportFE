@@ -28,6 +28,7 @@ const METRIC_GROUPS = [
       { key: 'branch', label: 'Fleet / Branch', type: 'text' },
       { key: 'make', label: 'Make', type: 'text' },
       { key: 'model', label: 'Model / Year', type: 'text' },
+      { key: 'route', label: 'Route', type: 'text' },
       { key: 'remarks', label: 'Remarks', type: 'text' }
     ]
   },
@@ -64,7 +65,7 @@ const METRIC_GROUPS = [
 
 const ALL_METRICS = METRIC_GROUPS.flatMap((g) => g.metrics.map((m) => ({ ...m, group: g.label })));
 const DEFAULT_METRIC_KEYS = [
-  'branch', 'make', 'model',
+  'branch', 'make', 'model', 'route',
   'fuel_expenses', 'repair_maintenance', 'employee_cost', 'statutory_cost', 'emi_cost', 'total_expenses',
   'km_run', 'diesel_litres', 'mileage', 'cost_per_km', 'fuel_per_km'
 ];
@@ -299,6 +300,7 @@ export default function TransportBusComparisonSheet({
           prev.km_run = toNum(prev.km_run) + toNum(v.km_run);
           if (!prev.make && v.make) prev.make = v.make;
           if (!prev.model && v.model) prev.model = v.model;
+          if (!prev.route && v.route) prev.route = v.route;
           if (v.remarks) prev.remarksSet.add(v.remarks);
           if (v.total_expenses > 0 || v.km_run > 0 || v.diesel_litres > 0) {
             prev.months_recorded += 1;
@@ -335,6 +337,7 @@ export default function TransportBusComparisonSheet({
           String(b.vehicle_no || '').toLowerCase().includes(q) ||
           String(b.make || '').toLowerCase().includes(q) ||
           String(b.model || '').toLowerCase().includes(q) ||
+          String(b.route || '').toLowerCase().includes(q) ||
           String(b.branch || '').toLowerCase().includes(q)
         );
       })

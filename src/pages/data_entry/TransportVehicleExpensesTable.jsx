@@ -231,6 +231,7 @@ export default function TransportVehicleExpensesTable({
       vehicle_no: '',
       make: '',
       model: '',
+      route: '',
       fuel_expenses: 0,
       fc_cost: 0,
       statutory_cost: 0,
@@ -300,6 +301,7 @@ export default function TransportVehicleExpensesTable({
         vehicles: vehicles.map((v, idx) => ({
           ...v,
           display_order: idx,
+          route: String(v.route ?? '').trim(),
           fuel_expenses: num(v.fuel_expenses),
           fc_cost: num(v.fc_cost),
           statutory_cost: num(v.statutory_cost),
@@ -352,6 +354,7 @@ export default function TransportVehicleExpensesTable({
       (v.vehicle_no && v.vehicle_no.toLowerCase().includes(term)) ||
       (v.make && v.make.toLowerCase().includes(term)) ||
       (v.model && v.model.toLowerCase().includes(term)) ||
+      (v.route && v.route.toLowerCase().includes(term)) ||
       (v.branch && v.branch.toLowerCase().includes(term))
     );
   }, [vehicles, searchTerm]);
@@ -392,7 +395,7 @@ export default function TransportVehicleExpensesTable({
       return;
     }
     const headers = [
-      'Vehicle', 'Branch', 'Make', 'Model', 
+      'Vehicle', 'Branch', 'Make', 'Model', 'Route',
       'Fuel expenses', 'FC 2026-2027', 'Vehicle Statutory', 
       'Vehicle Repair & Maintenance', 'CCTV Replacement', 'Vehicle Parking & Fastag Recharge', 
       'Transport Employees Cost', 'Others 26-27', 'EMI', 'Total Expenses', 
@@ -404,6 +407,7 @@ export default function TransportVehicleExpensesTable({
       v.branch || selectedBranch,
       v.make || '',
       v.model || '',
+      `"${String(v.route || '').replace(/"/g, '""')}"`,
       num(v.fuel_expenses),
       num(v.fc_cost),
       num(v.statutory_cost),
@@ -424,6 +428,7 @@ export default function TransportVehicleExpensesTable({
     rows.push([
       'Total',
       selectedBranch,
+      '',
       '',
       '',
       totals.fuel,
@@ -1152,6 +1157,9 @@ export default function TransportVehicleExpensesTable({
               <th style={{ backgroundColor: '#14245C', color: '#ffffff', border: '1px solid rgba(255,255,255,0.14)', padding: '8px 10px', minWidth: '90px' }}>
                 Model
               </th>
+              <th style={{ backgroundColor: '#14245C', color: '#ffffff', border: '1px solid rgba(255,255,255,0.14)', padding: '8px 10px', minWidth: '175px' }}>
+                Route
+              </th>
               <th style={{ backgroundColor: '#14245C', color: '#ffffff', border: '1px solid rgba(255,255,255,0.14)', padding: '8px 10px', minWidth: '95px' }}>
                 Fuel expenses
               </th>
@@ -1209,14 +1217,14 @@ export default function TransportVehicleExpensesTable({
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={selectedBranch === 'all' ? 16 : 15} style={{ padding: '40px', textAlign: 'center', color: '#64748b' }}>
+                <td colSpan={selectedBranch === 'all' ? 17 : 16} style={{ padding: '40px', textAlign: 'center', color: '#64748b' }}>
                   <RefreshCw className="animate-spin" size={24} style={{ margin: '0 auto 8px' }} />
                   <div>Loading vehicle fleet records...</div>
                 </td>
               </tr>
             ) : filteredVehicles.length === 0 ? (
               <tr>
-                <td colSpan={selectedBranch === 'all' ? 16 : 15} style={{ padding: '36px', textAlign: 'center', color: '#64748b' }}>
+                <td colSpan={selectedBranch === 'all' ? 17 : 16} style={{ padding: '36px', textAlign: 'center', color: '#64748b' }}>
                   <Bus size={32} style={{ margin: '0 auto 8px', opacity: 0.5 }} />
                   <div style={{ fontSize: '13px', fontWeight: '700' }}>No vehicles recorded for {branchLabel} in {pLabel}.</div>
                   {!effectiveReadOnly && selectedBranch !== 'all' && (
@@ -1335,6 +1343,30 @@ export default function TransportVehicleExpensesTable({
                         />
                       ) : (
                         <span>{row.model || '—'}</span>
+                      )}
+                    </td>
+
+                    {/* 3b. Route */}
+                    <td style={{ border: '1px solid #e2e8f0', padding: '4px 8px', textAlign: 'left', minWidth: '175px' }}>
+                      {canEdit ? (
+                        <input
+                          type="text"
+                          value={row.route || ''}
+                          onChange={(e) => handleCellChange(idx, 'route', e.target.value)}
+                          placeholder="Enter route..."
+                          style={{
+                            width: '100%',
+                            border: 'none',
+                            backgroundColor: 'transparent',
+                            outline: 'none',
+                            textAlign: 'left',
+                            fontSize: '11px',
+                            fontWeight: '600',
+                            color: '#14245C'
+                          }}
+                        />
+                      ) : (
+                        <span style={{ fontSize: '11px', fontWeight: '600', color: '#334155' }}>{row.route || '—'}</span>
                       )}
                     </td>
 
@@ -1684,6 +1716,7 @@ export default function TransportVehicleExpensesTable({
                 </td>
               )}
 
+              <td style={{ border: '1px solid #eab308', padding: '6px 8px' }}></td>
               <td style={{ border: '1px solid #eab308', padding: '6px 8px' }}></td>
               <td style={{ border: '1px solid #eab308', padding: '6px 8px' }}></td>
 
