@@ -3,7 +3,7 @@ import {
   Bus, Fuel, Wrench, ShieldCheck, DollarSign, Plus, Trash2, 
   Save, Download, RefreshCw, CheckCircle2, AlertCircle, 
   Calculator, Gauge, MapPin, ChevronRight, Layers, FileSpreadsheet,
-  Lock, Unlock, SlidersHorizontal
+  Lock, Unlock, SlidersHorizontal, GripVertical, ArrowUp, ArrowDown
 } from 'lucide-react';
 import { formatINR } from '../../utils/formatters';
 import { RemarkInlineInput } from '../../components/common/EntryRemarkControl';
@@ -46,6 +46,8 @@ export default function TransportVehicleExpensesTable({
   const [selectedVehicleKey, setSelectedVehicleKey] = useState(null);
   const [monthlyVehiclesMap, setMonthlyVehiclesMap] = useState({});
   const [showCompareSheet, setShowCompareSheet] = useState(false);
+  const [dragIdx, setDragIdx] = useState(null);
+  const [dragOverIdx, setDragOverIdx] = useState(null);
 
   useEffect(() => {
     setSelectedVehicleKey(null);
@@ -218,6 +220,23 @@ export default function TransportVehicleExpensesTable({
     });
   };
 
+  // Reorder vehicles (used by both drag-and-drop and Up/Down buttons)
+  const moveVehicleRow = (fromIdx, toIdx) => {
+    if (effectiveReadOnly || selectedBranch === 'all' || searchTerm.trim()) return;
+    if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0 || fromIdx >= vehicles.length || toIdx >= vehicles.length) return;
+    const movedBus = vehicles[fromIdx]?.vehicle_no || `Row ${fromIdx + 1}`;
+    setVehicles(prev => {
+      const next = [...prev];
+      const [item] = next.splice(fromIdx, 1);
+      next.splice(toIdx, 0, item);
+      return next.map((v, i) => ({ ...v, display_order: i }));
+    });
+    setStatusMessage({
+      type: 'info',
+      text: `Reordered "${movedBus}" to #${toIdx + 1}. Click "Save Ledger" to persist order to Dashboard.`
+    });
+  };
+
   // Add new bus row
   const handleAddBus = () => {
     if (selectedBranch === 'all') {
@@ -346,6 +365,9 @@ export default function TransportVehicleExpensesTable({
     }
   };
 
+  const snoCanReorder = !effectiveReadOnly && selectedBranch !== 'all' && !searchTerm.trim();
+  const snoColWidth = (!effectiveReadOnly && selectedBranch !== 'all') ? '96px' : '48px';
+
   // Filter vehicles by search term
   const filteredVehicles = useMemo(() => {
     if (!searchTerm.trim()) return vehicles;
@@ -395,14 +417,15 @@ export default function TransportVehicleExpensesTable({
       return;
     }
     const headers = [
-      'Vehicle', 'Branch', 'Make', 'Model', 'Route',
+      'S.No', 'Vehicle', 'Branch', 'Make', 'Model', 'Route',
       'Fuel expenses', 'FC 2026-2027', 'Vehicle Statutory', 
       'Vehicle Repair & Maintenance', 'CCTV Replacement', 'Vehicle Parking & Fastag Recharge', 
       'Transport Employees Cost', 'Others 26-27', 'EMI', 'Total Expenses', 
       'Diesel cons (L)', 'KM run', 'Mileage (km/L)', 'Remarks'
     ];
 
-    const rows = vehicles.map(v => [
+    const rows = vehicles.map((v, i) => [
+      i + 1,
       v.vehicle_no || '',
       v.branch || selectedBranch,
       v.make || '',
@@ -426,6 +449,7 @@ export default function TransportVehicleExpensesTable({
 
     // Summary row
     rows.push([
+      '',
       'Total',
       selectedBranch,
       '',
@@ -1143,7 +1167,10 @@ export default function TransportVehicleExpensesTable({
           <thead>
             {/* Navy & Gold Header Row */}
             <tr style={{ height: '40px', textAlign: 'center', fontWeight: '800', backgroundColor: '#14245C', color: '#ffffff' }}>
-              <th style={{ backgroundColor: '#14245C', color: '#ffffff', border: '1px solid rgba(255,255,255,0.14)', padding: '8px 10px', minWidth: '130px', position: 'sticky', left: 0, zIndex: 10 }}>
+              <th style={{ backgroundColor: '#14245C', color: '#ffffff', border: '1px solid rgba(255,255,255,0.14)', padding: '8px 6px', width: snoColWidth, minWidth: snoColWidth, position: 'sticky', left: 0, zIndex: 11, boxSizing: 'border-box' }}>
+                S.No
+              </th>
+              <th style={{ backgroundColor: '#14245C', color: '#ffffff', border: '1px solid rgba(255,255,255,0.14)', padding: '8px 10px', minWidth: '130px', position: 'sticky', left: snoColWidth, zIndex: 10 }}>
                 Vehicle
               </th>
               {selectedBranch === 'all' && (
@@ -1217,14 +1244,14 @@ export default function TransportVehicleExpensesTable({
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={selectedBranch === 'all' ? 17 : 16} style={{ padding: '40px', textAlign: 'center', color: '#64748b' }}>
+                <td colSpan={selectedBranch === 'all' ? 18 : 17} style={{ padding: '40px', textAlign: 'center', color: '#64748b' }}>
                   <RefreshCw className="animate-spin" size={24} style={{ margin: '0 auto 8px' }} />
                   <div>Loading vehicle fleet records...</div>
                 </td>
               </tr>
             ) : filteredVehicles.length === 0 ? (
               <tr>
-                <td colSpan={selectedBranch === 'all' ? 17 : 16} style={{ padding: '36px', textAlign: 'center', color: '#64748b' }}>
+                <td colSpan={selectedBranch === 'all' ? 18 : 17} style={{ padding: '36px', textAlign: 'center', color: '#64748b' }}>
                   <Bus size={32} style={{ margin: '0 auto 8px', opacity: 0.5 }} />
                   <div style={{ fontSize: '13px', fontWeight: '700' }}>No vehicles recorded for {branchLabel} in {pLabel}.</div>
                   {!effectiveReadOnly && selectedBranch !== 'all' && (
@@ -1252,16 +1279,110 @@ export default function TransportVehicleExpensesTable({
               filteredVehicles.map((row, idx) => {
                 const isOdd = idx % 2 === 1;
                 const canEdit = !effectiveReadOnly && selectedBranch !== 'all';
+                const isDragging = dragIdx === idx;
+                const isDragOver = dragOverIdx === idx && dragIdx !== null && dragIdx !== idx;
 
                 return (
                   <tr 
                     key={row.id || idx}
+                    draggable={snoCanReorder}
+                    onDragStart={(e) => {
+                      if (!snoCanReorder) return;
+                      setDragIdx(idx);
+                      e.dataTransfer.effectAllowed = 'move';
+                      e.dataTransfer.setData('text/plain', String(idx));
+                    }}
+                    onDragOver={(e) => {
+                      if (!snoCanReorder || dragIdx === null) return;
+                      e.preventDefault();
+                      e.dataTransfer.dropEffect = 'move';
+                      if (dragOverIdx !== idx) setDragOverIdx(idx);
+                    }}
+                    onDragLeave={() => {
+                      if (dragOverIdx === idx) setDragOverIdx(null);
+                    }}
+                    onDrop={(e) => {
+                      if (!snoCanReorder) return;
+                      e.preventDefault();
+                      const from = dragIdx !== null ? dragIdx : Number(e.dataTransfer.getData('text/plain'));
+                      setDragIdx(null);
+                      setDragOverIdx(null);
+                      if (!Number.isNaN(from)) moveVehicleRow(from, idx);
+                    }}
+                    onDragEnd={() => {
+                      setDragIdx(null);
+                      setDragOverIdx(null);
+                    }}
                     style={{
-                      backgroundColor: isOdd ? '#fbfcfe' : '#ffffff',
+                      backgroundColor: isDragOver ? '#DBEAFE' : (isOdd ? '#fbfcfe' : '#ffffff'),
+                      opacity: isDragging ? 0.45 : 1,
+                      borderTop: isDragOver ? '3px solid #2563EB' : undefined,
                       height: '32px',
                       transition: 'background-color 0.1s ease'
                     }}
                   >
+                    {/* 0. S.No + Drag / Up-Down Controls */}
+                    <td
+                      style={{
+                        backgroundColor: isDragOver ? '#BFDBFE' : '#FFF7ED',
+                        border: '1px solid #fed7aa',
+                        padding: '3px 4px',
+                        width: snoColWidth,
+                        minWidth: snoColWidth,
+                        textAlign: 'center',
+                        fontWeight: '800',
+                        color: '#14245C',
+                        fontSize: '11.5px',
+                        position: 'sticky',
+                        left: 0,
+                        zIndex: 6,
+                        boxSizing: 'border-box',
+                        cursor: snoCanReorder ? 'grab' : 'default'
+                      }}
+                      title={snoCanReorder ? 'Drag row or use Up/Down arrows to reorder' : (canEdit && searchTerm.trim() ? 'Clear search to reorder rows' : undefined)}
+                    >
+                      <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '3px', width: '100%' }}>
+                        {canEdit && (
+                          <GripVertical
+                            size={12}
+                            color={snoCanReorder ? '#94a3b8' : '#cbd5e1'}
+                            style={{ flexShrink: 0 }}
+                          />
+                        )}
+                        <span style={{ minWidth: '18px', textAlign: 'center' }}>{idx + 1}</span>
+                        {canEdit && (
+                          <span style={{ display: 'inline-flex', flexDirection: 'column', gap: '1px', marginLeft: '2px' }}>
+                            <button
+                              type="button"
+                              disabled={!snoCanReorder || idx === 0}
+                              onClick={() => moveVehicleRow(idx, idx - 1)}
+                              style={{
+                                border: 'none', background: 'transparent', padding: 0, lineHeight: 0,
+                                color: (!snoCanReorder || idx === 0) ? '#cbd5e1' : '#14245C',
+                                cursor: (!snoCanReorder || idx === 0) ? 'not-allowed' : 'pointer'
+                              }}
+                              title="Move up"
+                            >
+                              <ArrowUp size={10} />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={!snoCanReorder || idx === filteredVehicles.length - 1}
+                              onClick={() => moveVehicleRow(idx, idx + 1)}
+                              style={{
+                                border: 'none', background: 'transparent', padding: 0, lineHeight: 0,
+                                color: (!snoCanReorder || idx === filteredVehicles.length - 1) ? '#cbd5e1' : '#14245C',
+                                cursor: (!snoCanReorder || idx === filteredVehicles.length - 1) ? 'not-allowed' : 'pointer'
+                              }}
+                              title="Move down"
+                            >
+                              <ArrowDown size={10} />
+                            </button>
+                          </span>
+                        )}
+                      </div>
+                    </td>
+
                     {/* 1. Vehicle Registration (Peach background matching image) */}
                     <td style={{
                       backgroundColor: '#ffedd5',
@@ -1270,7 +1391,7 @@ export default function TransportVehicleExpensesTable({
                       fontWeight: '800',
                       color: '#9a3412',
                       position: 'sticky',
-                      left: 0,
+                      left: snoColWidth,
                       zIndex: 5
                     }}>
                       {canEdit ? (
@@ -1701,10 +1822,24 @@ export default function TransportVehicleExpensesTable({
               <td style={{
                 backgroundColor: '#facc15',
                 border: '1px solid #eab308',
+                padding: '6px 6px',
+                width: snoColWidth,
+                minWidth: snoColWidth,
+                textAlign: 'center',
+                position: 'sticky',
+                left: 0,
+                zIndex: 11,
+                boxSizing: 'border-box'
+              }}>
+                Σ
+              </td>
+              <td style={{
+                backgroundColor: '#facc15',
+                border: '1px solid #eab308',
                 padding: '6px 8px',
                 textAlign: 'left',
                 position: 'sticky',
-                left: 0,
+                left: snoColWidth,
                 zIndex: 10
               }}>
                 Total ({totals.count} Buses)
