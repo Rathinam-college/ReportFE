@@ -4,6 +4,7 @@ import TransportVehicleExpensesTable from './TransportVehicleExpensesTable';
 import MonthlyAttachmentsModal from '../../components/attachments/MonthlyAttachmentsModal';
 import { RemarkInlineInput, MonthRemarksSection } from '../../components/common/EntryRemarkControl';
 import YearMonthFilter from '../../components/common/YearMonthFilter';
+import { sortTransportBudgetItems } from '../../utils/transportBudgetOrder';
 import { 
   Save, RefreshCw, CheckCircle2, Zap, Bus, 
   AlertCircle, Check, Copy, Settings,
@@ -359,9 +360,12 @@ export default function TransportSpreadsheetEntry({
     !item?.isTotal && !item?.isEmiTotal && String(item?.param || '').trim().toLowerCase().includes('emi')
   );
 
-  const ensureEmiLineItems = (lineItems) => {
+  const ensureEmiLineItems = (lineItems, branchKey = activeBranch) => {
     const list = Array.isArray(lineItems) ? lineItems : [];
-    const nonEmi = list.filter(it => !it.isTotal && !it.isEmiTotal && !isEmiBudgetItem(it));
+    const nonEmi = sortTransportBudgetItems(
+      branchKey,
+      list.filter(it => !it.isTotal && !it.isEmiTotal && !isEmiBudgetItem(it))
+    );
     const rawTotal = list.find(it => it.isTotal && !it.isEmiTotal) || {
       param: 'Total Expenses',
       amount: nonEmi.reduce((s, it) => s + Number(it.amount || 0), 0),
@@ -388,7 +392,7 @@ export default function TransportSpreadsheetEntry({
     const targetBranch = bKey || activeBranch;
     const bBudget = (branchBudgetsState && branchBudgetsState[targetBranch]) || DEFAULT_BRANCH_BUDGETS[targetBranch];
     if (!bBudget?.lineItems) return;
-    const { persisted } = ensureEmiLineItems(bBudget.lineItems);
+    const { persisted } = ensureEmiLineItems(bBudget.lineItems, targetBranch);
     const initialDraft = {};
     persisted.forEach(item => {
       initialDraft[item.param] = item.amount;
@@ -417,7 +421,7 @@ export default function TransportSpreadsheetEntry({
     const bBudget = (branchBudgetsState && branchBudgetsState[bKey]) || DEFAULT_BRANCH_BUDGETS[bKey];
     if (!bBudget?.lineItems) return 0;
     const bDraft = budgetDrafts[bKey] || {};
-    const { nonEmi } = ensureEmiLineItems(bBudget.lineItems);
+    const { nonEmi } = ensureEmiLineItems(bBudget.lineItems, bKey);
     return nonEmi.reduce((sum, item) => {
       const draftVal = bDraft[item.param];
       const amt = draftVal !== undefined ? Number(draftVal) : Number(item.amount);
@@ -429,7 +433,7 @@ export default function TransportSpreadsheetEntry({
     const bBudget = (branchBudgetsState && branchBudgetsState[bKey]) || DEFAULT_BRANCH_BUDGETS[bKey];
     if (!bBudget?.lineItems) return 0;
     const bDraft = budgetDrafts[bKey] || {};
-    const { emiItems } = ensureEmiLineItems(bBudget.lineItems);
+    const { emiItems } = ensureEmiLineItems(bBudget.lineItems, bKey);
     return emiItems.reduce((sum, item) => {
       const draftVal = bDraft[item.param];
       const amt = draftVal !== undefined ? Number(draftVal) : Number(item.amount);
@@ -440,7 +444,7 @@ export default function TransportSpreadsheetEntry({
   const buildDisplayBudgetRows = (bKey) => {
     const bBudget = (branchBudgetsState && branchBudgetsState[bKey]) || DEFAULT_BRANCH_BUDGETS[bKey];
     if (!bBudget?.lineItems) return [];
-    const { nonEmi, rawTotal, emiItems } = ensureEmiLineItems(bBudget.lineItems);
+    const { nonEmi, rawTotal, emiItems } = ensureEmiLineItems(bBudget.lineItems, bKey);
     const nonEmiTotal = getBranchBudgetTotal(bKey);
     const emiTotal = getBranchEmiTotal(bKey);
     return [
@@ -482,7 +486,7 @@ export default function TransportSpreadsheetEntry({
       const bBudget = (branchBudgetsState && branchBudgetsState[targetBranch]) || DEFAULT_BRANCH_BUDGETS[targetBranch];
       const bDraft = budgetDrafts[targetBranch] || {};
       const newTotal = getBranchBudgetTotal(targetBranch);
-      const { persisted } = ensureEmiLineItems(bBudget?.lineItems);
+      const { persisted } = ensureEmiLineItems(bBudget?.lineItems, targetBranch);
 
       const updatedLineItems = persisted.map((item, idx) => {
         if (item.isTotal) {
@@ -557,7 +561,7 @@ export default function TransportSpreadsheetEntry({
       const bBudget = (branchBudgetsState && branchBudgetsState[bKey]) || DEFAULT_BRANCH_BUDGETS[bKey];
       const bDraft = budgetDrafts[bKey] || {};
       const newTotal = getBranchBudgetTotal(bKey);
-      const { persisted } = ensureEmiLineItems(bBudget?.lineItems);
+      const { persisted } = ensureEmiLineItems(bBudget?.lineItems, bKey);
       const updatedLineItems = persisted.map((item, idx) => {
         if (item.isTotal) return { ...item, order: item.order || idx + 1, amount: newTotal };
         const draftVal = bDraft[item.param];
@@ -629,7 +633,7 @@ export default function TransportSpreadsheetEntry({
       newLocks[bKey] = false;
       const bBudget = (branchBudgetsState && branchBudgetsState[bKey]) || DEFAULT_BRANCH_BUDGETS[bKey];
       const draft = {};
-      const { persisted } = ensureEmiLineItems(bBudget?.lineItems);
+      const { persisted } = ensureEmiLineItems(bBudget?.lineItems, bKey);
       persisted.forEach(item => {
         draft[item.param] = item.amount;
       });

@@ -17,6 +17,7 @@ import DepartmentQuickLinksDock from '../../../components/attachments/Department
 import DashboardRemarksBanner, { extractPeriodRecordRemarks } from '../../../components/common/DashboardRemarksBanner';
 import YearMonthFilter from '../../../components/common/YearMonthFilter';
 import ModuleHeaderBadge from '../../../components/common/ModuleHeaderBadge';
+import { sortTransportBudgetItems } from '../../../utils/transportBudgetOrder';
 
 export default function TransportOperationsDashboard({
   computedMatrix: propComputedMatrix,
@@ -1624,7 +1625,10 @@ export default function TransportOperationsDashboard({
                     <tbody>
                       {(() => {
                         const isEmiRow = (it) => !it.isTotal && (it.param || '').toLowerCase().includes('emi');
-                        const nonEmiItems = lineItems.filter(it => !it.isTotal && !isEmiRow(it));
+                        const nonEmiItems = sortTransportBudgetItems(
+                          activeBranch,
+                          lineItems.filter(it => !it.isTotal && !isEmiRow(it))
+                        );
                         const rawEmiItems = lineItems.filter(it => isEmiRow(it));
                         const emiItems = rawEmiItems.length > 0 ? rawEmiItems : [{
                           param: 'EMI',
