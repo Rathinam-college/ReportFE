@@ -3,12 +3,13 @@ import { formatINR } from '../../utils/formatters';
 import { evaluateFormula } from '../../utils/formulaEngine';
 import { 
   Save, RefreshCw, FileSpreadsheet, CheckCircle2, Zap, Utensils, 
-  AlertCircle, FileText, Check, Plus, Trash2, Edit2, Layers, Table, Users, Award, Wallet, Presentation, Image as ImageIcon, Star
+  AlertCircle, FileText, Check, Plus, Trash2, Edit2, Layers, Table, Users, Award, Wallet, Presentation, Image as ImageIcon, Star, ClipboardCheck, ShieldAlert
 } from 'lucide-react';
 import FoodCardSpreadsheet from './cards/FoodCardSpreadsheet';
 import FoodBudgetEntrySection from './food_budget/FoodBudgetEntrySection';
 import FoodPowerWaterEntrySection from './FoodPowerWaterEntrySection';
 import FoodFeedbackEntrySection from './FoodFeedbackEntrySection';
+import FoodObservationRcaEntrySection from './FoodObservationRcaEntrySection';
 import PresentationsDashboardSection from '../../components/presentations/PresentationsDashboardSection';
 import { RemarkInlineInput } from '../../components/common/EntryRemarkControl';
 import FoodMonthlyImageSlider from '../../components/attachments/FoodMonthlyImageSlider';
@@ -492,6 +493,48 @@ export default function FoodSpreadsheetEntry({
         </button>
         <button
           type="button"
+          onClick={() => setActiveSubTab('observations')}
+          style={{
+            minHeight: '36px',
+            padding: '6px 14px',
+            borderRadius: '8px',
+            fontSize: '12px',
+            fontWeight: activeSubTab === 'observations' ? '800' : '700',
+            border: 'none',
+            cursor: 'pointer',
+            backgroundColor: activeSubTab === 'observations' ? '#14245C' : 'transparent',
+            color: activeSubTab === 'observations' ? '#F5A524' : '#475569',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px'
+          }}
+        >
+          <ClipboardCheck size={14} />
+          <span>Observation</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveSubTab('rca')}
+          style={{
+            minHeight: '36px',
+            padding: '6px 14px',
+            borderRadius: '8px',
+            fontSize: '12px',
+            fontWeight: activeSubTab === 'rca' ? '800' : '700',
+            border: 'none',
+            cursor: 'pointer',
+            backgroundColor: activeSubTab === 'rca' ? '#14245C' : 'transparent',
+            color: activeSubTab === 'rca' ? '#F5A524' : '#475569',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px'
+          }}
+        >
+          <ShieldAlert size={14} />
+          <span>RCA Report</span>
+        </button>
+        <button
+          type="button"
           onClick={() => setActiveSubTab('presentations')}
           style={{
             minHeight: '36px',
@@ -557,7 +600,7 @@ export default function FoodSpreadsheetEntry({
     </div>
   );
 
-  if (activeSubTab === 'budget' || activeSubTab === 'power_water' || activeSubTab === 'feedback' || activeSubTab === 'presentations' || activeSubTab === 'monthly_images' || activeSubTab === 'master_sheets') {
+  if (activeSubTab === 'budget' || activeSubTab === 'power_water' || activeSubTab === 'feedback' || activeSubTab === 'observations' || activeSubTab === 'rca' || activeSubTab === 'presentations' || activeSubTab === 'monthly_images' || activeSubTab === 'master_sheets') {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', width: '100%', fontFamily: 'Plus Jakarta Sans, sans-serif' }}>
         {subTabBar}
@@ -582,6 +625,18 @@ export default function FoodSpreadsheetEntry({
             onRefreshData={fetchData}
             setShowAddMonthModal={setShowAddMonthModal}
             currentUser={currentUser}
+          />
+        ) : activeSubTab === 'observations' ? (
+          <FoodObservationRcaEntrySection
+            mode="observation"
+            currentUser={currentUser}
+            onSaved={fetchData}
+          />
+        ) : activeSubTab === 'rca' ? (
+          <FoodObservationRcaEntrySection
+            mode="rca"
+            currentUser={currentUser}
+            onSaved={fetchData}
           />
         ) : activeSubTab === 'presentations' ? (
           <PresentationsDashboardSection
