@@ -1,8 +1,15 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   TrendingUp, FileText,
-  Table2, Lock
+  Table2, Lock, ChevronLeft, ChevronRight, Star, ClipboardCheck, ShieldAlert
 } from 'lucide-react';
+import { ObservationDashboardPanel, RcaDashboardPanel } from './FoodObservationRcaPanels';
+
+const SLIDES = [
+  { id: 'feedback', label: 'Feedback', title: 'Food Feedback Summary & Month-by-Month Trend', Icon: Star },
+  { id: 'observation', label: 'Observation', title: 'Kitchen & Food Court Observation Trend', Icon: ClipboardCheck },
+  { id: 'rca', label: 'RCA Report', title: 'Food Complaint RCA Report Trend', Icon: ShieldAlert }
+];
 
 const MEAL_SERIES = [
   { key: 'Overall', label: 'Overall Avg', color: '#14245C', width: 3.2 },
@@ -95,13 +102,10 @@ function NeatTrajectoryPanel({
   const ser = MEAL_SERIES.find((s) => s.key === activeMetric) || MEAL_SERIES[0];
   const rawPts = trend.map((pt, idx) => ({ idx, pt, val: getSeriesVal(pt, ser.key) }));
   const validPts = rawPts.filter((p) => p.val > 0);
-  const vals = validPts.map((p) => p.val);
 
-  const rawMin = vals.length ? Math.min(...vals, 3.3) : 2.5;
-  const rawMax = vals.length ? Math.max(...vals, 3.8) : 5.0;
-  const minY = Math.max(0, Math.floor((rawMin - 0.5) * 2) / 2);
-  const maxY = Math.min(5.2, Math.ceil((rawMax + 0.45) * 2) / 2);
-  const spanY = Math.max(1.0, maxY - minY);
+  const minY = 1;
+  const maxY = 5;
+  const spanY = maxY - minY;
 
   const width = 560;
   const height = 278;
@@ -122,11 +126,7 @@ function NeatTrajectoryPanel({
     return padT + ((maxY - clamped) / spanY) * plotH;
   };
 
-  const tickStep = spanY <= 2.4 ? 0.5 : 1.0;
-  const yTicks = [];
-  for (let t = Math.ceil(minY / tickStep) * tickStep; t <= maxY + 0.001; t += tickStep) {
-    yTicks.push(Number(t.toFixed(1)));
-  }
+  const yTicks = [1, 2, 3, 4, 5];
 
   const gradId = `neatArea_${ser.key}`;
   const pathD = getSmoothSplinePath(validPts, getX, getY);
@@ -201,7 +201,7 @@ function NeatTrajectoryPanel({
               <g key={t}>
                 <line x1={padL} y1={y} x2={width - padR} y2={y} stroke="#EEF2F8" strokeWidth="1" />
                 <text x={padL - 8} y={y + 4} textAnchor="end" fontSize="10.5" fontWeight="700" fill="#64748B" fontFamily="'Plus Jakarta Sans', sans-serif">
-                  {t.toFixed(1)}
+                  {t}
                 </text>
               </g>
             );
@@ -231,8 +231,8 @@ function NeatTrajectoryPanel({
             const diff = curV > 0 && prevV > 0 ? (curV - prevV) : null;
             const diffStr = diff === null
               ? (pt.total_persons ? `${fmtInt(pt.total_persons)} resp.` : '')
-              : `${diff >= 0 ? '▲ +' : '▼ '}${diff.toFixed(2)}`;
-            const diffColor = diff === null ? '#64748B' : diff >= 0 ? '#0F6B3A' : '#DC2626';
+              : '';
+            const diffColor = '#64748B';
 
             return (
               <g
@@ -519,7 +519,10 @@ export default function FoodFeedbackSection({
   activePeriod = 'all'
 }) {
   const [feedbackData, setFeedbackData] = useState(null);
+  const [obsData, setObsData] = useState(null);
+  const [rcaData, setRcaData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [activeSlide, setActiveSlide] = useState('feedback'); // 'feedback' | 'observation' | 'rca'
   const [viewMode, setViewMode] = useState('graph'); // 'graph' | 'month'
   const [activeMetric, setActiveMetric] = useState('Overall'); // 'Overall' | 'Breakfast' | 'Lunch' | 'Snacks' | 'Dinner'
   const [selectedDetailPid, setSelectedDetailPid] = useState(null);
@@ -529,14 +532,17 @@ export default function FoodFeedbackSection({
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    fetch('/api/food/feedback')
-      .then((r) => r.json())
-      .then((res) => {
-        if (!cancelled && res?.status === 'success') {
-          setFeedbackData(res);
-        }
+    Promise.all([
+      fetch('/api/food/feedback').then((r) => r.json()).catch(() => null),
+      fetch('/api/food/observations').then((r) => r.json()).catch(() => null),
+      fetch('/api/food/rca-reports').then((r) => r.json()).catch(() => null)
+    ])
+      .then(([fb, obs, rca]) => {
+        if (cancelled) return;
+        if (fb?.status === 'success') setFeedbackData(fb);
+        if (obs?.status === 'success') setObsData(obs);
+        if (rca?.status === 'success') setRcaData(rca);
       })
-      .catch(() => {})
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
@@ -544,6 +550,13 @@ export default function FoodFeedbackSection({
       cancelled = true;
     };
   }, [activePeriod, periods.length]);
+
+  const currentSlideIdx = SLIDES.findIndex((s) => s.id === activeSlide);
+  const currentSlideMeta = SLIDES[currentSlideIdx] || SLIDES[0];
+  const stepSlide = (dir) => {
+    const nextIdx = (currentSlideIdx + dir + SLIDES.length) % SLIDES.length;
+    setActiveSlide(SLIDES[nextIdx].id);
+  };
 
   const trend = useMemo(() => feedbackData?.trend || [], [feedbackData]);
   const allPeriodsData = useMemo(() => feedbackData?.all_periods_data || {}, [feedbackData]);
@@ -591,40 +604,112 @@ export default function FoodFeedbackSection({
           letterSpacing: '-0.02em',
           lineHeight: 1.2
         }}>
-          Food Feedback Summary &amp; Month-by-Month Trend
+          {currentSlideMeta.title}
         </h2>
 
-        <div style={{ display: 'inline-flex', backgroundColor: '#F3F5FA', border: '1px solid #E1E6F2', padding: '3px', borderRadius: '10px', gap: '3px' }}>
-          {[
-            { id: 'graph', label: 'Graph', Icon: TrendingUp },
-            { id: 'month', label: 'Month', Icon: Table2 }
-          ].map(({ id, label, Icon }) => {
-            const active = viewMode === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setViewMode(id)}
-                style={{
-                  minHeight: '32px',
-                  padding: '5px 12px',
-                  borderRadius: '7px',
-                  border: 'none',
-                  backgroundColor: active ? '#14245C' : 'transparent',
-                  color: active ? '#ffffff' : '#5A6590',
-                  fontSize: '12px',
-                  fontWeight: '800',
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '5px'
-                }}
-              >
-                <Icon size={13} />
-                <span>{label}</span>
-              </button>
-            );
-          })}
+        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+          {/* Slide Switcher: Feedback | Observation | RCA Report */}
+          <div style={{ display: 'inline-flex', alignItems: 'center', backgroundColor: '#F3F5FA', border: '1px solid #E1E6F2', padding: '3px', borderRadius: '10px', gap: '2px' }}>
+            <button
+              type="button"
+              onClick={() => stepSlide(-1)}
+              title="Previous slide"
+              style={{
+                width: '28px',
+                height: '32px',
+                borderRadius: '7px',
+                border: 'none',
+                backgroundColor: 'transparent',
+                color: '#14245C',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center'
+              }}
+            >
+              <ChevronLeft size={15} />
+            </button>
+            {SLIDES.map(({ id, label, Icon }) => {
+              const active = activeSlide === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setActiveSlide(id)}
+                  style={{
+                    minHeight: '32px',
+                    padding: '5px 11px',
+                    borderRadius: '7px',
+                    border: 'none',
+                    backgroundColor: active ? '#14245C' : 'transparent',
+                    color: active ? '#F5A524' : '#5A6590',
+                    fontSize: '12px',
+                    fontWeight: '800',
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    transition: 'all 150ms ease'
+                  }}
+                >
+                  <Icon size={13} />
+                  <span>{label}</span>
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => stepSlide(1)}
+              title="Next slide"
+              style={{
+                width: '28px',
+                height: '32px',
+                borderRadius: '7px',
+                border: 'none',
+                backgroundColor: 'transparent',
+                color: '#14245C',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center'
+              }}
+            >
+              <ChevronRight size={15} />
+            </button>
+          </div>
+
+          <div style={{ display: 'inline-flex', backgroundColor: '#F3F5FA', border: '1px solid #E1E6F2', padding: '3px', borderRadius: '10px', gap: '3px' }}>
+            {[
+              { id: 'graph', label: 'Graph', Icon: TrendingUp },
+              { id: 'month', label: 'Month', Icon: Table2 }
+            ].map(({ id, label, Icon }) => {
+              const active = viewMode === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setViewMode(id)}
+                  style={{
+                    minHeight: '32px',
+                    padding: '5px 12px',
+                    borderRadius: '7px',
+                    border: 'none',
+                    backgroundColor: active ? '#14245C' : 'transparent',
+                    color: active ? '#ffffff' : '#5A6590',
+                    fontSize: '12px',
+                    fontWeight: '800',
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px'
+                  }}
+                >
+                  <Icon size={13} />
+                  <span>{label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
@@ -632,8 +717,12 @@ export default function FoodFeedbackSection({
       <div style={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: '18px' }}>
         {loading ? (
           <div style={{ padding: '30px', textAlign: 'center', color: '#64748b', fontWeight: '700', fontSize: '13px' }}>
-            Loading Food Feedback summary &amp; trend from PostgreSQL...
+            Loading QHSE summary &amp; trends from PostgreSQL...
           </div>
+        ) : activeSlide === 'observation' ? (
+          <ObservationDashboardPanel data={obsData} viewMode={viewMode} />
+        ) : activeSlide === 'rca' ? (
+          <RcaDashboardPanel data={rcaData} viewMode={viewMode} />
         ) : trend.length === 0 ? (
           <div style={{ padding: '34px', textAlign: 'center', backgroundColor: '#F8FAFC', borderRadius: '14px', border: '1.5px dashed #CBD5E1', color: '#64748b', fontSize: '13px', fontWeight: '600' }}>
             No Food Feedback scores recorded in the database yet. Open Feedback Entry to add monthly scores.
