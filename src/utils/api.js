@@ -2,17 +2,21 @@
 const rawBase = import.meta.env.BASE_URL || '/Report/';
 export const APP_BASE = rawBase.endsWith('/') ? rawBase.slice(0, -1) : rawBase; // '/Report'
 
-// Global fetch interceptor: ensures any fetch to '/api/...' is automatically
-// scoped to '/Report/api/...' so it works cleanly under sub-path deployments (e.g. rguedu.in/Report)
+// Global fetch interceptor:
+// 1) Scopes '/api/...' calls under '/Report/api/...' for sub-path deployments (rguedu.in/Report)
+// 2) Includes HttpOnly session cookie (credentials: 'include') without exposing tokens to JS/localStorage
+// 3) Fires 'rathinam:unauthorized' on 401 (excluding login/logout) so stale local state returns to Login cleanly
 if (typeof window !== 'undefined' && window.fetch) {
   const originalFetch = window.fetch;
-  window.fetch = function (input, init) {
+  window.fetch = async function (input, init) {
+    let resolvedUrl = '';
     if (typeof input === 'string') {
       if (input.startsWith('/api/')) {
         input = `${APP_BASE}${input}`;
       } else if (input.startsWith('api/')) {
         input = `${APP_BASE}/${input}`;
       }
+      resolvedUrl = input;
     } else if (input instanceof Request) {
       try {
         const urlObj = new URL(input.url);
@@ -20,25 +24,38 @@ if (typeof window !== 'undefined' && window.fetch) {
           const newUrl = `${urlObj.origin}${APP_BASE}${urlObj.pathname}${urlObj.search}`;
           input = new Request(newUrl, input);
         }
+        resolvedUrl = input.url;
       } catch {
-        // preserve input as-is
+        resolvedUrl = input.url || '';
       }
     }
-    try {
-      const savedUser = localStorage.getItem('rathinam_user');
-      if (savedUser) {
-        const u = JSON.parse(savedUser);
-        const headers = new Headers(init?.headers || (input instanceof Request ? input.headers : undefined) || {});
-        if (u?.id !== undefined && !headers.has('X-User-Id')) headers.set('X-User-Id', String(u.id));
-        if (u?.username && !headers.has('X-Username')) headers.set('X-Username', String(u.username));
-        if ((u?.full_name || u?.username) && !headers.has('X-User-Name')) headers.set('X-User-Name', String(u.full_name || u.username));
-        if (u?.role && !headers.has('X-User-Role')) headers.set('X-User-Role', String(u.role));
-        init = { ...(init || {}), headers };
-      }
-    } catch {
-      // ignore header injection errors
+
+    const isApiCall =
+      resolvedUrl.includes(`${APP_BASE}/api/`) ||
+      resolvedUrl.startsWith('/api/') ||
+      resolvedUrl.includes('/api/');
+
+    if (isApiCall) {
+      init = { ...(init || {}), credentials: 'include' };
     }
-    return originalFetch.call(this, input, init);
+
+    const response = await originalFetch.call(this, input, init);
+
+    if (
+      isApiCall &&
+      response.status === 401 &&
+      !resolvedUrl.includes('/api/auth/login') &&
+      !resolvedUrl.includes('/api/auth/logout') &&
+      !resolvedUrl.includes('/api/presentations/shared/')
+    ) {
+      try {
+        window.dispatchEvent(new CustomEvent('rathinam:unauthorized'));
+      } catch {
+        // ignore event dispatch errors
+      }
+    }
+
+    return response;
   };
 }
 

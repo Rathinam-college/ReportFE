@@ -18,6 +18,7 @@ export default function SettingsPage({
   userPermissions = [],
   onRefreshUsers,
   onRefreshPermissions,
+  onLogoutAllDevices,
   onRefreshData
 }) {
   // Navigation tabs: 'overview' (Bento Grid) | 'users' | 'pages' | 'database'
@@ -203,6 +204,49 @@ export default function SettingsPage({
               <ShieldCheck size={13} color="#a5b4fc" />
               <span>Hardware-Pinned Root Active</span>
             </div>
+
+            <div style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '6px 14px',
+              borderRadius: '9999px',
+              backgroundColor: 'rgba(16, 185, 129, 0.15)',
+              border: '1px solid rgba(52, 211, 153, 0.35)',
+              color: '#6ee7b7',
+              fontSize: '11.5px',
+              fontWeight: '700'
+            }}>
+              <Lock size={12} color="#6ee7b7" />
+              <span>Session Auth &amp; Rate-Limit Active</span>
+            </div>
+
+            {onLogoutAllDevices && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (window.confirm('Sign out your account from ALL active browsers and devices?')) {
+                    onLogoutAllDevices();
+                  }
+                }}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '6px 14px',
+                  borderRadius: '9999px',
+                  backgroundColor: 'rgba(239, 68, 68, 0.18)',
+                  border: '1px solid rgba(252, 165, 165, 0.4)',
+                  color: '#fecaca',
+                  fontSize: '11.5px',
+                  fontWeight: '700',
+                  cursor: 'pointer'
+                }}
+              >
+                <KeyRound size={12} />
+                <span>Sign Out All Devices</span>
+              </button>
+            )}
 
             <div style={{
               display: 'inline-flex',

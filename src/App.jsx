@@ -37,7 +37,7 @@ export default function App() {
     }
   });
 
-  const [loginForm, setLoginForm] = useState({ username: 'admin', password: 'admin' });
+  const [loginForm, setLoginForm] = useState({ username: '', password: '' });
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState(null);
 
@@ -368,6 +368,7 @@ export default function App() {
   };
 
   const fetchUsers = async () => {
+    if (String(currentUser?.role || '').toLowerCase() !== 'admin') return;
     try {
       const res = await fetch('/api/users');
       if (res.ok) setUsersList(await res.json());
@@ -538,7 +539,7 @@ export default function App() {
       const data = await res.json();
       setCurrentUser(data.user);
       localStorage.setItem('rathinam_user', JSON.stringify(data.user));
-      localStorage.setItem('rathinam_token', data.token);
+      localStorage.removeItem('rathinam_token');
 
       // When login, first show dashboard page (unless opening a shared presentation link)
       if (!sharedPresentationToken) {
@@ -560,10 +561,10 @@ export default function App() {
     setLoginError(null);
   };
 
-  const handleLogout = () => {
+  const clearLocalSession = (message = null) => {
     setCurrentUser(null);
-    setLoginForm({ username: 'admin', password: 'admin' });
-    setLoginError(null);
+    setLoginForm({ username: '', password: '' });
+    setLoginError(message);
     localStorage.removeItem('rathinam_user');
     localStorage.removeItem('rathinam_token');
     localStorage.removeItem('rathinam_active_tab');
@@ -571,6 +572,68 @@ export default function App() {
     localStorage.removeItem('rathinam_master_subtab');
     window.location.hash = '';
   };
+
+  const handleLogout = async () => {
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' });
+    } catch {
+      // Clear local state regardless of network hiccup
+    }
+    clearLocalSession(null);
+  };
+
+  const handleLogoutAllDevices = async () => {
+    try {
+      await fetch('/api/auth/logout-all', { method: 'POST' });
+    } catch {
+      // Clear local state regardless
+    }
+    clearLocalSession('Signed out from all devices. Please sign in again.');
+  };
+
+  // Validate persisted localStorage user against the server-side HttpOnly session cookie
+  useEffect(() => {
+    let active = true;
+    const onUnauthorized = () => {
+      if (!active) return;
+      if (localStorage.getItem('rathinam_user')) {
+        clearLocalSession('Your session expired or security was updated. Please sign in again.');
+      }
+    };
+    window.addEventListener('rathinam:unauthorized', onUnauthorized);
+
+    if (currentUser) {
+      fetch('/api/auth/me')
+        .then(async (res) => {
+          if (!active) return;
+          if (res.status === 401) {
+            clearLocalSession('Your session expired or security was updated. Please sign in again.');
+            return;
+          }
+          if (res.ok) {
+            const data = await res.json();
+            if (data?.user) {
+              localStorage.setItem('rathinam_user', JSON.stringify(data.user));
+              if (
+                data.user.role !== currentUser.role ||
+                data.user.username !== currentUser.username ||
+                data.user.id !== currentUser.id
+              ) {
+                setCurrentUser(data.user);
+              }
+            }
+          }
+        })
+        .catch(() => {
+          // ignore transient network check errors
+        });
+    }
+
+    return () => {
+      active = false;
+      window.removeEventListener('rathinam:unauthorized', onUnauthorized);
+    };
+  }, []);
 
   useEffect(() => {
     if (currentUser) {
@@ -2014,6 +2077,7 @@ export default function App() {
             userPermissions={userPagePermissions}
             onRefreshUsers={fetchUsers}
             onRefreshPermissions={fetchPermissions}
+            onLogoutAllDevices={handleLogoutAllDevices}
             onRefreshData={() => {
               const activeMod = activeTab === 'data_entry' ? dataEntrySubTab : masterDataSubTab;
               fetchData(activeMod);
