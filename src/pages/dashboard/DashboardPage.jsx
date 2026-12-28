@@ -1125,6 +1125,13 @@ export default function DashboardPage({
         backgroundColor: 'var(--bg-canvas, #F3F6FB)',
         boxSizing: 'border-box'
       }}>
+        {currentModule === 'food' && (
+          <FoodFeedbackSection
+            periods={periods}
+            activePeriod={activePeriod}
+          />
+        )}
+
         {categories.length === 0 && grandTotal === 0 ? (
           <div style={{
             backgroundColor: '#ffffff',
@@ -1199,10 +1206,6 @@ export default function DashboardPage({
                   periods={periods}
                   activePeriod={activePeriod}
                   activePeriodObj={activePeriodObj}
-                />
-                <FoodFeedbackSection
-                  periods={periods}
-                  activePeriod={activePeriod}
                 />
               </>
             )}
