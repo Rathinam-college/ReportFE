@@ -974,7 +974,7 @@ export default function CctvSpreadsheetEntry({
 
       {/* MODAL: ADD REFERENCE LINK */}
       {showAddLinkModal && (
-        <div style={{
+        <div className="responsive-modal-backdrop" style={{
           position: 'fixed',
           top: 0,
           left: 0,
@@ -987,7 +987,7 @@ export default function CctvSpreadsheetEntry({
           justifyContent: 'center',
           zIndex: 99999
         }}>
-          <div style={{
+          <div className="responsive-modal-card" style={{
             backgroundColor: '#ffffff',
             borderRadius: '16px',
             width: '460px',

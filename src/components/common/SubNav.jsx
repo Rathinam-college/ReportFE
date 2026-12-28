@@ -73,7 +73,7 @@ export default function SubNav({
       }}
     >
       {/* 1. LEFT: PRIMARY TITLE (Matching 'Primary \n Dashboard' in Image) */}
-      <div className="bento-subnav-title" style={{ display: 'flex', flexDirection: 'column' }}>
+      <div className="bento-subnav-title" style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
         <span style={{
           fontSize: '11px',
           fontWeight: '700',
@@ -189,7 +189,7 @@ export default function SubNav({
         </div>
 
         {/* User Circular Avatar & Profile */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div className="bento-subnav-user-pill" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <div style={{
             width: '38px',
             height: '38px',
@@ -206,7 +206,7 @@ export default function SubNav({
           }}>
             {getInitials(currentUser)}
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
+          <div className="bento-subnav-user-meta" style={{ display: 'flex', flexDirection: 'column' }}>
             <span style={{ fontSize: '12.5px', fontWeight: '800', color: '#1a1d36', lineHeight: 1.2 }}>
               {currentUser?.full_name || currentUser?.username || 'Executive'}
             </span>

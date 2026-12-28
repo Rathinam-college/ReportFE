@@ -104,7 +104,7 @@ export default function SlidePropertiesPanel({
   );
 
   return (
-    <aside style={{
+    <aside className="pres-editor-props" style={{
       width: '310px',
       minWidth: '280px',
       backgroundColor: '#F8FAFC',

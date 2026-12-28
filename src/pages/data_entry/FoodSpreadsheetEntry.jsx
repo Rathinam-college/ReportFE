@@ -396,7 +396,7 @@ export default function FoodSpreadsheetEntry({
   };
 
   const subTabBar = (
-    <div style={{
+    <div className="food-entry-subtab-bar" style={{
       position: 'sticky',
       top: '58px',
       zIndex: 65,

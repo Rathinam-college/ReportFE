@@ -475,7 +475,7 @@ export default function TransportBusComparisonSheet({
       }}
     >
       {/* Top Sticky Page Header */}
-      <div style={{
+      <div className="bus-compare-header" style={{
         position: 'sticky',
         top: 0,
         zIndex: 30,

@@ -282,6 +282,7 @@ export default function DepartmentQuickLinksDock({
       {/* Popup Modal */}
       {activeModal && (
         <div
+          className="quick-dock-modal-backdrop"
           onClick={() => setActiveModal(null)}
           style={{
             position: 'fixed',
@@ -296,6 +297,7 @@ export default function DepartmentQuickLinksDock({
           }}
         >
           <div
+            className="quick-dock-modal-card"
             onClick={(e) => e.stopPropagation()}
             style={{
               width: '100%',

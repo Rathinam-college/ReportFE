@@ -1079,7 +1079,7 @@ export default function PresentationEditorModal({
       {/* ============================================================ */}
       {/* 3-COLUMN STUDIO BODY                                         */}
       {/* ============================================================ */}
-      <div style={{ flex: 1, minHeight: 0, display: 'flex', overflow: 'hidden' }}>
+      <div className="pres-editor-body" style={{ flex: 1, minHeight: 0, display: 'flex', overflow: 'hidden' }}>
         {leftDrawerOpen && (
           <SlideThumbnailStrip
             slides={slides}
@@ -1106,7 +1106,7 @@ export default function PresentationEditorModal({
           overflow: 'hidden'
         }}>
           {/* Stage Area */}
-          <div style={{
+          <div className="pres-editor-stage" style={{
             flex: 1,
             minHeight: 0,
             padding: '22px 26px',

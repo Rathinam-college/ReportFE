@@ -22,7 +22,7 @@ export default function BreadcrumbHeader({
   };
 
   return (
-    <div style={{
+    <div className="bento-breadcrumb-bar" style={{
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'space-between',

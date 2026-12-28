@@ -1397,7 +1397,7 @@ export default function CctvOperationsDashboard({
                     <div style={{ fontSize: '11px', fontWeight: '800', letterSpacing: '0.07em', color: '#E2E8F0', textTransform: 'uppercase' }}>
                       TOTAL CAMERAS
                     </div>
-                    <div style={{ fontSize: '34px', fontWeight: '800', color: 'var(--accent)', lineHeight: 1.1, marginTop: '4px' }}>
+                    <div className="hero-big-num" style={{ fontSize: '34px', fontWeight: '800', color: 'var(--accent)', lineHeight: 1.1, marginTop: '4px' }}>
                       {totalCams.toLocaleString('en-IN')}
                     </div>
                     <div style={{ fontSize: '12px', color: '#CBD5E1', marginTop: '5px', fontWeight: '600' }}>

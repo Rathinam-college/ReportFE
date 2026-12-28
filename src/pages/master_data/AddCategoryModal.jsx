@@ -396,7 +396,7 @@ export default function AddCategoryModal({
                 <label style={{ display: 'block', fontSize: '13px', fontWeight: '700', color: '#334155', marginBottom: '8px' }}>
                   Category Type
                 </label>
-                <div style={{
+                <div className="responsive-form-2col" style={{
                   display: 'grid',
                   gridTemplateColumns: '1fr 1fr',
                   gap: '12px'

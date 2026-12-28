@@ -218,7 +218,7 @@ export default function YearMonthFilter({
   const monthActive = openMenu === 'month';
 
   return (
-    <div style={{
+    <div className="year-month-filter-wrap" style={{
       display: 'inline-flex',
       alignItems: 'center',
       gap: '12px',
@@ -228,6 +228,7 @@ export default function YearMonthFilter({
       <button
         ref={yearBtnRef}
         type="button"
+        className="year-month-filter-btn"
         disabled={disabled}
         aria-label="Filter by year"
         aria-haspopup="listbox"
@@ -326,6 +327,7 @@ export default function YearMonthFilter({
       <button
         ref={monthBtnRef}
         type="button"
+        className="year-month-filter-btn"
         disabled={disabled}
         aria-label="Filter by month"
         aria-haspopup="listbox"

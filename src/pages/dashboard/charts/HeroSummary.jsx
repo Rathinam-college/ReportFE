@@ -82,6 +82,7 @@ export default function HeroSummary({
         </div>
 
         <div
+          className="hero-big-num"
           title={formatFull(grandTotal)}
           style={{
             fontSize: '38px',

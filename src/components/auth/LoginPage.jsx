@@ -13,7 +13,7 @@ export default function LoginPage({
 
   return (
     <div style={{
-      minHeight: '100vh',
+      minHeight: '100dvh',
       display: 'flex',
       flexDirection: 'column',
       alignItems: 'center',
@@ -87,7 +87,7 @@ export default function LoginPage({
       }}>
 
         {/* OFFICIAL RATHINAM ACCREDITATION & UNIVERSITY BANNER (WHITE GLOW CONTAINER) */}
-        <div style={{
+        <div className="login-banner-card" style={{
           width: '100%',
           backgroundColor: '#ffffff',
           borderRadius: '16px',
@@ -112,7 +112,7 @@ export default function LoginPage({
         </div>
 
         {/* LOGIN FORM CARD */}
-        <div style={{
+        <div className="login-form-card" style={{
           width: '100%',
           backgroundColor: '#ffffff',
           borderRadius: '28px',
@@ -303,7 +303,7 @@ export default function LoginPage({
         </div>
 
         {/* FOOTER ACCREDITATION NOTE */}
-        <div style={{
+        <div className="login-footer-note" style={{
           display: 'flex',
           alignItems: 'center',
           gap: '8px',

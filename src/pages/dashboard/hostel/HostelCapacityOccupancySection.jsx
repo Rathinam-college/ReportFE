@@ -691,7 +691,7 @@ export default function HostelCapacityOccupancySection({
                       const bWidth = (b / maxInstTotal) * 100;
                       const gWidth = (g / maxInstTotal) * 100;
                       return (
-                        <div key={row.id || row.institute || idx} style={{
+                        <div key={row.id || row.institute || idx} className="hostel-cap-inst-row" style={{
                           display: 'grid',
                           gridTemplateColumns: '64px 1fr 56px 46px',
                           alignItems: 'center',

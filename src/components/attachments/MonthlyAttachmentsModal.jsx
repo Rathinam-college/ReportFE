@@ -379,6 +379,7 @@ export default function MonthlyAttachmentsModal({
 
   return (
     <div
+      className="responsive-modal-backdrop"
       style={{
         position: 'fixed',
         inset: 0,
@@ -396,6 +397,7 @@ export default function MonthlyAttachmentsModal({
       }}
     >
       <div
+        className="responsive-modal-card"
         style={{
           width: '100%',
           maxWidth: previewAttachment ? '1100px' : '900px',

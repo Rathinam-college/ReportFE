@@ -470,7 +470,7 @@ export default function AssetAuditOperationsDashboard({
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-            <div style={{ position: 'relative', width: '215px' }}>
+            <div className="responsive-search-wrap" style={{ position: 'relative', width: '215px' }}>
               <Search size={14} color="#64748b" style={{ position: 'absolute', left: '11px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
               <input
                 type="text"

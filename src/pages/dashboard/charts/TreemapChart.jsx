@@ -39,7 +39,7 @@ export default function TreemapChart({ items = [] }) {
       </div>
 
       {/* Treemap Grid Container */}
-      <div style={{
+      <div className="treemap-grid" style={{
         display: 'grid',
         gridTemplateColumns: 'repeat(12, 1fr)',
         gridAutoRows: '75px',

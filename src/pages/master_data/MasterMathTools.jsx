@@ -322,7 +322,7 @@ export default function MasterMathTools({
   };
 
   return (
-    <div style={{
+    <div className="master-math-sidebar" style={{
       width: '420px',
       minWidth: '380px',
       backgroundColor: '#ffffff',

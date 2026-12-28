@@ -245,7 +245,7 @@ export default function AuditMasterManager() {
       )}
 
       {/* Add Department Form */}
-      <form onSubmit={handleAdd} style={{ padding: '18px 24px', borderBottom: '1px solid #E1E6F2', display: 'grid', gridTemplateColumns: '75px 1.6fr 1.4fr 1.1fr 90px auto', gap: '10px', alignItems: 'end' }}>
+      <form className="audit-master-add-form" onSubmit={handleAdd} style={{ padding: '18px 24px', borderBottom: '1px solid #E1E6F2', display: 'grid', gridTemplateColumns: '75px 1.6fr 1.4fr 1.1fr 90px auto', gap: '10px', alignItems: 'end' }}>
         <div>
           <label style={{ fontSize: '11px', fontWeight: '700', color: '#64748b', display: 'block', marginBottom: '4px' }}>Sl.no</label>
           <input type="number" value={newDept.s_no} onChange={(e) => setNewDept(p => ({ ...p, s_no: e.target.value }))} style={inputStyle} />

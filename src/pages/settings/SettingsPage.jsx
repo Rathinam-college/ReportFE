@@ -130,6 +130,7 @@ export default function SettingsPage({
               <div style={{
                 width: '34px',
                 height: '34px',
+                flexShrink: 0,
                 borderRadius: '10px',
                 backgroundColor: 'rgba(99, 102, 241, 0.25)',
                 border: '1px solid rgba(165, 180, 252, 0.35)',
@@ -140,12 +141,13 @@ export default function SettingsPage({
               }}>
                 <SettingsIcon size={18} />
               </div>
-              <h1 style={{
+              <h1 className="settings-hero-title" style={{
                 margin: 0,
                 fontSize: '22px',
                 fontWeight: '900',
                 letterSpacing: '-0.02em',
-                color: '#ffffff'
+                color: '#ffffff',
+                lineHeight: 1.25
               }}>
                 Executive System Settings & Governance Console
               </h1>
@@ -576,7 +578,7 @@ export default function SettingsPage({
           SECTION 1: BENTO GRID + EXECUTIVE ANALYTICS (EXECUTIVE DASHBOARD VIEW)
           ========================================================================= */}
       {activeSection === 'overview' && (
-        <div style={{
+        <div className="settings-overview-grid" style={{
           display: 'grid',
           gridTemplateColumns: 'repeat(12, 1fr)',
           gap: '18px'
@@ -948,7 +950,7 @@ export default function SettingsPage({
           </div>
 
           {/* BENTO TILE 4: ENTERPRISE MULTI-MODULE OPERATIONS COVERAGE (Span 7) - IMAGE 4 PASTEL CARDS */}
-          <div style={{
+          <div className="settings-span-wide" style={{
             gridColumn: 'span 7',
             backgroundColor: '#ffffff',
             borderRadius: '20px',
@@ -987,7 +989,7 @@ export default function SettingsPage({
               </span>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '14px' }}>
+            <div className="settings-modules-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '14px' }}>
               {/* Module 1: Food (Soft Mint Pastel Card) */}
               <div style={{
                 backgroundColor: '#f0fdf4',
@@ -1090,7 +1092,7 @@ export default function SettingsPage({
           </div>
 
           {/* BENTO TILE 5: AUDIT READINESS & SECURITY PROFILE (Span 5) */}
-          <div style={{
+          <div className="settings-span-wide" style={{
             gridColumn: 'span 5',
             backgroundColor: '#ffffff',
             borderRadius: '20px',

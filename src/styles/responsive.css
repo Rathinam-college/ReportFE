@@ -1,0 +1,621 @@
+/* ========================================================================== */
+/* GLOBAL RESPONSIVE LAYER — Mobile (320-480), Phablet (481-767),             */
+/* Tablet (768-1024), Laptop/Desktop (>1024 untouched)                        */
+/* ========================================================================== */
+
+/* Mobile Top Bar & Drawer Backdrop (Hidden on Desktop > 1024px) */
+.mobile-topbar-bar {
+  display: none;
+}
+
+.mobile-nav-backdrop {
+  display: none;
+}
+
+.mobile-drawer-close-btn {
+  display: none;
+}
+
+/* Base touch & overflow safety across all viewports */
+.bento-main-workspace,
+.bento-right-area {
+  min-width: 0;
+}
+
+.bento-main-workspace img,
+.bento-main-workspace svg {
+  max-width: 100%;
+}
+
+/* Do not constrain tiny Lucide icons or intentionally wide scrollable SVGs */
+.bento-main-workspace svg[style*="min-width"] {
+  max-width: none;
+}
+
+.bento-main-workspace table {
+  border-collapse: collapse;
+}
+
+/* Smooth momentum touch scroll on every horizontal overflow container */
+[style*="overflow-x: auto"],
+[style*="overflowX"],
+.cctv-heatmap-scroll,
+.hostel-table-wrap,
+.dev-table-wrap,
+.dev-inline-nav,
+.dev-project-tabs {
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Slide-out drawer overrides when desktop sidebar transitions to mobile drawer */
+@media (max-width: 1100px) {
+  html,
+  body,
+  #root {
+    height: auto !important;
+    min-height: 100% !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    background-color: var(--bg-canvas, #F3F6FB) !important;
+  }
+
+  #bento-app-root {
+    zoom: 1 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-height: 100vh !important;
+    min-height: 100dvh !important;
+    height: auto !important;
+    max-height: none !important;
+    flex-direction: column !important;
+    overflow: visible !important;
+    overflow-x: hidden !important;
+    background-color: var(--bg-canvas, #F3F6FB) !important;
+  }
+
+  /* Compact Sticky Mobile / Tablet Top Header Bar */
+  .mobile-topbar-bar {
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    position: sticky;
+    top: 0;
+    z-index: 300;
+    width: 100%;
+    min-height: 58px;
+    padding: 8px 14px;
+    background: linear-gradient(135deg, #14245C 0%, #1b3178 100%);
+    color: #ffffff;
+    border-bottom: 2px solid var(--accent, #F5A524);
+    box-shadow: 0 4px 16px rgba(20, 36, 92, 0.18);
+    box-sizing: border-box;
+    flex-shrink: 0;
+  }
+
+  .mobile-nav-backdrop.is-open {
+    display: block !important;
+    position: fixed;
+    inset: 0;
+    z-index: 1090;
+    background-color: rgba(10, 17, 40, 0.58);
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+  }
+
+  /* Transform Sidebar into Off-Canvas Slide-Out Drawer */
+  .bento-navbar-aside {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    bottom: 0 !important;
+    z-index: 1100 !important;
+    width: min(296px, 85vw) !important;
+    min-width: min(296px, 85vw) !important;
+    max-width: 85vw !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+    margin: 0 !important;
+    padding: 12px 12px 14px 12px !important;
+    border-radius: 0 !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+    transform: translateX(-105%);
+    visibility: hidden;
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.24s ease !important;
+    box-shadow: 12px 0 40px rgba(10, 17, 40, 0.42) !important;
+  }
+
+  .bento-navbar-aside.is-mobile-open {
+    transform: translateX(0) !important;
+    visibility: visible !important;
+  }
+
+  /* Keep full vertical menu & bottom sign-out section inside drawer */
+  .bento-navbar-aside .nav-top-section {
+    flex-direction: column !important;
+    gap: 10px !important;
+    width: 100% !important;
+  }
+
+  .bento-navbar-aside nav {
+    flex-direction: column !important;
+    flex-wrap: nowrap !important;
+    gap: 3px !important;
+    width: 100% !important;
+  }
+
+  .bento-navbar-aside .nav-item-btn {
+    width: 100% !important;
+    min-height: 38px !important;
+    padding: 6px 10px !important;
+    justify-content: flex-start !important;
+  }
+
+  .bento-navbar-aside .nav-bottom-section {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 8px !important;
+    padding-top: 10px !important;
+    margin-top: 10px !important;
+  }
+
+  .bento-navbar-aside .desktop-collapse-btn {
+    display: none !important;
+  }
+
+  .mobile-drawer-close-btn {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background-color: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #F5A524;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  /* Main content right column takes 100% natural height & scrolls cleanly */
+  .bento-right-area {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    min-height: calc(100dvh - 58px) !important;
+    overflow: visible !important;
+    overflow-x: hidden !important;
+  }
+
+  .bento-main-workspace {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 12px 14px 32px 14px !important;
+    overflow-y: visible !important;
+    overflow-x: hidden !important;
+  }
+
+  .bento-main-workspace > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  /* SubNav responsive alignment on tablet/mobile */
+  .bento-subnav-header {
+    position: static !important;
+    padding: 12px 14px !important;
+    gap: 10px !important;
+    flex-wrap: wrap !important;
+  }
+
+  .bento-subnav-modules {
+    order: 3 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    scrollbar-width: thin !important;
+    flex-wrap: nowrap !important;
+  }
+
+  .bento-subnav-right {
+    flex: 1 1 auto !important;
+    justify-content: flex-end !important;
+    min-width: 0 !important;
+    gap: 8px !important;
+  }
+
+  .bento-subnav-search {
+    flex: 1 1 140px !important;
+    min-width: 120px !important;
+    max-width: 100% !important;
+  }
+
+  /* Hide duplicate avatar pill in SubNav since mobile top bar already displays it */
+  .bento-subnav-user-pill {
+    display: none !important;
+  }
+
+  .settings-hero-title {
+    font-size: 18px !important;
+  }
+
+  /* Settings Overview Bento Grid (12-col -> 2-col on tablet) */
+  .settings-overview-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  .settings-overview-grid > div {
+    grid-column: span 1 !important;
+  }
+
+  .settings-overview-grid > .settings-span-wide {
+    grid-column: span 2 !important;
+  }
+
+  /* Master Math Sidebar wraps cleanly under content on tablet/mobile */
+  .master-math-sidebar {
+    width: 100% !important;
+    min-width: 0 !important;
+    border-left: none !important;
+    border-top: 1.5px solid #cbd5e1 !important;
+  }
+
+  /* Audit Master Add Form (6 cols -> 2 cols on tablet) */
+  .audit-master-add-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  /* Presentation Editor Drawers become overlay sheets on tablet/mobile */
+  .pres-editor-body {
+    position: relative !important;
+  }
+
+  .pres-editor-strip {
+    position: absolute !important;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: 40 !important;
+    max-width: 82vw !important;
+    box-shadow: 10px 0 32px rgba(15, 23, 42, 0.25) !important;
+  }
+
+  .pres-editor-props {
+    position: absolute !important;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 40 !important;
+    max-width: 92vw !important;
+    box-shadow: -10px 0 32px rgba(15, 23, 42, 0.25) !important;
+  }
+
+  /* Tighten sticky command bar paddings on tablets */
+  .sticky-dashboard-master-header,
+  .sticky-hostel-view-command-bar {
+    padding: 14px 16px !important;
+  }
+
+  /* Footer wraps neatly */
+  .bento-footer {
+    padding: 12px 16px !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+  }
+}
+
+/* ========================================================================== */
+/* TABLET PORTRAIT & PHONES (<= 768px)                                        */
+/* ========================================================================== */
+@media (max-width: 768px) {
+  .bento-main-workspace {
+    padding: 10px 10px 28px 10px !important;
+  }
+
+  /* Unstick tall multi-row command headers so phones keep full reading height */
+  .sticky-dashboard-master-header,
+  .sticky-hostel-view-command-bar,
+  .hostel-sticky-topbar,
+  .food-entry-subtab-bar,
+  .data-entry-sticky-bar {
+    position: static !important;
+    top: auto !important;
+    padding: 12px 12px !important;
+    border-radius: 14px !important;
+  }
+
+  /* Make sticky bottom save bar compact and readable on phone */
+  .hostel-sticky-bottom {
+    position: static !important;
+    padding: 12px 14px !important;
+    gap: 10px !important;
+  }
+
+  /* Bus Comparison Sheet Header */
+  .bus-compare-header {
+    position: static !important;
+    padding: 12px 14px !important;
+  }
+
+  /* Fluid Hero KPI Numbers */
+  .hero-big-num {
+    font-size: clamp(24px, 7.5vw, 38px) !important;
+    word-break: break-word;
+  }
+
+  .hero-big-num-xl {
+    font-size: clamp(24px, 7.8vw, 42px) !important;
+    word-break: break-word;
+  }
+
+  /* Dashboard headings slightly tighter on phone */
+  .sticky-dashboard-master-header h1,
+  .sticky-hostel-view-command-bar h1 {
+    font-size: 17px !important;
+    line-height: 1.25 !important;
+  }
+
+  /* Responsive search boxes expand to fill row neatly */
+  .responsive-search-wrap {
+    width: 100% !important;
+    max-width: 100% !important;
+    flex: 1 1 100% !important;
+  }
+
+  .responsive-search-wrap input,
+  .responsive-search-input {
+    width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  /* Settings grids collapse to single column */
+  .settings-overview-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .settings-overview-grid > div,
+  .settings-overview-grid > .settings-span-wide {
+    grid-column: span 1 !important;
+  }
+
+  .settings-modules-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  /* Audit master add form collapses to 1 column */
+  .audit-master-add-form {
+    grid-template-columns: 1fr !important;
+  }
+
+  /* Data Entry dept tab bar scrolls horizontally instead of overflowing */
+  .dept-entry-tabbar {
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow-x: auto !important;
+    flex-wrap: nowrap !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+
+  .dept-entry-tabbar > button {
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
+  }
+
+  /* Hostel capacity cards tighten */
+  .hostel-section-header {
+    padding: 12px 14px !important;
+  }
+
+  .hostel-kpi-grid {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)) !important;
+    gap: 10px !important;
+  }
+
+  .hostel-kpi-value {
+    font-size: clamp(18px, 5.5vw, 22px) !important;
+    word-break: break-word !important;
+  }
+
+  .cctv-dash-root {
+    padding: 4px 0 20px 0 !important;
+    gap: 16px !important;
+  }
+
+  .cctv-dash-card {
+    padding: 14px 14px !important;
+    border-radius: 16px !important;
+  }
+
+  .cctv-domain-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  /* Treemap switches cleanly to responsive card grid on phones */
+  .treemap-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    grid-auto-rows: minmax(90px, auto) !important;
+  }
+
+  .treemap-grid > div {
+    grid-column: span 1 !important;
+    grid-row: span 1 !important;
+  }
+
+  /* Modal / Quick Dock Popups fit cleanly on phones */
+  .quick-dock-modal-backdrop {
+    padding: 8px !important;
+  }
+
+  .quick-dock-modal-card {
+    max-height: 94dvh !important;
+    border-radius: 14px !important;
+  }
+
+  .responsive-modal-backdrop {
+    padding: 8px !important;
+  }
+
+  .responsive-modal-card {
+    width: 100% !important;
+    max-width: calc(100vw - 16px) !important;
+    max-height: calc(100dvh - 16px) !important;
+    border-radius: 14px !important;
+  }
+
+  /* Ensure generic form grids inside modals wrap cleanly on small phones */
+  .responsive-form-2col,
+  .responsive-grid-3 {
+    grid-template-columns: 1fr !important;
+  }
+
+  /* Footer centers neatly on mobile */
+  .bento-footer {
+    justify-content: center !important;
+    text-align: center !important;
+    padding: 12px 12px !important;
+  }
+
+  /* Breadcrumb compact */
+  .bento-breadcrumb-bar {
+    padding: 8px 12px !important;
+    border-radius: 14px !important;
+    margin-bottom: 12px !important;
+  }
+}
+
+/* ========================================================================== */
+/* SMALL PHONES (<= 640px)                                                    */
+/* ========================================================================== */
+@media (max-width: 640px) {
+  /* Unstick horizontal left-frozen columns on small phones so wide tables
+     scroll cleanly across 100% of screen width without frozen columns eating
+     60-70% of the viewport */
+  table th[style*="position: sticky"][style*="left:"],
+  table td[style*="position: sticky"][style*="left:"],
+  .hostel-sticky-col {
+    position: static !important;
+    left: auto !important;
+  }
+
+  /* Login Card tighter on narrow phones */
+  .login-form-card {
+    padding: 24px 18px !important;
+    border-radius: 20px !important;
+  }
+
+  .login-banner-card {
+    padding: 10px 12px !important;
+    border-radius: 12px !important;
+  }
+
+  /* SubNav hides profile text (keeps circular avatar) so search + title fit */
+  .bento-subnav-user-meta {
+    display: none !important;
+  }
+
+  /* Presentation Editor Stage tighter padding */
+  .pres-editor-stage {
+    padding: 10px !important;
+  }
+
+  /* Hostel 3-column summary grids inside capacity cards */
+  .hostel-cap-triple {
+    gap: 6px !important;
+  }
+
+  /* Treemap single column on very tight screens */
+  .treemap-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  /* Lightbox nav arrows smaller & closer to edges */
+  .food-gallery-lightbox-nav {
+    width: 36px !important;
+    height: 36px !important;
+  }
+
+  .food-gallery-lightbox-nav.prev {
+    left: 6px !important;
+  }
+
+  .food-gallery-lightbox-nav.next {
+    right: 6px !important;
+  }
+}
+
+/* ========================================================================== */
+/* EXTRA SMALL PHONES (<= 480px)                                              */
+/* ========================================================================== */
+@media (max-width: 480px) {
+  .year-month-filter-wrap {
+    width: 100% !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+  }
+
+  .year-month-filter-btn {
+    width: 100% !important;
+    min-width: 0 !important;
+    justify-content: space-between !important;
+    padding: 6px 10px 6px 8px !important;
+    gap: 8px !important;
+  }
+
+  .year-month-filter-btn > span:nth-child(3) {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+  }
+
+  .year-month-filter-btn span[style*="white-space: nowrap"] {
+    font-size: 12.5px !important;
+    flex-wrap: wrap !important;
+  }
+
+  .hostel-kpi-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .mobile-topbar-subtitle {
+    display: none !important;
+  }
+
+  /* Slightly tighten login footer text wrapping */
+  .login-footer-note {
+    text-align: center !important;
+    flex-wrap: wrap !important;
+    justify-content: center !important;
+  }
+}
+
+/* ========================================================================== */
+/* PRINT CLEANUP                                                              */
+/* ========================================================================== */
+@media print {
+  .mobile-topbar-bar,
+  .mobile-nav-backdrop,
+  .bento-navbar-aside {
+    display: none !important;
+  }
+
+  #bento-app-root {
+    zoom: 1 !important;
+    width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  .bento-right-area,
+  .bento-main-workspace {
+    overflow: visible !important;
+    height: auto !important;
+    padding: 0 !important;
+  }
+}

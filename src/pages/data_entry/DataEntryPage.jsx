@@ -85,7 +85,7 @@ export default function DataEntryPage({
   const periods = computedMatrix?.periods || [];
 
   const departmentEntryTabBar = selectedModule !== 'food' ? (
-    <div style={{
+    <div className="dept-entry-tabbar" style={{
       display: 'flex',
       alignItems: 'center',
       gap: '8px',
@@ -94,7 +94,9 @@ export default function DataEntryPage({
       padding: '6px',
       borderRadius: '14px',
       border: '1px solid #E1E6F2',
-      width: 'fit-content'
+      width: 'fit-content',
+      maxWidth: '100%',
+      boxSizing: 'border-box'
     }}>
       {[
         { id: 'entry', label: `${displayMod} Data Entry`, Icon: ClipboardList },
@@ -247,7 +249,7 @@ export default function DataEntryPage({
       
       {/* Sticky Unified Toolbar: Month Filter + Attachments + Clone + Lock in One Place */}
       {selectedModule !== 'hostel' && selectedModule !== 'cctv' && (
-      <div style={{
+      <div className="data-entry-sticky-bar" style={{
         position: 'sticky',
         top: 0,
         zIndex: 70,

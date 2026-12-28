@@ -18,7 +18,7 @@ export default function SlideThumbnailStrip({
   const [overIdx, setOverIdx] = useState(null);
 
   return (
-    <aside style={{
+    <aside className="pres-editor-strip" style={{
       width: '220px',
       minWidth: '200px',
       backgroundColor: '#F8FAFC',

@@ -162,7 +162,7 @@ export default function AddHostelParameterModal({
           )}
 
           {/* Parameter Name & S.No */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 90px', gap: '12px' }}>
+          <div className="responsive-form-2col" style={{ display: 'grid', gridTemplateColumns: '1fr 90px', gap: '12px' }}>
             <div>
               <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', color: '#334155', marginBottom: '6px' }}>
                 Parameter Name *
@@ -215,7 +215,7 @@ export default function AddHostelParameterModal({
           </div>
 
           {/* Section Selection */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
+          <div className="responsive-form-2col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
             <div>
               <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', color: '#334155', marginBottom: '6px' }}>
                 Section / Category Group
@@ -287,7 +287,7 @@ export default function AddHostelParameterModal({
           </div>
 
           {/* Input Format & Unit */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: '14px' }}>
+          <div className="responsive-form-2col" style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: '14px' }}>
             <div>
               <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', color: '#334155', marginBottom: '6px' }}>
                 Input Mode / Format *

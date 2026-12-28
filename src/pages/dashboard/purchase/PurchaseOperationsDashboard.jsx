@@ -490,7 +490,7 @@ export default function PurchaseOperationsDashboard({
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
             {/* Department search (240px) */}
-            <div style={{ position: 'relative', width: '240px' }}>
+            <div className="responsive-search-wrap" style={{ position: 'relative', width: '240px' }}>
               <Search size={14} color="#5A6590" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
               <input
                 type="text"
@@ -729,7 +729,7 @@ export default function PurchaseOperationsDashboard({
                 <div style={{ fontSize: '11px', fontWeight: '800', letterSpacing: '0.08em', color: '#CBD5E1', textTransform: 'uppercase' }}>
                   PO RELEASED VALUE
                 </div>
-                <div style={{ fontSize: '44px', fontWeight: '800', color: '#F5A524', lineHeight: 1.1, marginTop: '8px', letterSpacing: '-0.02em' }}>
+                <div className="hero-big-num-xl" style={{ fontSize: '44px', fontWeight: '800', color: '#F5A524', lineHeight: 1.1, marginTop: '8px', letterSpacing: '-0.02em' }}>
                   {(() => {
                     const heroValLakh = poReleasedValue.val || chartSummary2TotalVal;
                     const primary = formatUnitValue(heroValLakh);

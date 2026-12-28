@@ -132,7 +132,7 @@ export default function HostelReportsModal({
   };
 
   return (
-    <div style={{
+    <div className="responsive-modal-backdrop" style={{
       position: 'fixed',
       top: 0,
       left: 0,
@@ -146,7 +146,7 @@ export default function HostelReportsModal({
       zIndex: 999999,
       padding: '20px'
     }}>
-      <div style={{
+      <div className="responsive-modal-card" style={{
         backgroundColor: '#ffffff',
         borderRadius: '20px',
         width: '1000px',

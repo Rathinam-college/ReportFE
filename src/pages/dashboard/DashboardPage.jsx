@@ -904,10 +904,11 @@ export default function DashboardPage({
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
             {/* Search Box */}
-            <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
+            <div className="responsive-search-wrap" style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
               <Search size={15} color="#64748b" style={{ position: 'absolute', left: '12px', pointerEvents: 'none' }} />
               <input
                 type="text"
+                className="responsive-search-input"
                 aria-label="Search expenses"
                 placeholder="Search items..."
                 value={topSearchTerm}
