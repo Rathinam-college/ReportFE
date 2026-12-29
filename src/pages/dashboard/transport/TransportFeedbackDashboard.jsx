@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   MessageSquareText, Star, RefreshCw, Download, Copy, Check, ExternalLink,
-  Search, Trash2, AlertTriangle, CheckCircle2, Eye, X, Save, Bus, Filter, Settings2, QrCode, Camera
+  Search, Trash2, AlertTriangle, CheckCircle2, Eye, X, Save, Bus, Filter, Settings2, QrCode, Camera,
+  ChevronDown, ChevronUp
 } from 'lucide-react';
 import { APP_BASE } from '../../../utils/api';
 import TransportFeedbackQrModal from '../../../components/transport/TransportFeedbackQrModal';
@@ -113,6 +114,14 @@ const QUESTION_LABELS = [
   ['q_changes_communicated', 'If any route or schedule changes communicated clearly and in advance?']
 ];
 
+const isLowRating = (val) => {
+  if (val === undefined || val === null || val === '') return false;
+  const s = String(val).trim().toLowerCase();
+  if (s === 'no') return true;
+  const num = Number(s);
+  return Number.isFinite(num) && num > 0 && num <= 2;
+};
+
 const fmtDate = (iso) => (iso ? String(iso).slice(0, 16).replace('T', ' ') : '—');
 
 function StarDots({ value = 0, size = 13 }) {
@@ -178,6 +187,7 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
   const [searchTerm, setSearchTerm] = useState('');
 
   const [selectedRow, setSelectedRow] = useState(null);
+  const [expandedQs, setExpandedQs] = useState({});
   const [editStatus, setEditStatus] = useState('New');
   const [editNote, setEditNote] = useState('');
   const [savingId, setSavingId] = useState(null);
@@ -282,6 +292,15 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
     setSelectedRow(row);
     setEditStatus(row.status || 'New');
     setEditNote(row.admin_note || '');
+    const nextExpanded = {};
+    const ca = row.custom_answers || {};
+    if (row.on_time_issue || ca.on_time_issue || row.on_time_remark || ca.on_time_remark) {
+      nextExpanded.q_on_time = true;
+    }
+    if (row.safe_driving_issue || ca.safe_driving_issue || row.safe_driving_remark || ca.safe_driving_remark) {
+      nextExpanded.q_safe_driving = true;
+    }
+    setExpandedQs(nextExpanded);
   };
 
   const handleSaveReview = async (id, nextStatus, nextNote) => {
@@ -907,7 +926,28 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
                           </div>
                         )}
                         {r.vehicle_damage_image && (
-                          <DamageImagePreview imageUrl={r.vehicle_damage_image} compact />
+                          <button
+                            type="button"
+                            onClick={() => handleOpenDetail(r)}
+                            title="Click to view attached image in details"
+                            style={{
+                              marginTop: '5px',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '4px',
+                              padding: '2px 8px',
+                              borderRadius: '9999px',
+                              backgroundColor: '#E4F6EC',
+                              border: '1px solid #86EFAC',
+                              color: '#0F6B3A',
+                              fontSize: '10.5px',
+                              fontWeight: '800',
+                              cursor: 'pointer'
+                            }}
+                          >
+                            <Camera size={11} />
+                            <span>Image: Yes</span>
+                          </button>
                         )}
                       </td>
                       <td style={{ padding: '11px 12px', whiteSpace: 'nowrap' }}>
@@ -956,182 +996,419 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
         )}
       </div>
 
-      {/* Response Detail & Action Modal */}
-      {selectedRow && (
-        <div className="responsive-modal-backdrop" onClick={() => setSelectedRow(null)} style={{
-          position: 'fixed', inset: 0, zIndex: 1150,
-          backgroundColor: 'rgba(15, 23, 42, 0.6)', backdropFilter: 'blur(3px)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px'
-        }}>
-          <div className="responsive-modal-card" onClick={(e) => e.stopPropagation()} style={{
-            width: '100%', maxWidth: '680px', maxHeight: '90vh',
-            backgroundColor: '#ffffff', borderRadius: '18px', overflow: 'hidden',
-            boxShadow: '0 24px 60px rgba(15, 23, 42, 0.35)', display: 'flex', flexDirection: 'column'
+      {/* Response Detail & Action Modal — Clean 2-Column Executive Full View */}
+      {selectedRow && (() => {
+        const ca = selectedRow.custom_answers || {};
+        const otIssue = selectedRow.on_time_issue || ca.on_time_issue || '';
+        const otRemark = selectedRow.on_time_remark || ca.on_time_remark || '';
+        const sdIssue = selectedRow.safe_driving_issue || ca.safe_driving_issue || '';
+        const sdRemark = selectedRow.safe_driving_remark || ca.safe_driving_remark || '';
+        const dmgType = selectedRow.vehicle_damage_type || ca.vehicle_damage_type || '';
+        const dmgRemark = selectedRow.vehicle_damage_remark || ca.vehicle_damage_remark || '';
+        const dmgImage = selectedRow.vehicle_damage_image || ca.vehicle_damage_image || '';
+        const hasDamageCard = Boolean((dmgType && dmgType !== 'No') || dmgRemark || dmgImage);
+        const subSt = SUB_TYPE_BADGE[selectedRow.submission_type] || SUB_TYPE_BADGE['New Feedback'];
+        const stBadge = STATUS_BADGE[selectedRow.status] || STATUS_BADGE.New;
+
+        const extraBusStudentFields = masterQuestions.filter((q) => {
+          const k = String(q.question_key || '');
+          return (q.section === 'bus' || q.section === 'student') && !k.startsWith('sys_') && ca[k] !== undefined && ca[k] !== '';
+        });
+
+        const feedbackQList = masterQuestions.length > 0
+          ? masterQuestions.filter((q) => {
+              const k = String(q.question_key || '');
+              const sec = q.section || 'feedback';
+              return sec === 'feedback' && !k.startsWith('sys_') && k !== 'comments' && k !== 'rating_overall';
+            })
+          : QUESTION_LABELS.map(([qk, qlbl]) => ({ question_key: qk, question_text: qlbl, question_type: 'multiple_choice' }));
+        const renderedKeys = new Set(feedbackQList.map((q) => q.question_key));
+
+        return (
+          <div className="responsive-modal-backdrop" onClick={() => setSelectedRow(null)} style={{
+            position: 'fixed', inset: 0, zIndex: 1150,
+            backgroundColor: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(4px)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '14px'
           }}>
-            <div style={{
-              backgroundColor: '#14245C', color: '#ffffff', padding: '14px 20px',
-              borderBottom: '3px solid #F5A524', display: 'flex', alignItems: 'center', justifyContent: 'space-between'
+            <div className="responsive-modal-card" onClick={(e) => e.stopPropagation()} style={{
+              width: '100%', maxWidth: '1080px', maxHeight: '92vh',
+              backgroundColor: '#F4F6FB', borderRadius: '20px', overflow: 'hidden',
+              boxShadow: '0 28px 70px rgba(15, 23, 42, 0.42)', display: 'flex', flexDirection: 'column'
             }}>
-              <div>
-                <div style={{ fontSize: '15.5px', fontWeight: '900' }}>
-                  {selectedRow.ticket_ref} · {selectedRow.submission_type}
-                </div>
-                <div style={{ fontSize: '11.5px', color: '#CBD5E1' }}>
-                  Submitted {fmtDate(selectedRow.created_at)} · {selectedRow.fleet} Fleet
-                </div>
-              </div>
-              <button type="button" onClick={() => setSelectedRow(null)} aria-label="Close details" style={{
-                width: '32px', height: '32px', borderRadius: '8px', backgroundColor: 'rgba(255,255,255,0.14)',
-                color: '#ffffff', border: 'none', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center'
+              {/* Executive Header Bar */}
+              <div style={{
+                background: 'linear-gradient(135deg, #0F1C47 0%, #14245C 65%, #1E3A8A 100%)',
+                color: '#ffffff', padding: '15px 22px',
+                borderBottom: '3px solid #F5A524',
+                display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px', flexWrap: 'nowrap'
               }}>
-                <X size={17} />
-              </button>
-            </div>
-
-            <div style={{ padding: '18px 20px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '14px', fontSize: '13px' }}>
-              <div className="responsive-form-2col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', backgroundColor: '#F8FAFC', borderRadius: '12px', padding: '12px 14px', border: '1px solid #E2E8F0' }}>
-                <div><strong>Name:</strong> {selectedRow.student_name || '—'}</div>
-                <div><strong>Roll No:</strong> {selectedRow.roll_no || '—'}</div>
-                <div style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
-                  <span><strong>Email:</strong> {selectedRow.email || '—'}</span>
-                  {selectedRow.email_status && (
-                    <span
-                      title={selectedRow.email_error || (selectedRow.email_sent_at ? `Sent ${fmtDate(selectedRow.email_sent_at)}` : '')}
-                      style={{
-                        fontSize: '11px', fontWeight: '800', padding: '2px 8px', borderRadius: '9999px',
-                        backgroundColor: selectedRow.email_status === 'sent' ? '#E4F6EC' : (selectedRow.email_status === 'failed' ? '#FDE8E8' : '#F1F5F9'),
-                        color: selectedRow.email_status === 'sent' ? '#0F6B3A' : (selectedRow.email_status === 'failed' ? '#991B1B' : '#64748B'),
-                        border: `1px solid ${selectedRow.email_status === 'sent' ? '#86EFAC' : (selectedRow.email_status === 'failed' ? '#FECACA' : '#CBD5E1')}`
-                      }}
-                    >
-                      Confirmation Email: {selectedRow.email_status === 'sent' ? 'Sent ✓' : (selectedRow.email_status === 'failed' ? 'Failed' : selectedRow.email_status)}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0, flex: 1 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: '18px', fontWeight: '900', letterSpacing: '-0.02em' }}>
+                      {selectedRow.ticket_ref}
                     </span>
-                  )}
+                    <span style={{
+                      fontSize: '11px', fontWeight: '800', padding: '2px 9px', borderRadius: '9999px',
+                      backgroundColor: subSt.bg, color: subSt.color, border: `1px solid ${subSt.border}`
+                    }}>
+                      {selectedRow.submission_type}
+                    </span>
+                    <span style={{
+                      fontSize: '11px', fontWeight: '800', padding: '2px 9px', borderRadius: '9999px',
+                      backgroundColor: stBadge.bg, color: stBadge.color, border: `1px solid ${stBadge.border}`
+                    }}>
+                      {selectedRow.status}
+                    </span>
+                    {selectedRow.email_status && (
+                      <span
+                        title={selectedRow.email_error || (selectedRow.email_sent_at ? `Sent ${fmtDate(selectedRow.email_sent_at)}` : '')}
+                        style={{
+                          fontSize: '11px', fontWeight: '800', padding: '2px 9px', borderRadius: '9999px',
+                          backgroundColor: selectedRow.email_status === 'sent' ? '#E4F6EC' : (selectedRow.email_status === 'failed' ? '#FDE8E8' : '#F1F5F9'),
+                          color: selectedRow.email_status === 'sent' ? '#0F6B3A' : (selectedRow.email_status === 'failed' ? '#991B1B' : '#475569'),
+                          border: `1px solid ${selectedRow.email_status === 'sent' ? '#86EFAC' : (selectedRow.email_status === 'failed' ? '#FECACA' : '#CBD5E1')}`
+                        }}
+                      >
+                        Email: {selectedRow.email_status === 'sent' ? 'Sent ✓' : (selectedRow.email_status === 'failed' ? 'Failed' : selectedRow.email_status)}
+                      </span>
+                    )}
+                  </div>
+                  <div style={{ fontSize: '12px', color: '#CBD5E1', fontWeight: '500' }}>
+                    Submitted {fmtDate(selectedRow.created_at)} · {selectedRow.fleet} Fleet{selectedRow.route ? ` · ${selectedRow.route}` : ''}
+                  </div>
                 </div>
-                <div><strong>Fleet / Bus:</strong> {selectedRow.fleet} · {selectedRow.vehicle_no || 'Unspecified'}</div>
-                <div><strong>Route:</strong> {selectedRow.route || '—'}</div>
-                <div><strong>Boarding Stop:</strong> {selectedRow.boarding_point || '—'}</div>
-                <div><strong>Travel Date:</strong> {selectedRow.travel_date || '—'}</div>
+
+                <button type="button" onClick={() => setSelectedRow(null)} aria-label="Close details" style={{
+                  width: '36px', height: '36px', borderRadius: '10px', backgroundColor: 'rgba(255,255,255,0.14)',
+                  color: '#ffffff', border: '1px solid rgba(255,255,255,0.2)', cursor: 'pointer',
+                  display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0
+                }}>
+                  <X size={18} />
+                </button>
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
-                {(masterQuestions.length > 0
-                  ? masterQuestions.filter((q) => {
-                      const k = String(q.question_key || '');
-                      return !k.startsWith('sys_') && k !== 'comments' && k !== 'rating_overall';
-                    })
-                  : QUESTION_LABELS.map(([qk, qlbl]) => ({ question_key: qk, question_text: qlbl, question_type: 'multiple_choice' }))
-                ).map((q, idx) => {
-                  const ansVal = selectedRow.custom_answers?.[q.question_key] ?? selectedRow[q.question_key];
-                  return (
-                    <div key={q.question_key} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', padding: '8px 12px', borderRadius: '10px', backgroundColor: '#F8FAFC', border: '1px solid #E2E8F0' }}>
-                      <span style={{ fontWeight: '600', color: '#1E293B', lineHeight: 1.35 }}>{idx + 1}. {q.question_text}</span>
-                      {q.question_type === 'star_rating' ? (
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontWeight: '800', color: '#B45309', whiteSpace: 'nowrap' }}>
-                          {ansVal ? <><StarDots value={ansVal} size={12} /> {ansVal}/5</> : '—'}
-                        </span>
-                      ) : Array.isArray(ansVal) ? (
-                        <span style={{ fontSize: '11.5px', fontWeight: '700', color: '#14245C' }}>{ansVal.join(', ') || '—'}</span>
-                      ) : q.question_type === 'short_answer' || q.question_type === 'paragraph' || q.question_type === 'email' || q.question_type === 'date' ? (
-                        <span style={{ fontSize: '12px', fontWeight: '600', color: '#0F172A', maxWidth: '240px', textAlign: 'right' }}>{ansVal || '—'}</span>
+              {/* Clean 2-Column Body */}
+              <div style={{
+                padding: '18px 20px',
+                overflowY: 'auto',
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))',
+                gap: '16px',
+                alignItems: 'start',
+                fontSize: '13px'
+              }}>
+                {/* LEFT COLUMN: Student & Bus Details + Damage Card + Suggestions */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', minWidth: 0 }}>
+                  {/* Card 1: Student & Route Info */}
+                  <div style={{
+                    backgroundColor: '#FFFFFF', borderRadius: '14px', border: '1px solid #E2E8F0',
+                    padding: '14px 16px', boxShadow: '0 2px 8px rgba(15, 23, 42, 0.03)'
+                  }}>
+                    <div style={{
+                      fontSize: '11px', fontWeight: '900', color: '#14245C',
+                      textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '10px',
+                      display: 'flex', alignItems: 'center', gap: '6px'
+                    }}>
+                      <Bus size={13} color="#F5A524" /> Student &amp; Route Details
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '9px 14px', fontSize: '12.5px' }}>
+                      <div>
+                        <div style={{ fontSize: '10.5px', fontWeight: '700', color: '#64748B', textTransform: 'uppercase' }}>Student Name</div>
+                        <div style={{ fontWeight: '800', color: '#0F172A' }}>{selectedRow.student_name || '—'}</div>
+                      </div>
+                      <div>
+                        <div style={{ fontSize: '10.5px', fontWeight: '700', color: '#64748B', textTransform: 'uppercase' }}>Roll No</div>
+                        <div style={{ fontWeight: '800', color: '#2F4BB8' }}>{selectedRow.roll_no || '—'}</div>
+                      </div>
+                      <div style={{ gridColumn: '1 / -1' }}>
+                        <div style={{ fontSize: '10.5px', fontWeight: '700', color: '#64748B', textTransform: 'uppercase' }}>Email</div>
+                        <div style={{ fontWeight: '600', color: '#0F172A', wordBreak: 'break-word' }}>{selectedRow.email || '—'}</div>
+                      </div>
+                      <div>
+                        <div style={{ fontSize: '10.5px', fontWeight: '700', color: '#64748B', textTransform: 'uppercase' }}>Route Name</div>
+                        <div style={{ fontWeight: '800', color: '#14245C' }}>{selectedRow.route || '—'}</div>
+                      </div>
+                      <div>
+                        <div style={{ fontSize: '10.5px', fontWeight: '700', color: '#64748B', textTransform: 'uppercase' }}>Fleet / Bus No</div>
+                        <div style={{ fontWeight: '700', color: '#0F172A' }}>
+                          {selectedRow.fleet}{selectedRow.vehicle_no ? ` · ${selectedRow.vehicle_no}` : ''}
+                        </div>
+                      </div>
+                      <div>
+                        <div style={{ fontSize: '10.5px', fontWeight: '700', color: '#64748B', textTransform: 'uppercase' }}>Boarding Stop</div>
+                        <div style={{ fontWeight: '600', color: '#0F172A' }}>{selectedRow.boarding_point || '—'}</div>
+                      </div>
+                      <div>
+                        <div style={{ fontSize: '10.5px', fontWeight: '700', color: '#64748B', textTransform: 'uppercase' }}>Travel Date</div>
+                        <div style={{ fontWeight: '600', color: '#0F172A' }}>{selectedRow.travel_date || '—'}</div>
+                      </div>
+                      {extraBusStudentFields.map((ef) => {
+                        const rawV = ca[ef.question_key];
+                        const valStr = Array.isArray(rawV) ? rawV.join(', ') : String(rawV ?? '—');
+                        return (
+                          <div key={ef.question_key}>
+                            <div style={{ fontSize: '10.5px', fontWeight: '700', color: '#64748B', textTransform: 'uppercase' }}>{ef.question_text}</div>
+                            <div style={{ fontWeight: '700', color: '#0F172A', wordBreak: 'break-word' }}>{valStr || '—'}</div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Card 2: Overall Satisfaction Highlight */}
+                  <div style={{
+                    background: 'linear-gradient(135deg, #FFFBEB 0%, #FEF3C7 100%)',
+                    borderRadius: '14px', border: '1.5px solid #FCD34D',
+                    padding: '13px 16px',
+                    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px'
+                  }}>
+                    <div>
+                      <div style={{ fontSize: '11px', fontWeight: '900', color: '#92400E', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                        Overall Satisfaction
+                      </div>
+                      <div style={{ fontSize: '12px', color: '#78350F', fontWeight: '600', marginTop: '1px' }}>
+                        {selectedRow.feedback_type || 'Feedback'}
+                      </div>
+                    </div>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                      {selectedRow.rating_overall ? (
+                        <>
+                          <StarDots value={selectedRow.rating_overall} size={17} />
+                          <span style={{ fontSize: '20px', fontWeight: '900', color: '#14245C' }}>
+                            {selectedRow.rating_overall}<span style={{ fontSize: '13px', color: '#64748B' }}>/5</span>
+                          </span>
+                        </>
                       ) : (
-                        <AnswerPill val={ansVal} />
+                        <span style={{ color: '#94A3B8', fontWeight: '700' }}>—</span>
                       )}
                     </div>
-                  );
-                })}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '9px 12px', borderRadius: '10px', backgroundColor: '#FFFBEB', border: '1px solid #FCD34D' }}>
-                  <span style={{ fontWeight: '800', color: '#14245C' }}>Overall Satisfaction</span>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: '900', color: '#B45309' }}>
-                    {selectedRow.rating_overall ? <><StarDots value={selectedRow.rating_overall} size={14} /> {selectedRow.rating_overall} / 5</> : '—'}
-                  </span>
-                </div>
-              </div>
-
-              {selectedRow.on_time_issue && (
-                <div style={{ padding: '11px 13px', borderRadius: '11px', backgroundColor: '#FFFBEB', border: '1px solid #FCD34D', borderLeft: '4px solid #D97706' }}>
-                  <div style={{ fontSize: '11.5px', fontWeight: '900', color: '#92400E', marginBottom: '3px', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                    <AlertTriangle size={13} /> Punctuality / Delay Issue: {selectedRow.on_time_issue}
                   </div>
-                  <div style={{ fontSize: '12.5px', color: '#0F172A', whiteSpace: 'pre-wrap', lineHeight: 1.45 }}>
-                    {selectedRow.on_time_remark || 'No additional remark provided.'}
-                  </div>
-                </div>
-              )}
 
-              {selectedRow.safe_driving_issue && (
-                <div style={{ padding: '11px 13px', borderRadius: '11px', backgroundColor: '#FEF2F2', border: '1px solid #FCA5A5', borderLeft: '4px solid #DC2626' }}>
-                  <div style={{ fontSize: '11.5px', fontWeight: '900', color: '#991B1B', marginBottom: '3px', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                    <AlertTriangle size={13} /> Safety / Driving Issue: {selectedRow.safe_driving_issue}
+                  {/* Card 3: Suggestions */}
+                  <div style={{
+                    backgroundColor: '#FFFFFF', borderRadius: '14px', border: '1px solid #E2E8F0',
+                    padding: '14px 16px', boxShadow: '0 2px 8px rgba(15, 23, 42, 0.03)'
+                  }}>
+                    <div style={{
+                      display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '6px'
+                    }}>
+                      <span style={{ fontSize: '11px', fontWeight: '900', color: '#14245C', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                        Suggestions / Comments
+                      </span>
+                      <span style={{
+                        fontSize: '10px', fontWeight: '800', padding: '1px 7px', borderRadius: '9999px',
+                        backgroundColor: subSt.bg, color: subSt.color, border: `1px solid ${subSt.border}`
+                      }}>
+                        {selectedRow.submission_type}
+                      </span>
+                    </div>
+                    <div style={{
+                      fontSize: '13px', color: selectedRow.comments ? '#0F172A' : '#94A3B8',
+                      fontStyle: selectedRow.comments ? 'normal' : 'italic',
+                      whiteSpace: 'pre-wrap', lineHeight: 1.5
+                    }}>
+                      {selectedRow.comments || 'No suggestions provided.'}
+                    </div>
                   </div>
-                  <div style={{ fontSize: '12.5px', color: '#0F172A', whiteSpace: 'pre-wrap', lineHeight: 1.45 }}>
-                    {selectedRow.safe_driving_remark || 'No additional remark provided.'}
-                  </div>
-                </div>
-              )}
 
-              {selectedRow.vehicle_damage_type && selectedRow.vehicle_damage_type !== 'No' && (
-                <div style={{ padding: '12px 13px', borderRadius: '11px', backgroundColor: '#FFF7ED', border: '1px solid #FDBA74', borderLeft: '4px solid #EA580C' }}>
-                  <div style={{ fontSize: '11.5px', fontWeight: '900', color: '#9A3412', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                    <Camera size={13} /> Vehicle Damage ({selectedRow.vehicle_damage_type})
-                  </div>
-                  <div style={{ fontSize: '12.5px', color: '#0F172A', whiteSpace: 'pre-wrap', lineHeight: 1.45 }}>
-                    {selectedRow.vehicle_damage_remark || 'No remark provided.'}
-                  </div>
-                  <DamageImagePreview imageUrl={selectedRow.vehicle_damage_image} />
-                </div>
-              )}
-
-              <div>
-                <div style={{ fontWeight: '800', color: '#14245C', marginBottom: '4px' }}>Suggestions to improve our service</div>
-                <div style={{ padding: '10px 12px', borderRadius: '10px', backgroundColor: '#F8FAFC', border: '1px solid #E2E8F0', color: '#0F172A', whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>
-                  {selectedRow.comments || 'No suggestions provided.'}
-                </div>
-              </div>
-
-              <div style={{ borderTop: '1px solid #E2E8F0', paddingTop: '12px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '12px', fontWeight: '800', color: '#14245C', marginBottom: '5px' }}>Review Status</label>
-                  <select value={editStatus} onChange={(e) => setEditStatus(e.target.value)} style={{ width: '100%', minHeight: '40px', padding: '8px 12px', borderRadius: '10px', border: '1.5px solid #CBD5E1', fontSize: '13px', fontWeight: '700', color: '#14245C' }}>
-                    <option value="New">New</option>
-                    <option value="Reviewed">Reviewed</option>
-                    <option value="Resolved">Resolved</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '12px', fontWeight: '800', color: '#14245C', marginBottom: '5px' }}>Action Taken / Internal Note</label>
-                  <textarea
-                    rows={3}
-                    value={editNote}
-                    onChange={(e) => setEditNote(e.target.value)}
-                    placeholder="Add action taken or follow-up note..."
-                    style={{ width: '100%', padding: '9px 12px', borderRadius: '10px', border: '1.5px solid #CBD5E1', fontSize: '13px', boxSizing: 'border-box', resize: 'vertical' }}
-                  />
-                  {selectedRow.reviewed_by && (
-                    <div style={{ fontSize: '11px', color: '#64748B', marginTop: '4px' }}>
-                      Last updated by {selectedRow.reviewed_by}
+                  {/* Card 4: Vehicle Damage Inside / Outside & Photo */}
+                  {hasDamageCard && (
+                    <div style={{
+                      backgroundColor: '#FFF7ED', borderRadius: '14px',
+                      border: '1.5px solid #FDBA74', borderLeft: '5px solid #EA580C',
+                      padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: '6px'
+                    }}>
+                      <div style={{ fontSize: '11.5px', fontWeight: '900', color: '#9A3412', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <Camera size={14} /> Vehicle Damage Inside / Outside: {dmgType || 'Reported'}
+                      </div>
+                      <div style={{ fontSize: '12.5px', color: '#0F172A', whiteSpace: 'pre-wrap', lineHeight: 1.45 }}>
+                        {dmgRemark || 'No remark provided.'}
+                      </div>
+                      <DamageImagePreview imageUrl={dmgImage} />
                     </div>
                   )}
                 </div>
 
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-                  <button type="button" onClick={() => setSelectedRow(null)} style={{ minHeight: '38px', padding: '8px 16px', borderRadius: '10px', border: '1px solid #CBD5E1', backgroundColor: '#ffffff', color: '#334155', fontWeight: '700', cursor: 'pointer' }}>
-                    Cancel
-                  </button>
-                  <button type="button" disabled={savingId === selectedRow.id} onClick={() => handleSaveReview(selectedRow.id, editStatus, editNote)} style={{
-                    minHeight: '38px', padding: '8px 18px', borderRadius: '10px',
-                    backgroundColor: '#14245C', color: '#F5A524', border: 'none',
-                    fontWeight: '800', display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer'
+                {/* RIGHT COLUMN: Feedback Answers (with clickable remark drawers) + Admin Review */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', minWidth: 0 }}>
+                  {/* Card: Feedback Answers */}
+                  <div style={{
+                    backgroundColor: '#FFFFFF', borderRadius: '14px', border: '1px solid #E2E8F0',
+                    padding: '14px 16px', boxShadow: '0 2px 8px rgba(15, 23, 42, 0.03)',
+                    display: 'flex', flexDirection: 'column', gap: '8px'
                   }}>
-                    <Save size={14} /> {savingId === selectedRow.id ? 'Saving...' : 'Save Update'}
-                  </button>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px', marginBottom: '2px' }}>
+                      <span style={{ fontSize: '11px', fontWeight: '900', color: '#14245C', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                        Feedback Answers
+                      </span>
+                      <span style={{ fontSize: '10.5px', color: '#64748B', fontWeight: '600' }}>
+                        Click highlighted rows to view remark
+                      </span>
+                    </div>
+
+                    {feedbackQList.map((q, idx) => {
+                      const qk = q.question_key;
+                      const ansVal = ca[qk] ?? selectedRow[qk];
+                      const low = isLowRating(ansVal);
+                      const issueText = qk === 'q_on_time' ? otIssue : (qk === 'q_safe_driving' ? sdIssue : '');
+                      const remarkText = qk === 'q_on_time' ? otRemark : (qk === 'q_safe_driving' ? sdRemark : '');
+                      const hasRemarkPanel = Boolean(low || issueText || remarkText);
+                      const isExpanded = Boolean(expandedQs[qk]);
+                      const isSafetyTone = qk === 'q_safe_driving';
+                      const tone = isSafetyTone
+                        ? { bg: '#FEF2F2', border: '#FCA5A5', accent: '#DC2626', text: '#991B1B' }
+                        : { bg: '#FFFBEB', border: '#FCD34D', accent: '#D97706', text: '#92400E' };
+
+                      return (
+                        <div
+                          key={qk}
+                          style={{
+                            borderRadius: '11px',
+                            border: hasRemarkPanel ? `1.5px solid ${tone.border}` : '1px solid #E2E8F0',
+                            backgroundColor: hasRemarkPanel ? tone.bg : '#F8FAFC',
+                            overflow: 'hidden',
+                            boxShadow: isExpanded && hasRemarkPanel ? `0 4px 12px ${isSafetyTone ? 'rgba(220,38,38,0.09)' : 'rgba(217,119,6,0.11)'}` : 'none'
+                          }}
+                        >
+                          <div
+                            role={hasRemarkPanel ? 'button' : undefined}
+                            tabIndex={hasRemarkPanel ? 0 : undefined}
+                            aria-expanded={hasRemarkPanel ? isExpanded : undefined}
+                            onClick={hasRemarkPanel ? () => setExpandedQs((prev) => ({ ...prev, [qk]: !prev[qk] })) : undefined}
+                            onKeyDown={hasRemarkPanel ? (e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                setExpandedQs((prev) => ({ ...prev, [qk]: !prev[qk] }));
+                              }
+                            } : undefined}
+                            style={{
+                              display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                              gap: '10px', padding: '9px 11px',
+                              cursor: hasRemarkPanel ? 'pointer' : 'default', flexWrap: 'wrap'
+                            }}
+                          >
+                            <span style={{ fontWeight: hasRemarkPanel ? '700' : '600', color: '#1E293B', lineHeight: 1.35, flex: '1 1 200px', fontSize: '12.5px' }}>
+                              {idx + 1}. {q.question_text}
+                            </span>
+                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', flexShrink: 0, flexWrap: 'wrap' }}>
+                              {q.question_type === 'star_rating' ? (
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontWeight: '800', color: low ? tone.text : '#B45309', whiteSpace: 'nowrap', fontSize: '12px' }}>
+                                  {ansVal ? <><StarDots value={ansVal} size={11} /> {ansVal}/5</> : '—'}
+                                </span>
+                              ) : Array.isArray(ansVal) ? (
+                                <span style={{ fontSize: '11.5px', fontWeight: '700', color: '#14245C' }}>{ansVal.join(', ') || '—'}</span>
+                              ) : q.question_type === 'short_answer' || q.question_type === 'paragraph' || q.question_type === 'email' || q.question_type === 'date' ? (
+                                <span style={{ fontSize: '12px', fontWeight: '600', color: '#0F172A', maxWidth: '200px', textAlign: 'right' }}>{ansVal || '—'}</span>
+                              ) : (
+                                <AnswerPill val={ansVal} />
+                              )}
+
+                              {hasRemarkPanel && (
+                                <span style={{
+                                  display: 'inline-flex', alignItems: 'center', gap: '3px',
+                                  padding: '2px 8px', borderRadius: '9999px',
+                                  backgroundColor: '#FFFFFF', border: `1px solid ${tone.border}`,
+                                  color: tone.text, fontSize: '10.5px', fontWeight: '800', whiteSpace: 'nowrap'
+                                }}>
+                                  {issueText || 'View Remark'}
+                                  {isExpanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          {hasRemarkPanel && isExpanded && (
+                            <div style={{
+                              padding: '9px 12px', backgroundColor: '#FFFFFF',
+                              borderTop: `1px solid ${tone.border}`, borderLeft: `4px solid ${tone.accent}`,
+                              display: 'flex', flexDirection: 'column', gap: '3px'
+                            }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
+                                <AlertTriangle size={12} color={tone.accent} />
+                                <span style={{ fontSize: '10.5px', fontWeight: '900', color: tone.text, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                                  {issueText
+                                    ? `${isSafetyTone ? 'Safety / Driving Issue' : 'Delay / Punctuality Issue'}: ${issueText}`
+                                    : 'Low Rating Remark'}
+                                </span>
+                              </div>
+                              <div style={{
+                                fontSize: '12.5px', color: remarkText ? '#0F172A' : '#64748B',
+                                fontStyle: remarkText ? 'normal' : 'italic', whiteSpace: 'pre-wrap', lineHeight: 1.45
+                              }}>
+                                {remarkText || (issueText ? 'No additional remark typed.' : 'No issue or remark was recorded for this response.')}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+
+                    {!renderedKeys.has('q_on_time') && (otIssue || otRemark) && (
+                      <div style={{ padding: '10px 12px', borderRadius: '11px', backgroundColor: '#FFFBEB', border: '1px solid #FCD34D', borderLeft: '4px solid #D97706' }}>
+                        <div style={{ fontSize: '11px', fontWeight: '900', color: '#92400E', marginBottom: '2px' }}>Punctuality / Delay Issue: {otIssue}</div>
+                        <div style={{ fontSize: '12.5px', color: '#0F172A', whiteSpace: 'pre-wrap' }}>{otRemark || 'No additional remark provided.'}</div>
+                      </div>
+                    )}
+
+                    {!renderedKeys.has('q_safe_driving') && (sdIssue || sdRemark) && (
+                      <div style={{ padding: '10px 12px', borderRadius: '11px', backgroundColor: '#FEF2F2', border: '1px solid #FCA5A5', borderLeft: '4px solid #DC2626' }}>
+                        <div style={{ fontSize: '11px', fontWeight: '900', color: '#991B1B', marginBottom: '2px' }}>Safety / Driving Issue: {sdIssue}</div>
+                        <div style={{ fontSize: '12.5px', color: '#0F172A', whiteSpace: 'pre-wrap' }}>{sdRemark || 'No additional remark provided.'}</div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Card: Admin Action */}
+                  <div style={{
+                    backgroundColor: '#FFFFFF', borderRadius: '14px', border: '1px solid #E2E8F0',
+                    padding: '14px 16px', boxShadow: '0 2px 8px rgba(15, 23, 42, 0.03)',
+                    display: 'flex', flexDirection: 'column', gap: '10px'
+                  }}>
+                    <div style={{ fontSize: '11px', fontWeight: '900', color: '#14245C', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                      Admin Review &amp; Action
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '800', color: '#475569', marginBottom: '4px' }}>Review Status</label>
+                      <select value={editStatus} onChange={(e) => setEditStatus(e.target.value)} style={{ width: '100%', minHeight: '38px', padding: '7px 11px', borderRadius: '9px', border: '1.5px solid #CBD5E1', fontSize: '13px', fontWeight: '700', color: '#14245C', backgroundColor: '#FFFFFF' }}>
+                        <option value="New">New</option>
+                        <option value="Reviewed">Reviewed</option>
+                        <option value="Resolved">Resolved</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '800', color: '#475569', marginBottom: '4px' }}>Action Taken / Internal Note</label>
+                      <textarea
+                        rows={2}
+                        value={editNote}
+                        onChange={(e) => setEditNote(e.target.value)}
+                        placeholder="Add action taken or follow-up note..."
+                        style={{ width: '100%', padding: '8px 11px', borderRadius: '9px', border: '1.5px solid #CBD5E1', fontSize: '12.5px', boxSizing: 'border-box', resize: 'vertical' }}
+                      />
+                      {selectedRow.reviewed_by && (
+                        <div style={{ fontSize: '11px', color: '#64748B', marginTop: '3px' }}>
+                          Last updated by {selectedRow.reviewed_by}
+                        </div>
+                      )}
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', paddingTop: '2px' }}>
+                      <button type="button" onClick={() => setSelectedRow(null)} style={{ minHeight: '38px', padding: '7px 16px', borderRadius: '9px', border: '1px solid #CBD5E1', backgroundColor: '#ffffff', color: '#334155', fontWeight: '700', cursor: 'pointer' }}>
+                        Close
+                      </button>
+                      <button type="button" disabled={savingId === selectedRow.id} onClick={() => handleSaveReview(selectedRow.id, editStatus, editNote)} style={{
+                        minHeight: '38px', padding: '7px 18px', borderRadius: '9px',
+                        backgroundColor: '#14245C', color: '#F5A524', border: 'none',
+                        fontWeight: '800', display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer'
+                      }}>
+                        <Save size={14} /> {savingId === selectedRow.id ? 'Saving...' : 'Save Update'}
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       <TransportFeedbackQrModal
         isOpen={qrModalOpen}
