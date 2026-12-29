@@ -4,12 +4,13 @@ import {
   AlertTriangle, CheckCircle2, ShieldAlert, Lock, KeyRound,
   Layers, HardDrive, Activity, Download, ArrowRight,
   Server, FileCheck, Building, Bus, Utensils, Bed,
-  Sparkles, Check, ChevronRight, Eye, Shield, ArrowUpRight
+  Sparkles, Check, ChevronRight, Eye, Shield, ArrowUpRight, Mail
 } from 'lucide-react';
 import UserControl from './UserControl';
 import PageControl from './PageControl';
 import DatabaseManager from './DatabaseManager';
 import ActivityLogsPanel from './ActivityLogsPanel';
+import EmailSettingsPanel from './EmailSettingsPanel';
 
 export default function SettingsPage({
   currentUser,
@@ -21,9 +22,10 @@ export default function SettingsPage({
   onLogoutAllDevices,
   onRefreshData
 }) {
-  // Navigation tabs: 'overview' (Bento Grid) | 'users' | 'pages' | 'database'
+  // Navigation tabs: 'overview' (Bento Grid) | 'users' | 'pages' | 'database' | 'logs' | 'email'
   const [activeSection, setActiveSection] = useState('overview');
   const [alertsDismissed, setAlertsDismissed] = useState(false);
+  const isAdmin = String(currentUser?.role || '').trim().toLowerCase() === 'admin';
 
   // Derived Executive Analytics from live props (100% zero functional changes)
   const stats = useMemo(() => {
@@ -487,7 +489,7 @@ export default function SettingsPage({
               display: 'flex',
               alignItems: 'center',
               gap: '8px',
-              padding: '10px 22px',
+              padding: '10px 16px',
               borderRadius: '9999px',
               fontSize: '13px',
               fontWeight: activeSection === 'overview' ? '800' : '600',
@@ -511,7 +513,7 @@ export default function SettingsPage({
               display: 'flex',
               alignItems: 'center',
               gap: '8px',
-              padding: '10px 22px',
+              padding: '10px 16px',
               borderRadius: '9999px',
               fontSize: '13px',
               fontWeight: activeSection === 'users' ? '800' : '600',
@@ -535,7 +537,7 @@ export default function SettingsPage({
               display: 'flex',
               alignItems: 'center',
               gap: '8px',
-              padding: '10px 22px',
+              padding: '10px 16px',
               borderRadius: '9999px',
               fontSize: '13px',
               fontWeight: activeSection === 'pages' ? '800' : '600',
@@ -559,7 +561,7 @@ export default function SettingsPage({
               display: 'flex',
               alignItems: 'center',
               gap: '8px',
-              padding: '10px 22px',
+              padding: '10px 16px',
               borderRadius: '9999px',
               fontSize: '13px',
               fontWeight: activeSection === 'database' ? '800' : '600',
@@ -583,7 +585,7 @@ export default function SettingsPage({
               display: 'flex',
               alignItems: 'center',
               gap: '8px',
-              padding: '10px 22px',
+              padding: '10px 16px',
               borderRadius: '9999px',
               fontSize: '13px',
               fontWeight: activeSection === 'logs' ? '800' : '600',
@@ -598,6 +600,32 @@ export default function SettingsPage({
             <Activity size={15} color={activeSection === 'logs' ? '#ffffff' : '#64748b'} />
             <span>Activity Logs</span>
           </button>
+
+          {/* TAB 6: EMAIL SETTINGS (ADMIN ONLY, ONE-TIME SETUP) */}
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => setActiveSection('email')}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                padding: '10px 16px',
+                borderRadius: '9999px',
+                fontSize: '13px',
+                fontWeight: activeSection === 'email' ? '800' : '600',
+                backgroundColor: activeSection === 'email' ? '#6c56db' : 'transparent',
+                color: activeSection === 'email' ? '#ffffff' : '#64748b',
+                border: 'none',
+                cursor: 'pointer',
+                boxShadow: activeSection === 'email' ? '0 4px 14px rgba(108, 86, 219, 0.3)' : 'none',
+                transition: 'all 0.15s ease'
+              }}
+            >
+              <Mail size={15} color={activeSection === 'email' ? '#ffffff' : '#64748b'} />
+              <span>Email Settings</span>
+            </button>
+          )}
         </div>
 
         {/* Quick status pill stamp */}
@@ -1292,6 +1320,13 @@ export default function SettingsPage({
           ========================================================================= */}
       {activeSection === 'logs' && (
         <ActivityLogsPanel users={users} />
+      )}
+
+      {/* =========================================================================
+          SECTION 6: ADMIN-ONLY EMAIL SETTINGS (ONE-TIME DB SETUP)
+          ========================================================================= */}
+      {activeSection === 'email' && isAdmin && (
+        <EmailSettingsPanel currentUser={currentUser} />
       )}
 
     </div>
