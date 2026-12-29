@@ -489,6 +489,17 @@ export default function TransportFeedbackFormPage() {
 
     setSubmitting(true);
     try {
+      const asLegacyStr = (v) => {
+        if (v === undefined || v === null) return '';
+        if (Array.isArray(v)) return v.join(', ');
+        return String(v);
+      };
+      const parsedOverall = Number(answers.rating_overall);
+      const safeOverall =
+        Number.isFinite(parsedOverall) && parsedOverall >= 1 && parsedOverall <= 5
+          ? Math.round(parsedOverall)
+          : null;
+
       const payload = {
         submission_type: form.submission_type,
         fleet: form.fleet,
@@ -499,13 +510,13 @@ export default function TransportFeedbackFormPage() {
         email: form.email.trim(),
         student_name: form.student_name.trim(),
         roll_no: form.roll_no.trim(),
-        q_on_time: answers.q_on_time || '',
-        q_safe_driving: answers.q_safe_driving || '',
-        q_polite_staff: answers.q_polite_staff || '',
-        q_sufficient_seats: answers.q_sufficient_seats || '',
-        q_changes_communicated: answers.q_changes_communicated || '',
-        rating_overall: answers.rating_overall ? Number(answers.rating_overall) : null,
-        comments: answers.comments || '',
+        q_on_time: asLegacyStr(answers.q_on_time),
+        q_safe_driving: asLegacyStr(answers.q_safe_driving),
+        q_polite_staff: asLegacyStr(answers.q_polite_staff),
+        q_sufficient_seats: asLegacyStr(answers.q_sufficient_seats),
+        q_changes_communicated: asLegacyStr(answers.q_changes_communicated),
+        rating_overall: safeOverall,
+        comments: asLegacyStr(answers.comments),
         custom_answers: answers
       };
 
@@ -516,7 +527,10 @@ export default function TransportFeedbackFormPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(data.detail || 'Could not submit feedback. Please try again.');
+        const msg = Array.isArray(data.detail)
+          ? data.detail.map((d) => d?.msg || String(d)).join('; ')
+          : (typeof data.detail === 'string' && data.detail ? data.detail : 'Could not submit feedback. Please try again.');
+        throw new Error(msg);
       }
       setSubmittedInfo({
         ticket_ref: data.ticket_ref || 'TFB-SUBMITTED',
