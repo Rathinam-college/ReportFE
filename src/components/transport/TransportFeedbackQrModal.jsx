@@ -372,11 +372,11 @@ export default function TransportFeedbackQrModal({
               fontSize: '12px', fontWeight: '800', color: '#14245C'
             }}>
               <span>LIVE PRINT PREVIEW (300 DPI)</span>
-              <span style={{ color: '#64748B', fontWeight: '700' }}>4 × 5.6 in</span>
+              <span style={{ color: '#64748B', fontWeight: '700' }}>4 × 5.1 in</span>
             </div>
 
             <div style={{
-              width: '100%', maxWidth: '330px', aspectRatio: '1200 / 1680',
+              width: '100%', maxWidth: '330px', aspectRatio: '1200 / 1540',
               borderRadius: '14px', overflow: 'hidden', backgroundColor: '#F8FAFC',
               border: '1px solid #D5DCEE', boxShadow: '0 10px 30px rgba(20, 36, 92, 0.14)',
               display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative'
