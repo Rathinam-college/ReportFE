@@ -37,6 +37,16 @@ const isLowAnswer = (val) => {
   return Number.isFinite(num) && num > 0 && num <= 2;
 };
 
+const isNonYesAnswer = (val) => {
+  if (val === undefined || val === null || val === '') return false;
+  return String(val).trim().toLowerCase() !== 'yes';
+};
+
+const isOverallLowStar = (val) => {
+  const n = Number(val);
+  return Number.isFinite(n) && n >= 1 && n <= 3;
+};
+
 const STAR_LABELS = {
   1: 'Very Dissatisfied',
   2: 'Dissatisfied',
@@ -591,6 +601,9 @@ export default function TransportFeedbackFormPage() {
   const [safeDrivingRemark, setSafeDrivingRemark] = useState('');
   const [onTimeIssue, setOnTimeIssue] = useState('');
   const [onTimeRemark, setOnTimeRemark] = useState('');
+  const [seatsRemark, setSeatsRemark] = useState('');
+  const [changesRemark, setChangesRemark] = useState('');
+  const [overallRatingRemark, setOverallRatingRemark] = useState('');
   const [damageType, setDamageType] = useState('No');
   const [damageRemark, setDamageRemark] = useState('');
   const [damageImageUrl, setDamageImageUrl] = useState('');
@@ -966,6 +979,18 @@ export default function TransportFeedbackFormPage() {
       setErrorMsg('Please select the delay / punctuality issue type (under "Does the bus arrive and leave on time...").');
       return;
     }
+    if (isNonYesAnswer(answers.q_sufficient_seats) && !seatsRemark.trim()) {
+      setErrorMsg('Please enter the reason for your seating space answer (Question 4).');
+      return;
+    }
+    if (isNonYesAnswer(answers.q_changes_communicated) && !changesRemark.trim()) {
+      setErrorMsg('Please enter the reason for your route / schedule change communication answer (Question 5).');
+      return;
+    }
+    if (isOverallLowStar(answers.rating_overall) && !overallRatingRemark.trim()) {
+      setErrorMsg(`Please enter the reason for your ${answers.rating_overall}-star overall satisfaction rating (Question 6).`);
+      return;
+    }
     if (damageType !== 'No' && !damageRemark.trim()) {
       setErrorMsg('Please enter a remark describing the vehicle damage.');
       return;
@@ -991,6 +1016,23 @@ export default function TransportFeedbackFormPage() {
           ? Math.round(parsedOverall)
           : null;
 
+      const mergedAnswers = { ...answers };
+      if (isNonYesAnswer(answers.q_sufficient_seats)) {
+        mergedAnswers.seats_remark = seatsRemark.trim();
+      } else {
+        delete mergedAnswers.seats_remark;
+      }
+      if (isNonYesAnswer(answers.q_changes_communicated)) {
+        mergedAnswers.changes_remark = changesRemark.trim();
+      } else {
+        delete mergedAnswers.changes_remark;
+      }
+      if (isOverallLowStar(answers.rating_overall)) {
+        mergedAnswers.overall_rating_remark = overallRatingRemark.trim();
+      } else {
+        delete mergedAnswers.overall_rating_remark;
+      }
+
       const payload = {
         submission_type: form.submission_type,
         fleet: form.fleet,
@@ -1008,7 +1050,7 @@ export default function TransportFeedbackFormPage() {
         q_changes_communicated: asLegacyStr(answers.q_changes_communicated),
         rating_overall: safeOverall,
         comments: asLegacyStr(answers.comments),
-        custom_answers: answers,
+        custom_answers: mergedAnswers,
         safe_driving_issue: isLowAnswer(answers.q_safe_driving) ? safeDrivingIssue : '',
         safe_driving_remark: isLowAnswer(answers.q_safe_driving) ? safeDrivingRemark.trim() : '',
         on_time_issue: isLowAnswer(answers.q_on_time) ? onTimeIssue : '',
@@ -1070,6 +1112,9 @@ export default function TransportFeedbackFormPage() {
     setSafeDrivingRemark('');
     setOnTimeIssue('');
     setOnTimeRemark('');
+    setSeatsRemark('');
+    setChangesRemark('');
+    setOverallRatingRemark('');
     setDamageType('No');
     setDamageRemark('');
     clearDamageImage();
@@ -1596,6 +1641,22 @@ export default function TransportFeedbackFormPage() {
                         ) : null;
                         const isSafeLow = q.question_key === 'q_safe_driving' && isLowAnswer(answers.q_safe_driving);
                         const isOnTimeLow = q.question_key === 'q_on_time' && isLowAnswer(answers.q_on_time);
+                        const isSeatsReason = q.question_key === 'q_sufficient_seats' && isNonYesAnswer(answers.q_sufficient_seats);
+                        const isChangesReason = q.question_key === 'q_changes_communicated' && isNonYesAnswer(answers.q_changes_communicated);
+                        const isOverallReason = q.question_key === 'rating_overall' && isOverallLowStar(answers.rating_overall);
+
+                        const reasonTone = (val, isStar = false) => {
+                          if (isStar) {
+                            return Number(val) <= 2
+                              ? { bg: '#FEF2F2', border: '#FCA5A5', color: '#991B1B' }
+                              : { bg: '#FFFBEB', border: '#FCD34D', color: '#92400E' };
+                          }
+                          const low = String(val || '').trim().toLowerCase();
+                          if (low === 'no') return { bg: '#FEF2F2', border: '#FCA5A5', color: '#991B1B' };
+                          if (low === 'no changes') return { bg: '#EAF0FF', border: '#93C5FD', color: '#1E3A8A' };
+                          return { bg: '#FFFBEB', border: '#FCD34D', color: '#92400E' };
+                        };
+
                         const conditionalFollowUp = isSafeLow ? (
                           <div style={{
                             marginTop: '4px', padding: '12px 13px', borderRadius: '11px',
@@ -1670,7 +1731,94 @@ export default function TransportFeedbackFormPage() {
                               style={{ minHeight: '68px', resize: 'vertical', borderColor: '#FCD34D', backgroundColor: '#FFFFFF' }}
                             />
                           </div>
-                        ) : null;
+                        ) : isSeatsReason ? (() => {
+                          const rt = reasonTone(answers.q_sufficient_seats);
+                          return (
+                            <div style={{
+                              marginTop: '4px', padding: '12px 13px', borderRadius: '11px',
+                              backgroundColor: rt.bg, border: `1.5px solid ${rt.border}`,
+                              display: 'flex', flexDirection: 'column', gap: '8px'
+                            }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: '800', color: rt.color }}>
+                                <AlertTriangle size={14} />
+                                <span>Please type the reason (selected: {answers.q_sufficient_seats}) *</span>
+                              </div>
+                              <textarea
+                                id="tfb-seats-remark"
+                                rows={2}
+                                required
+                                autoFocus
+                                maxLength={1000}
+                                className="tfb-input"
+                                placeholder="Tell us why seating space was not sufficient (e.g. overcrowded route, standing passengers, timing)..."
+                                value={seatsRemark}
+                                onChange={(e) => {
+                                  if (errorMsg) setErrorMsg('');
+                                  setSeatsRemark(e.target.value);
+                                }}
+                                style={{ minHeight: '68px', resize: 'vertical', borderColor: rt.border, backgroundColor: '#FFFFFF' }}
+                              />
+                            </div>
+                          );
+                        })() : isChangesReason ? (() => {
+                          const rt = reasonTone(answers.q_changes_communicated);
+                          return (
+                            <div style={{
+                              marginTop: '4px', padding: '12px 13px', borderRadius: '11px',
+                              backgroundColor: rt.bg, border: `1.5px solid ${rt.border}`,
+                              display: 'flex', flexDirection: 'column', gap: '8px'
+                            }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: '800', color: rt.color }}>
+                                <AlertTriangle size={14} />
+                                <span>Please type the reason (selected: {answers.q_changes_communicated}) *</span>
+                              </div>
+                              <textarea
+                                id="tfb-changes-remark"
+                                rows={2}
+                                required
+                                autoFocus
+                                maxLength={1000}
+                                className="tfb-input"
+                                placeholder="Tell us what route / schedule change was not communicated clearly or in advance..."
+                                value={changesRemark}
+                                onChange={(e) => {
+                                  if (errorMsg) setErrorMsg('');
+                                  setChangesRemark(e.target.value);
+                                }}
+                                style={{ minHeight: '68px', resize: 'vertical', borderColor: rt.border, backgroundColor: '#FFFFFF' }}
+                              />
+                            </div>
+                          );
+                        })() : isOverallReason ? (() => {
+                          const rt = reasonTone(answers.rating_overall, true);
+                          return (
+                            <div style={{
+                              marginTop: '4px', padding: '12px 13px', borderRadius: '11px',
+                              backgroundColor: rt.bg, border: `1.5px solid ${rt.border}`,
+                              display: 'flex', flexDirection: 'column', gap: '8px'
+                            }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: '800', color: rt.color }}>
+                                <AlertTriangle size={14} />
+                                <span>Please tell us the reason for your {answers.rating_overall}-star rating *</span>
+                              </div>
+                              <textarea
+                                id="tfb-overall-rating-remark"
+                                rows={2}
+                                required
+                                autoFocus
+                                maxLength={1000}
+                                className="tfb-input"
+                                placeholder="Share why you gave this rating so we can improve your transport experience..."
+                                value={overallRatingRemark}
+                                onChange={(e) => {
+                                  if (errorMsg) setErrorMsg('');
+                                  setOverallRatingRemark(e.target.value);
+                                }}
+                                style={{ minHeight: '68px', resize: 'vertical', borderColor: rt.border, backgroundColor: '#FFFFFF' }}
+                              />
+                            </div>
+                          );
+                        })() : null;
                         return (
                           <DynamicQuestionField
                             key={q.question_key}
@@ -1687,6 +1835,15 @@ export default function TransportFeedbackFormPage() {
                               if (q.question_key === 'q_on_time' && !isLowAnswer(val)) {
                                 setOnTimeIssue('');
                                 setOnTimeRemark('');
+                              }
+                              if (q.question_key === 'q_sufficient_seats' && !isNonYesAnswer(val)) {
+                                setSeatsRemark('');
+                              }
+                              if (q.question_key === 'q_changes_communicated' && !isNonYesAnswer(val)) {
+                                setChangesRemark('');
+                              }
+                              if (q.question_key === 'rating_overall' && !isOverallLowStar(val)) {
+                                setOverallRatingRemark('');
                               }
                             }}
                             extraBeforeInput={subTypeSelector}

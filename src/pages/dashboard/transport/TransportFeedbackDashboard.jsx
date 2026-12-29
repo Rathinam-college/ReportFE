@@ -464,6 +464,12 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
     if (row.safe_driving_issue || ca.safe_driving_issue || row.safe_driving_remark || ca.safe_driving_remark) {
       nextExpanded.q_safe_driving = true;
     }
+    if (ca.seats_remark) {
+      nextExpanded.q_sufficient_seats = true;
+    }
+    if (ca.changes_remark) {
+      nextExpanded.q_changes_communicated = true;
+    }
     setExpandedQs(nextExpanded);
   };
 
@@ -1265,7 +1271,7 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
                             display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden'
                           }}
                         >
-                          {r.comments || (!r.on_time_remark && !r.safe_driving_remark && !r.vehicle_damage_remark ? 'No remarks typed' : '')}
+                          {r.comments || (!r.on_time_remark && !r.safe_driving_remark && !r.vehicle_damage_remark && !r.custom_answers?.seats_remark && !r.custom_answers?.changes_remark && !r.custom_answers?.overall_rating_remark ? 'No remarks typed' : '')}
                         </div>
                         {r.on_time_remark && (
                           <div style={{ fontSize: '11px', color: '#92400E', marginTop: '3px', lineHeight: 1.3 }}>
@@ -1275,6 +1281,21 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
                         {r.safe_driving_remark && (
                           <div style={{ fontSize: '11px', color: '#991B1B', marginTop: '3px', lineHeight: 1.3 }}>
                             <strong>Safety:</strong> {r.safe_driving_remark}
+                          </div>
+                        )}
+                        {r.custom_answers?.seats_remark && (
+                          <div style={{ fontSize: '11px', color: '#92400E', marginTop: '3px', lineHeight: 1.3 }}>
+                            <strong>Seats:</strong> {r.custom_answers.seats_remark}
+                          </div>
+                        )}
+                        {r.custom_answers?.changes_remark && (
+                          <div style={{ fontSize: '11px', color: '#3730A3', marginTop: '3px', lineHeight: 1.3 }}>
+                            <strong>Route info:</strong> {r.custom_answers.changes_remark}
+                          </div>
+                        )}
+                        {r.custom_answers?.overall_rating_remark && (
+                          <div style={{ fontSize: '11px', color: '#991B1B', marginTop: '3px', lineHeight: 1.3 }}>
+                            <strong>Rating:</strong> {r.custom_answers.overall_rating_remark}
                           </div>
                         )}
                         {r.vehicle_damage_remark && (
@@ -1560,28 +1581,42 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
                     background: 'linear-gradient(135deg, #FFFBEB 0%, #FEF3C7 100%)',
                     borderRadius: '14px', border: '1.5px solid #FCD34D',
                     padding: '13px 16px',
-                    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px'
+                    display: 'flex', flexDirection: 'column', gap: '8px'
                   }}>
-                    <div>
-                      <div style={{ fontSize: '11px', fontWeight: '900', color: '#92400E', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                        Overall Satisfaction
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
+                      <div>
+                        <div style={{ fontSize: '11px', fontWeight: '900', color: '#92400E', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                          Overall Satisfaction
+                        </div>
+                        <div style={{ fontSize: '12px', color: '#78350F', fontWeight: '600', marginTop: '1px' }}>
+                          {selectedRow.feedback_type || 'Feedback'}
+                        </div>
                       </div>
-                      <div style={{ fontSize: '12px', color: '#78350F', fontWeight: '600', marginTop: '1px' }}>
-                        {selectedRow.feedback_type || 'Feedback'}
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                        {selectedRow.rating_overall ? (
+                          <>
+                            <StarDots value={selectedRow.rating_overall} size={17} />
+                            <span style={{ fontSize: '20px', fontWeight: '900', color: '#14245C' }}>
+                              {selectedRow.rating_overall}<span style={{ fontSize: '13px', color: '#64748B' }}>/5</span>
+                            </span>
+                          </>
+                        ) : (
+                          <span style={{ color: '#94A3B8', fontWeight: '700' }}>—</span>
+                        )}
                       </div>
                     </div>
-                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-                      {selectedRow.rating_overall ? (
-                        <>
-                          <StarDots value={selectedRow.rating_overall} size={17} />
-                          <span style={{ fontSize: '20px', fontWeight: '900', color: '#14245C' }}>
-                            {selectedRow.rating_overall}<span style={{ fontSize: '13px', color: '#64748B' }}>/5</span>
-                          </span>
-                        </>
-                      ) : (
-                        <span style={{ color: '#94A3B8', fontWeight: '700' }}>—</span>
-                      )}
-                    </div>
+                    {ca.overall_rating_remark && (
+                      <div style={{
+                        padding: '8px 11px', borderRadius: '9px',
+                        backgroundColor: '#FFFFFF', border: '1px solid #FCA5A5', borderLeft: '4px solid #DC2626',
+                        fontSize: '12.5px', color: '#0F172A', lineHeight: 1.45, whiteSpace: 'pre-wrap'
+                      }}>
+                        <div style={{ fontSize: '10.5px', fontWeight: '900', color: '#991B1B', textTransform: 'uppercase', marginBottom: '2px' }}>
+                          Reason for {selectedRow.rating_overall}-Star Rating
+                        </div>
+                        {ca.overall_rating_remark}
+                      </div>
+                    )}
                   </div>
 
                   {/* Card 3: Suggestions */}
@@ -1651,13 +1686,24 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
                       const ansVal = ca[qk] ?? selectedRow[qk];
                       const low = isLowRating(ansVal);
                       const issueText = qk === 'q_on_time' ? otIssue : (qk === 'q_safe_driving' ? sdIssue : '');
-                      const remarkText = qk === 'q_on_time' ? otRemark : (qk === 'q_safe_driving' ? sdRemark : '');
+                      const remarkText = qk === 'q_on_time'
+                        ? otRemark
+                        : qk === 'q_safe_driving'
+                          ? sdRemark
+                          : qk === 'q_sufficient_seats'
+                            ? (ca.seats_remark || '')
+                            : qk === 'q_changes_communicated'
+                              ? (ca.changes_remark || '')
+                              : '';
                       const hasRemarkPanel = Boolean(low || issueText || remarkText);
                       const isExpanded = Boolean(expandedQs[qk]);
                       const isSafetyTone = qk === 'q_safe_driving';
+                      const isChangesTone = qk === 'q_changes_communicated' && !low;
                       const tone = isSafetyTone
                         ? { bg: '#FEF2F2', border: '#FCA5A5', accent: '#DC2626', text: '#991B1B' }
-                        : { bg: '#FFFBEB', border: '#FCD34D', accent: '#D97706', text: '#92400E' };
+                        : isChangesTone
+                          ? { bg: '#EEF2FF', border: '#A5B4FC', accent: '#4F46E5', text: '#3730A3' }
+                          : { bg: '#FFFBEB', border: '#FCD34D', accent: '#D97706', text: '#92400E' };
 
                       return (
                         <div
@@ -1728,7 +1774,11 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
                                 <span style={{ fontSize: '10.5px', fontWeight: '900', color: tone.text, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                                   {issueText
                                     ? `${isSafetyTone ? 'Safety / Driving Issue' : 'Delay / Punctuality Issue'}: ${issueText}`
-                                    : 'Low Rating Remark'}
+                                    : qk === 'q_sufficient_seats'
+                                      ? 'Seating Space Reason'
+                                      : qk === 'q_changes_communicated'
+                                        ? 'Route / Schedule Change Reason'
+                                        : 'Low Rating Remark'}
                                 </span>
                               </div>
                               <div style={{
