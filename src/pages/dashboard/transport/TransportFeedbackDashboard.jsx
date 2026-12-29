@@ -870,7 +870,10 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
                 {(masterQuestions.length > 0
-                  ? masterQuestions.filter((q) => q.question_key !== 'comments' && q.question_key !== 'rating_overall')
+                  ? masterQuestions.filter((q) => {
+                      const k = String(q.question_key || '');
+                      return !k.startsWith('sys_') && k !== 'comments' && k !== 'rating_overall';
+                    })
                   : QUESTION_LABELS.map(([qk, qlbl]) => ({ question_key: qk, question_text: qlbl, question_type: 'multiple_choice' }))
                 ).map((q, idx) => {
                   const ansVal = selectedRow.custom_answers?.[q.question_key] ?? selectedRow[q.question_key];
@@ -883,7 +886,7 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
                         </span>
                       ) : Array.isArray(ansVal) ? (
                         <span style={{ fontSize: '11.5px', fontWeight: '700', color: '#14245C' }}>{ansVal.join(', ') || '—'}</span>
-                      ) : q.question_type === 'short_answer' || q.question_type === 'paragraph' ? (
+                      ) : q.question_type === 'short_answer' || q.question_type === 'paragraph' || q.question_type === 'email' || q.question_type === 'date' ? (
                         <span style={{ fontSize: '12px', fontWeight: '600', color: '#0F172A', maxWidth: '240px', textAlign: 'right' }}>{ansVal || '—'}</span>
                       ) : (
                         <AnswerPill val={ansVal} />

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
-  Bus, Plus, Trash2, Edit3, Save, RefreshCw, ArrowUp, ArrowDown,
+  Bus, User, Mail, Calendar, Lock, Plus, Trash2, Edit3, Save, RefreshCw, ArrowUp, ArrowDown,
   ExternalLink, CheckCircle2, AlertCircle, X, Search, MapPin, Copy,
   ListChecks, ChevronDownSquare, CheckSquare, Star, AlignLeft, Type, Eye, EyeOff, QrCode
 } from 'lucide-react';
@@ -13,10 +13,52 @@ const QUESTION_TYPE_META = [
   { id: 'checkboxes', label: 'Checkboxes', Icon: CheckSquare, hasOptions: true },
   { id: 'star_rating', label: 'Star Rating (1–5★)', Icon: Star, hasOptions: false },
   { id: 'short_answer', label: 'Short Answer', Icon: Type, hasOptions: false },
-  { id: 'paragraph', label: 'Paragraph', Icon: AlignLeft, hasOptions: false }
+  { id: 'paragraph', label: 'Paragraph', Icon: AlignLeft, hasOptions: false },
+  { id: 'email', label: 'Email', Icon: Mail, hasOptions: false },
+  { id: 'date', label: 'Date', Icon: Calendar, hasOptions: false }
+];
+
+const DYNAMIC_SYS_DROPDOWNS = new Set(['sys_fleet', 'sys_vehicle_no', 'sys_boarding_point']);
+const CORE_LOCKED_KEYS = new Set(['sys_fleet', 'sys_vehicle_no', 'sys_email', 'sys_student_name', 'sys_roll_no']);
+
+const SECTION_META = [
+  {
+    id: 'bus',
+    label: '1. Bus Details',
+    title: 'Section 1: Bus Details Fields',
+    subtitle: 'Edit labels, required rules, order, or add custom bus fields (e.g. Shift, Pick-up Zone). Core dropdown options come from the Fleets & Buses table below.',
+    accent: '#E85E1A',
+    Icon: Bus,
+    addLabel: 'Add Bus Field (Dropdown / Short Answer / Date / Multiple Choice / Checkbox)',
+    defaultType: 'dropdown',
+    defaultOptions: ['Morning', 'Evening']
+  },
+  {
+    id: 'student',
+    label: '2. Student Details',
+    title: 'Section 2: Student Details Fields',
+    subtitle: 'Edit labels, placeholders, order, or add extra student fields (e.g. Department, Year, Phone, Hostel / Day Scholar).',
+    accent: '#009EDB',
+    Icon: User,
+    addLabel: 'Add Student Field (Short Answer / Dropdown / Email / Multiple Choice / Checkbox)',
+    defaultType: 'short_answer',
+    defaultOptions: []
+  },
+  {
+    id: 'feedback',
+    label: '3. Your Feedback',
+    title: 'Section 3: Feedback Questions',
+    subtitle: 'Add, edit, hide, reorder, or change the answer type of any feedback question shown to students on the final step.',
+    accent: '#74236C',
+    Icon: ListChecks,
+    addLabel: 'Add Feedback Question (Dropdown / Star / Short Answer / Multiple Choice / Checkbox)',
+    defaultType: 'multiple_choice',
+    defaultOptions: ['Yes', 'Sometimes', 'No']
+  }
 ];
 
 const getTypeMeta = (t) => QUESTION_TYPE_META.find((m) => m.id === t) || QUESTION_TYPE_META[0];
+const getSectionMeta = (s) => SECTION_META.find((m) => m.id === s) || SECTION_META[2];
 
 const inputStyle = {
   width: '100%',
@@ -66,7 +108,7 @@ function TogglePill({ active, onLabel, offLabel, onClick, activeColor = '#14245C
 }
 
 export default function TransportFeedbackMasterManager() {
-  const [activeTab, setActiveTab] = useState('questions'); // 'questions' | 'buses'
+  const [activeTab, setActiveTab] = useState('bus'); // 'bus' | 'student' | 'feedback'
   const [fleets, setFleets] = useState([]);
   const [buses, setBuses] = useState([]);
   const [questions, setQuestions] = useState([]);
@@ -308,7 +350,29 @@ export default function TransportFeedbackMasterManager() {
     });
   }, [buses, busFleetFilter, busSearch]);
 
-  // ---------------- QUESTIONS BUILDER (GOOGLE FORMS STYLE) ----------------
+  // ---------------- QUESTIONS BUILDER (3 SECTIONS, GOOGLE FORMS STYLE) ----------------
+  const busFields = useMemo(
+    () => questions.filter((q) => (q.section || 'feedback') === 'bus'),
+    [questions]
+  );
+  const studentFields = useMemo(
+    () => questions.filter((q) => (q.section || 'feedback') === 'student'),
+    [questions]
+  );
+  const feedbackQuestions = useMemo(
+    () => questions.filter((q) => (q.section || 'feedback') === 'feedback'),
+    [questions]
+  );
+
+  const sectionLists = {
+    bus: busFields,
+    student: studentFields,
+    feedback: feedbackQuestions
+  };
+
+  const activeSectionList = sectionLists[activeTab] || feedbackQuestions;
+  const activeSectionMeta = getSectionMeta(activeTab);
+
   const patchQuestionLocal = (id, patch) => {
     setQuestions((prev) =>
       prev.map((q) => (q.id === id ? { ...q, ...patch, _dirty: true } : q))
@@ -317,15 +381,19 @@ export default function TransportFeedbackMasterManager() {
 
   const handleSaveQuestion = async (q) => {
     if (!q.question_text.trim()) {
-      flash('error', 'Question text cannot be empty');
+      flash('error', 'Field / question label cannot be empty');
       return;
     }
+    const qKey = q.question_key || '';
+    const isDynamicDropdown = DYNAMIC_SYS_DROPDOWNS.has(qKey);
+    const isCoreLocked = CORE_LOCKED_KEYS.has(qKey);
     const meta = getTypeMeta(q.question_type);
     const cleanOpts = (q.options || []).map((o) => String(o || '').trim()).filter(Boolean);
-    if (meta.hasOptions && cleanOpts.length === 0) {
-      flash('error', 'Add at least one option for choice/dropdown questions');
+    if (meta.hasOptions && !isDynamicDropdown && cleanOpts.length === 0) {
+      flash('error', 'Add at least one option for choice/dropdown fields');
       return;
     }
+    const section = q.section || 'feedback';
     setSavingQId(q.id);
     try {
       const res = await fetch(`/api/transport/feedback/master/questions/${q.id}`, {
@@ -334,17 +402,31 @@ export default function TransportFeedbackMasterManager() {
         body: JSON.stringify({
           question_text: q.question_text.trim(),
           question_type: q.question_type,
-          options: meta.hasOptions ? cleanOpts : [],
+          options: meta.hasOptions && !isDynamicDropdown ? cleanOpts : [],
           placeholder: q.placeholder || '',
-          is_required: Boolean(q.is_required),
-          is_active: q.is_active !== false,
-          display_order: q.display_order
+          is_required: isCoreLocked ? true : Boolean(q.is_required),
+          is_active: isCoreLocked ? true : q.is_active !== false,
+          display_order: q.display_order,
+          section
         })
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.detail || 'Save failed');
-      setQuestions((prev) => prev.map((x) => (x.id === q.id ? { ...q, options: meta.hasOptions ? cleanOpts : [], _dirty: false } : x)));
-      flash('success', 'Question saved & live on student form!');
+      setQuestions((prev) =>
+        prev.map((x) =>
+          x.id === q.id
+            ? {
+                ...q,
+                section,
+                options: meta.hasOptions && !isDynamicDropdown ? cleanOpts : [],
+                is_required: isCoreLocked ? true : Boolean(q.is_required),
+                is_active: isCoreLocked ? true : q.is_active !== false,
+                _dirty: false
+              }
+            : x
+        )
+      );
+      flash('success', 'Saved & live on student form!');
     } catch (err) {
       flash('error', err.message);
     } finally {
@@ -354,9 +436,10 @@ export default function TransportFeedbackMasterManager() {
 
   const handleCreateNewQuestion = async (draft) => {
     if (!draft.question_text.trim()) {
-      flash('error', 'Enter a question first');
+      flash('error', 'Enter a label or question first');
       return;
     }
+    const targetSection = draft.section || activeTab || 'feedback';
     const meta = getTypeMeta(draft.question_type);
     const cleanOpts = (draft.options || []).map((o) => String(o || '').trim()).filter(Boolean);
     if (meta.hasOptions && cleanOpts.length === 0) {
@@ -374,14 +457,15 @@ export default function TransportFeedbackMasterManager() {
           options: meta.hasOptions ? cleanOpts : [],
           placeholder: draft.placeholder || '',
           is_required: Boolean(draft.is_required),
-          is_active: true
+          is_active: true,
+          section: targetSection
         })
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.detail || 'Could not create question');
+      if (!res.ok) throw new Error(data.detail || 'Could not create field');
       setNewQuestionDraft(null);
       await loadAll();
-      flash('success', 'New question added & live on student form!');
+      flash('success', `Added to ${getSectionMeta(targetSection).label} & live on student form!`);
     } catch (err) {
       flash('error', err.message);
     } finally {
@@ -390,42 +474,53 @@ export default function TransportFeedbackMasterManager() {
   };
 
   const handleDuplicateQuestion = async (q) => {
+    const isDynamic = DYNAMIC_SYS_DROPDOWNS.has(q.question_key || '');
+    const nextType = isDynamic ? 'dropdown' : q.question_type;
+    const nextOpts = isDynamic ? ['Option 1', 'Option 2'] : [...(q.options || [])];
     await handleCreateNewQuestion({
       question_text: `${q.question_text} (Copy)`,
-      question_type: q.question_type,
-      options: [...(q.options || [])],
+      question_type: nextType,
+      options: nextOpts,
       placeholder: q.placeholder || '',
-      is_required: q.is_required
+      is_required: false,
+      section: q.section || activeTab || 'feedback'
     });
   };
 
   const handleDeleteQuestion = async (q) => {
-    if (!window.confirm(`Delete question "${q.question_text}" from the form? Existing saved answers remain safe in database.`)) return;
+    if (CORE_LOCKED_KEYS.has(q.question_key || '')) {
+      flash('error', 'Core required fields cannot be deleted (you can edit their label).');
+      return;
+    }
+    if (!window.confirm(`Delete "${q.question_text}" from the form? Existing saved answers remain safe in database.`)) return;
     try {
       const res = await fetch(`/api/transport/feedback/master/questions/${q.id}`, { method: 'DELETE' });
-      if (!res.ok) throw new Error('Delete failed');
-      flash('success', 'Question deleted');
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || 'Delete failed');
+      flash('success', 'Deleted from form');
       await loadAll();
     } catch (err) {
       flash('error', err.message);
     }
   };
 
-  const handleMoveQuestion = async (idx, dir) => {
+  const handleMoveQuestion = async (secId, idx, dir) => {
+    const secList = sectionLists[secId] || [];
     const targetIdx = idx + dir;
-    if (targetIdx < 0 || targetIdx >= questions.length) return;
-    const next = [...questions];
-    const [moved] = next.splice(idx, 1);
-    next.splice(targetIdx, 0, moved);
-    setQuestions(next);
+    if (targetIdx < 0 || targetIdx >= secList.length) return;
+    const reorderedSec = [...secList];
+    const [moved] = reorderedSec.splice(idx, 1);
+    reorderedSec.splice(targetIdx, 0, moved);
+    const otherRows = questions.filter((q) => (q.section || 'feedback') !== secId);
+    setQuestions([...otherRows, ...reorderedSec]);
     try {
       const res = await fetch('/api/transport/feedback/master/questions/reorder', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ordered_ids: next.map((x) => x.id) })
+        body: JSON.stringify({ ordered_ids: reorderedSec.map((x) => x.id) })
       });
       if (!res.ok) throw new Error('Reorder failed');
-      flash('success', 'Question order updated!');
+      flash('success', 'Order updated!');
     } catch (err) {
       flash('error', err.message);
       loadAll();
@@ -536,101 +631,272 @@ export default function TransportFeedbackMasterManager() {
         </div>
       </div>
 
-      {/* Sub-Tabs */}
+      {/* 3 Section Sub-Tabs */}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-        <button
-          type="button"
-          onClick={() => setActiveTab('questions')}
-          style={{
-            minHeight: '42px', padding: '8px 20px', borderRadius: '9999px',
-            border: activeTab === 'questions' ? '1.5px solid #14245C' : '1px solid #CBD5E1',
-            backgroundColor: activeTab === 'questions' ? '#14245C' : '#ffffff',
-            color: activeTab === 'questions' ? '#F5A524' : '#475569',
-            fontSize: '13px', fontWeight: '800', cursor: 'pointer',
-            display: 'inline-flex', alignItems: 'center', gap: '7px'
-          }}
-        >
-          <ListChecks size={15} /> Form Questions ({questions.length})
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('buses')}
-          style={{
-            minHeight: '42px', padding: '8px 20px', borderRadius: '9999px',
-            border: activeTab === 'buses' ? '1.5px solid #14245C' : '1px solid #CBD5E1',
-            backgroundColor: activeTab === 'buses' ? '#14245C' : '#ffffff',
-            color: activeTab === 'buses' ? '#F5A524' : '#475569',
-            fontSize: '13px', fontWeight: '800', cursor: 'pointer',
-            display: 'inline-flex', alignItems: 'center', gap: '7px'
-          }}
-        >
-          <Bus size={15} /> Fleets, Buses, Routes &amp; Stops ({buses.length})
-        </button>
+        {SECTION_META.map((sec) => {
+          const SecIcon = sec.Icon;
+          const active = activeTab === sec.id;
+          const count = (sectionLists[sec.id] || []).length;
+          return (
+            <button
+              key={sec.id}
+              type="button"
+              onClick={() => {
+                setActiveTab(sec.id);
+                setNewQuestionDraft(null);
+              }}
+              style={{
+                minHeight: '42px', padding: '8px 18px', borderRadius: '9999px',
+                border: active ? `1.5px solid ${sec.accent}` : '1px solid #CBD5E1',
+                backgroundColor: active ? '#14245C' : '#ffffff',
+                color: active ? '#F5A524' : '#334155',
+                fontSize: '13px', fontWeight: '800', cursor: 'pointer',
+                display: 'inline-flex', alignItems: 'center', gap: '7px',
+                boxShadow: active ? '0 4px 12px rgba(20, 36, 92, 0.14)' : 'none'
+              }}
+            >
+              <SecIcon size={15} /> {sec.label} ({count}{sec.id === 'bus' ? ` · ${buses.length} buses` : ''})
+            </button>
+          );
+        })}
       </div>
 
       {loading ? (
         <div style={{ padding: '48px', textAlign: 'center', color: '#64748B', fontWeight: '600', backgroundColor: '#ffffff', borderRadius: '16px', border: '1px solid #E1E6F2' }}>
           Loading master configuration from database...
         </div>
-      ) : activeTab === 'questions' ? (
-        /* ==================== GOOGLE FORMS QUESTION BUILDER ==================== */
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', maxWidth: '880px' }}>
-          {questions.map((q, idx) => {
-            const meta = getTypeMeta(q.question_type);
-            return (
-              <div
-                key={q.id}
-                style={{
-                  backgroundColor: '#ffffff',
-                  borderRadius: '16px',
-                  border: q._dirty ? '2px solid #F5A524' : '1px solid #E1E6F2',
-                  borderLeft: `6px solid ${q.is_active ? '#14245C' : '#CBD5E1'}`,
-                  padding: '18px 20px',
-                  boxShadow: '0 3px 12px rgba(20, 36, 92, 0.04)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '13px',
-                  opacity: q.is_active ? 1 : 0.72
-                }}
-              >
-                {/* Row 1: Order, Question Input, Type Dropdown */}
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
-                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', flexShrink: 0 }}>
-                    <span style={{
-                      width: '26px', height: '26px', borderRadius: '8px',
-                      backgroundColor: '#14245C', color: '#F5A524', fontSize: '12px', fontWeight: '800',
-                      display: 'inline-flex', alignItems: 'center', justifyContent: 'center'
-                    }}>
-                      {idx + 1}
-                    </span>
-                    <button type="button" disabled={idx === 0} onClick={() => handleMoveQuestion(idx, -1)} title="Move up" style={{ width: '28px', height: '28px', borderRadius: '7px', border: '1px solid #E2E8F0', backgroundColor: '#F8FAFC', color: idx === 0 ? '#CBD5E1' : '#14245C', cursor: idx === 0 ? 'not-allowed' : 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <ArrowUp size={13} />
-                    </button>
-                    <button type="button" disabled={idx === questions.length - 1} onClick={() => handleMoveQuestion(idx, 1)} title="Move down" style={{ width: '28px', height: '28px', borderRadius: '7px', border: '1px solid #E2E8F0', backgroundColor: '#F8FAFC', color: idx === questions.length - 1 ? '#CBD5E1' : '#14245C', cursor: idx === questions.length - 1 ? 'not-allowed' : 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <ArrowDown size={13} />
-                    </button>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', width: '100%' }}>
+          {/* ==================== ACTIVE SECTION FIELD / QUESTION BUILDER ==================== */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', maxWidth: '920px' }}>
+            <div style={{
+              backgroundColor: '#FAFBFD', borderRadius: '14px',
+              border: '1px solid #E1E6F2', borderLeft: `5px solid ${activeSectionMeta.accent}`,
+              padding: '13px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px'
+            }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '15px', fontWeight: '900', color: '#14245C' }}>
+                  {activeSectionMeta.title}
+                </h3>
+                <p style={{ margin: '2px 0 0 0', fontSize: '12px', color: '#64748B' }}>
+                  {activeSectionMeta.subtitle}
+                </p>
+              </div>
+              <span style={{
+                padding: '4px 10px', borderRadius: '9999px',
+                backgroundColor: '#EAF0FF', color: '#14245C',
+                fontSize: '11.5px', fontWeight: '800'
+              }}>
+                {activeSectionList.length} field{activeSectionList.length === 1 ? '' : 's'}
+              </span>
+            </div>
+
+            {activeSectionList.map((q, idx) => {
+              const qKey = q.question_key || '';
+              const isSystem = qKey.startsWith('sys_');
+              const isCoreLocked = CORE_LOCKED_KEYS.has(qKey);
+              const isDynamicDropdown = DYNAMIC_SYS_DROPDOWNS.has(qKey);
+              const meta = getTypeMeta(q.question_type);
+              return (
+                <div
+                  key={q.id}
+                  style={{
+                    backgroundColor: '#ffffff',
+                    borderRadius: '16px',
+                    border: q._dirty ? '2px solid #F5A524' : '1px solid #E1E6F2',
+                    borderLeft: `6px solid ${q.is_active ? activeSectionMeta.accent : '#CBD5E1'}`,
+                    padding: '18px 20px',
+                    boxShadow: '0 3px 12px rgba(20, 36, 92, 0.04)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '13px',
+                    opacity: q.is_active ? 1 : 0.72
+                  }}
+                >
+                  {/* Row 1: Order, Field/Question Label Input, Type Dropdown */}
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', flexShrink: 0 }}>
+                      <span style={{
+                        width: '26px', height: '26px', borderRadius: '8px',
+                        backgroundColor: '#14245C', color: '#F5A524', fontSize: '12px', fontWeight: '800',
+                        display: 'inline-flex', alignItems: 'center', justifyContent: 'center'
+                      }}>
+                        {idx + 1}
+                      </span>
+                      <button type="button" disabled={idx === 0} onClick={() => handleMoveQuestion(activeTab, idx, -1)} title="Move up" style={{ width: '28px', height: '28px', borderRadius: '7px', border: '1px solid #E2E8F0', backgroundColor: '#F8FAFC', color: idx === 0 ? '#CBD5E1' : '#14245C', cursor: idx === 0 ? 'not-allowed' : 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                        <ArrowUp size={13} />
+                      </button>
+                      <button type="button" disabled={idx === activeSectionList.length - 1} onClick={() => handleMoveQuestion(activeTab, idx, 1)} title="Move down" style={{ width: '28px', height: '28px', borderRadius: '7px', border: '1px solid #E2E8F0', backgroundColor: '#F8FAFC', color: idx === activeSectionList.length - 1 ? '#CBD5E1' : '#14245C', cursor: idx === activeSectionList.length - 1 ? 'not-allowed' : 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                        <ArrowDown size={13} />
+                      </button>
+                    </div>
+
+                    <input
+                      type="text"
+                      value={q.question_text}
+                      onChange={(e) => patchQuestionLocal(q.id, { question_text: e.target.value })}
+                      placeholder={activeTab === 'feedback' ? 'Enter your question...' : 'Enter field label...'}
+                      style={{ ...inputStyle, flex: '1 1 250px', fontWeight: '700', color: '#14245C', fontSize: '14px' }}
+                    />
+
+                    {isSystem && (
+                      <span style={{
+                        padding: '4px 9px', borderRadius: '9999px',
+                        backgroundColor: isCoreLocked ? '#FEF3C7' : '#EAF0FF',
+                        color: isCoreLocked ? '#92400E' : '#1E3A8A',
+                        border: `1px solid ${isCoreLocked ? '#FCD34D' : '#BFDBFE'}`,
+                        fontSize: '10.5px', fontWeight: '800',
+                        display: 'inline-flex', alignItems: 'center', gap: '4px', flexShrink: 0
+                      }}>
+                        <Lock size={11} /> {isCoreLocked ? 'Core Required' : 'System Field'}
+                      </span>
+                    )}
+
+                    <select
+                      value={q.question_type}
+                      disabled={isSystem}
+                      title={isSystem ? 'System field input type is fixed to match database columns' : 'Choose input type'}
+                      onChange={(e) => {
+                        const nt = e.target.value;
+                        const nm = getTypeMeta(nt);
+                        const nextOpts = nm.hasOptions
+                          ? (q.options?.length ? q.options : (nt === 'multiple_choice' ? ['Yes', 'Sometimes', 'No'] : ['Option 1', 'Option 2']))
+                          : [];
+                        patchQuestionLocal(q.id, { question_type: nt, options: nextOpts });
+                      }}
+                      style={{
+                        ...inputStyle, width: 'auto', minWidth: '175px', fontWeight: '700',
+                        color: isSystem ? '#64748B' : '#14245C',
+                        backgroundColor: isSystem ? '#F1F5F9' : '#F3F6FB',
+                        cursor: isSystem ? 'not-allowed' : 'pointer'
+                      }}
+                    >
+                      {QUESTION_TYPE_META.map((tm) => (
+                        <option key={tm.id} value={tm.id}>{tm.label}</option>
+                      ))}
+                    </select>
                   </div>
 
+                  {/* Row 2: Type-specific body */}
+                  {isDynamicDropdown && (
+                    <div style={{ padding: '10px 12px', borderRadius: '10px', backgroundColor: '#EFF6FF', border: '1px solid #BFDBFE', fontSize: '12px', fontWeight: '700', color: '#1E40AF' }}>
+                      Live options are automatically pulled from the <strong>Fleets, Buses, Routes &amp; Stops Master</strong> table below.
+                    </div>
+                  )}
+
+                  {meta.hasOptions && !isDynamicDropdown && renderOptionsEditor(q.options, (nextOpts) => patchQuestionLocal(q.id, { options: nextOpts }))}
+
+                  {q.question_type === 'star_rating' && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '10px 12px', borderRadius: '10px', backgroundColor: '#FFFBEB', border: '1px solid #FDE68A', fontSize: '12.5px', fontWeight: '700', color: '#92400E' }}>
+                      {[1, 2, 3, 4, 5].map((n) => <Star key={n} size={18} color="#F59E0B" fill="#F59E0B" />)}
+                      <span style={{ marginLeft: '6px' }}>Students will see interactive 1 to 5 star buttons</span>
+                    </div>
+                  )}
+
+                  {(q.question_type === 'short_answer' || q.question_type === 'paragraph' || q.question_type === 'email' || (isDynamicDropdown && qKey !== 'sys_fleet')) && (
+                    <div>
+                      <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#64748B', marginBottom: '4px' }}>
+                        Placeholder Hint ({q.question_type === 'paragraph' ? 'Multi-line textarea' : q.question_type === 'email' ? 'Email input' : 'Text / custom entry'})
+                      </label>
+                      <input
+                        type="text"
+                        value={q.placeholder || ''}
+                        placeholder="e.g. Type your answer here..."
+                        onChange={(e) => patchQuestionLocal(q.id, { placeholder: e.target.value })}
+                        style={inputStyle}
+                      />
+                    </div>
+                  )}
+
+                  {/* Row 3: Required / Visible / Actions */}
+                  <div style={{ borderTop: '1px solid #F1F5F9', paddingTop: '11px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      {isCoreLocked ? (
+                        <span style={{ fontSize: '11.5px', fontWeight: '700', color: '#92400E', padding: '5px 10px', borderRadius: '9999px', backgroundColor: '#FFFBEB', border: '1px solid #FDE68A' }}>
+                          Always required &amp; visible
+                        </span>
+                      ) : (
+                        <>
+                          <TogglePill
+                            active={Boolean(q.is_required)}
+                            onLabel="Required"
+                            offLabel="Optional"
+                            activeColor="#DC2626"
+                            activeText="#ffffff"
+                            onClick={() => patchQuestionLocal(q.id, { is_required: !q.is_required })}
+                          />
+                          <TogglePill
+                            active={q.is_active !== false}
+                            onLabel="Visible"
+                            offLabel="Hidden"
+                            activeColor="#18A058"
+                            activeText="#ffffff"
+                            onClick={() => patchQuestionLocal(q.id, { is_active: q.is_active === false })}
+                          />
+                        </>
+                      )}
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                      {!isSystem && (
+                        <>
+                          <button type="button" onClick={() => handleDuplicateQuestion(q)} title="Duplicate field" style={{ minHeight: '34px', padding: '5px 10px', borderRadius: '8px', border: '1px solid #CBD5E1', backgroundColor: '#ffffff', color: '#334155', fontSize: '12px', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                            <Copy size={13} /> Duplicate
+                          </button>
+                          <button type="button" onClick={() => handleDeleteQuestion(q)} title="Delete field" style={{ minHeight: '34px', padding: '5px 10px', borderRadius: '8px', border: '1px solid #FECACA', backgroundColor: '#FEF2F2', color: '#DC2626', fontSize: '12px', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                            <Trash2 size={13} /> Delete
+                          </button>
+                        </>
+                      )}
+                      <button
+                        type="button"
+                        disabled={savingQId === q.id}
+                        onClick={() => handleSaveQuestion(q)}
+                        style={{
+                          minHeight: '34px', padding: '5px 15px', borderRadius: '8px',
+                          border: 'none', backgroundColor: q._dirty ? '#F5A524' : '#14245C',
+                          color: q._dirty ? '#14245C' : '#ffffff', fontSize: '12px', fontWeight: '800',
+                          cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px'
+                        }}
+                      >
+                        <Save size={13} /> {savingQId === q.id ? 'Saving...' : (q._dirty ? 'Save Changes *' : 'Saved')}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+
+            {/* New Field / Question Draft Card */}
+            {newQuestionDraft ? (
+              <div style={{
+                backgroundColor: '#FFFBEB', borderRadius: '16px', border: '2px solid #F5A524',
+                padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: '12px'
+              }}>
+                <div style={{ fontSize: '13.5px', fontWeight: '900', color: '#14245C' }}>
+                  + New Field in {activeSectionMeta.label}
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
                   <input
                     type="text"
-                    value={q.question_text}
-                    onChange={(e) => patchQuestionLocal(q.id, { question_text: e.target.value })}
-                    placeholder="Enter your question..."
-                    style={{ ...inputStyle, flex: '1 1 260px', fontWeight: '700', color: '#14245C', fontSize: '14px' }}
+                    autoFocus
+                    placeholder={activeTab === 'feedback' ? 'Enter new question text...' : 'Enter new field label (e.g. Department, Shift)...'}
+                    value={newQuestionDraft.question_text}
+                    onChange={(e) => setNewQuestionDraft((p) => ({ ...p, question_text: e.target.value }))}
+                    style={{ ...inputStyle, flex: '1 1 260px', fontWeight: '700' }}
                   />
-
                   <select
-                    value={q.question_type}
+                    value={newQuestionDraft.question_type}
                     onChange={(e) => {
                       const nt = e.target.value;
                       const nm = getTypeMeta(nt);
-                      const nextOpts = nm.hasOptions
-                        ? (q.options?.length ? q.options : (nt === 'multiple_choice' ? ['Yes', 'Sometimes', 'No'] : ['Option 1', 'Option 2']))
-                        : [];
-                      patchQuestionLocal(q.id, { question_type: nt, options: nextOpts });
+                      setNewQuestionDraft((p) => ({
+                        ...p,
+                        question_type: nt,
+                        options: nm.hasOptions ? (p.options?.length ? p.options : ['Option 1', 'Option 2']) : []
+                      }));
                     }}
-                    style={{ ...inputStyle, width: 'auto', minWidth: '180px', fontWeight: '700', color: '#14245C', backgroundColor: '#F3F6FB' }}
+                    style={{ ...inputStyle, width: 'auto', minWidth: '185px', fontWeight: '700', color: '#14245C' }}
                   >
                     {QUESTION_TYPE_META.map((tm) => (
                       <option key={tm.id} value={tm.id}>{tm.label}</option>
@@ -638,163 +904,64 @@ export default function TransportFeedbackMasterManager() {
                   </select>
                 </div>
 
-                {/* Row 2: Type-specific body */}
-                {meta.hasOptions && renderOptionsEditor(q.options, (nextOpts) => patchQuestionLocal(q.id, { options: nextOpts }))}
+                {getTypeMeta(newQuestionDraft.question_type).hasOptions &&
+                  renderOptionsEditor(newQuestionDraft.options, (nextOpts) => setNewQuestionDraft((p) => ({ ...p, options: nextOpts })))}
 
-                {q.question_type === 'star_rating' && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '10px 12px', borderRadius: '10px', backgroundColor: '#FFFBEB', border: '1px solid #FDE68A', fontSize: '12.5px', fontWeight: '700', color: '#92400E' }}>
-                    {[1, 2, 3, 4, 5].map((n) => <Star key={n} size={18} color="#F59E0B" fill="#F59E0B" />)}
-                    <span style={{ marginLeft: '6px' }}>Students will see interactive 1 to 5 star buttons</span>
-                  </div>
+                {(newQuestionDraft.question_type === 'short_answer' || newQuestionDraft.question_type === 'paragraph' || newQuestionDraft.question_type === 'email') && (
+                  <input
+                    type="text"
+                    placeholder="Optional placeholder hint..."
+                    value={newQuestionDraft.placeholder}
+                    onChange={(e) => setNewQuestionDraft((p) => ({ ...p, placeholder: e.target.value }))}
+                    style={inputStyle}
+                  />
                 )}
 
-                {(q.question_type === 'short_answer' || q.question_type === 'paragraph') && (
-                  <div>
-                    <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#64748B', marginBottom: '4px' }}>
-                      Placeholder Hint ({q.question_type === 'short_answer' ? 'Single-line text' : 'Multi-line textarea'})
-                    </label>
-                    <input
-                      type="text"
-                      value={q.placeholder || ''}
-                      placeholder="e.g. Type your answer here..."
-                      onChange={(e) => patchQuestionLocal(q.id, { placeholder: e.target.value })}
-                      style={inputStyle}
-                    />
-                  </div>
-                )}
-
-                {/* Row 3: Required / Visible / Actions */}
-                <div style={{ borderTop: '1px solid #F1F5F9', paddingTop: '11px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    <TogglePill
-                      active={Boolean(q.is_required)}
-                      onLabel="Required"
-                      offLabel="Optional"
-                      activeColor="#DC2626"
-                      activeText="#ffffff"
-                      onClick={() => patchQuestionLocal(q.id, { is_required: !q.is_required })}
-                    />
-                    <TogglePill
-                      active={q.is_active !== false}
-                      onLabel="Visible"
-                      offLabel="Hidden"
-                      activeColor="#18A058"
-                      activeText="#ffffff"
-                      onClick={() => patchQuestionLocal(q.id, { is_active: q.is_active === false })}
-                    />
-                  </div>
-
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                    <button type="button" onClick={() => handleDuplicateQuestion(q)} title="Duplicate question" style={{ minHeight: '34px', padding: '5px 10px', borderRadius: '8px', border: '1px solid #CBD5E1', backgroundColor: '#ffffff', color: '#334155', fontSize: '12px', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                      <Copy size={13} /> Duplicate
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+                  <TogglePill
+                    active={newQuestionDraft.is_required}
+                    onLabel="Required"
+                    offLabel="Optional"
+                    activeColor="#DC2626"
+                    activeText="#ffffff"
+                    onClick={() => setNewQuestionDraft((p) => ({ ...p, is_required: !p.is_required }))}
+                  />
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    <button type="button" onClick={() => setNewQuestionDraft(null)} style={{ minHeight: '36px', padding: '6px 14px', borderRadius: '8px', border: '1px solid #CBD5E1', backgroundColor: '#ffffff', color: '#334155', fontWeight: '700', cursor: 'pointer' }}>
+                      Cancel
                     </button>
-                    <button type="button" onClick={() => handleDeleteQuestion(q)} title="Delete question" style={{ minHeight: '34px', padding: '5px 10px', borderRadius: '8px', border: '1px solid #FECACA', backgroundColor: '#FEF2F2', color: '#DC2626', fontSize: '12px', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                      <Trash2 size={13} /> Delete
-                    </button>
-                    <button
-                      type="button"
-                      disabled={savingQId === q.id}
-                      onClick={() => handleSaveQuestion(q)}
-                      style={{
-                        minHeight: '34px', padding: '5px 15px', borderRadius: '8px',
-                        border: 'none', backgroundColor: q._dirty ? '#F5A524' : '#14245C',
-                        color: q._dirty ? '#14245C' : '#ffffff', fontSize: '12px', fontWeight: '800',
-                        cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px'
-                      }}
-                    >
-                      <Save size={13} /> {savingQId === q.id ? 'Saving...' : (q._dirty ? 'Save Changes *' : 'Saved')}
+                    <button type="button" disabled={savingQId === '__NEW__'} onClick={() => handleCreateNewQuestion(newQuestionDraft)} style={{ minHeight: '36px', padding: '6px 18px', borderRadius: '8px', border: 'none', backgroundColor: '#14245C', color: '#F5A524', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                      <Plus size={14} /> {savingQId === '__NEW__' ? 'Adding...' : 'Add Field'}
                     </button>
                   </div>
                 </div>
               </div>
-            );
-          })}
+            ) : (
+              <button
+                type="button"
+                onClick={() => setNewQuestionDraft({
+                  question_text: '',
+                  question_type: activeSectionMeta.defaultType,
+                  options: [...activeSectionMeta.defaultOptions],
+                  placeholder: '',
+                  is_required: false,
+                  section: activeTab
+                })}
+                style={{
+                  minHeight: '48px', padding: '12px 22px', borderRadius: '14px',
+                  border: `2px dashed ${activeSectionMeta.accent}`, backgroundColor: '#FAFBFD',
+                  color: '#14245C', fontSize: '13.5px', fontWeight: '800', cursor: 'pointer',
+                  display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '8px'
+                }}
+              >
+                <Plus size={18} /> {activeSectionMeta.addLabel}
+              </button>
+            )}
+          </div>
 
-          {/* New Question Draft Card */}
-          {newQuestionDraft ? (
-            <div style={{
-              backgroundColor: '#FFFBEB', borderRadius: '16px', border: '2px solid #F5A524',
-              padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: '12px'
-            }}>
-              <div style={{ fontSize: '13.5px', fontWeight: '900', color: '#14245C' }}>+ New Question</div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
-                <input
-                  type="text"
-                  autoFocus
-                  placeholder="Enter new question text..."
-                  value={newQuestionDraft.question_text}
-                  onChange={(e) => setNewQuestionDraft((p) => ({ ...p, question_text: e.target.value }))}
-                  style={{ ...inputStyle, flex: '1 1 260px', fontWeight: '700' }}
-                />
-                <select
-                  value={newQuestionDraft.question_type}
-                  onChange={(e) => {
-                    const nt = e.target.value;
-                    const nm = getTypeMeta(nt);
-                    setNewQuestionDraft((p) => ({
-                      ...p,
-                      question_type: nt,
-                      options: nm.hasOptions ? (p.options?.length ? p.options : ['Yes', 'Sometimes', 'No']) : []
-                    }));
-                  }}
-                  style={{ ...inputStyle, width: 'auto', minWidth: '185px', fontWeight: '700', color: '#14245C' }}
-                >
-                  {QUESTION_TYPE_META.map((tm) => (
-                    <option key={tm.id} value={tm.id}>{tm.label}</option>
-                  ))}
-                </select>
-              </div>
-
-              {getTypeMeta(newQuestionDraft.question_type).hasOptions &&
-                renderOptionsEditor(newQuestionDraft.options, (nextOpts) => setNewQuestionDraft((p) => ({ ...p, options: nextOpts })))}
-
-              {(newQuestionDraft.question_type === 'short_answer' || newQuestionDraft.question_type === 'paragraph') && (
-                <input
-                  type="text"
-                  placeholder="Optional placeholder hint..."
-                  value={newQuestionDraft.placeholder}
-                  onChange={(e) => setNewQuestionDraft((p) => ({ ...p, placeholder: e.target.value }))}
-                  style={inputStyle}
-                />
-              )}
-
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
-                <TogglePill
-                  active={newQuestionDraft.is_required}
-                  onLabel="Required"
-                  offLabel="Optional"
-                  activeColor="#DC2626"
-                  activeText="#ffffff"
-                  onClick={() => setNewQuestionDraft((p) => ({ ...p, is_required: !p.is_required }))}
-                />
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  <button type="button" onClick={() => setNewQuestionDraft(null)} style={{ minHeight: '36px', padding: '6px 14px', borderRadius: '8px', border: '1px solid #CBD5E1', backgroundColor: '#ffffff', color: '#334155', fontWeight: '700', cursor: 'pointer' }}>
-                    Cancel
-                  </button>
-                  <button type="button" disabled={savingQId === '__NEW__'} onClick={() => handleCreateNewQuestion(newQuestionDraft)} style={{ minHeight: '36px', padding: '6px 18px', borderRadius: '8px', border: 'none', backgroundColor: '#14245C', color: '#F5A524', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                    <Plus size={14} /> {savingQId === '__NEW__' ? 'Adding...' : 'Add Question'}
-                  </button>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setNewQuestionDraft({ question_text: '', question_type: 'multiple_choice', options: ['Yes', 'Sometimes', 'No'], placeholder: '', is_required: false })}
-              style={{
-                minHeight: '48px', padding: '12px 22px', borderRadius: '14px',
-                border: '2px dashed #14245C', backgroundColor: '#EAF0FF',
-                color: '#14245C', fontSize: '14px', fontWeight: '800', cursor: 'pointer',
-                display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '8px'
-              }}
-            >
-              <Plus size={18} /> Add New Question (Dropdown / Star / Short Answer / Multiple Choice / Checkbox)
-            </button>
-          )}
-        </div>
-      ) : (
-        /* ==================== FLEETS, BUSES, ROUTES & BOARDING POINTS ==================== */
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+          {activeTab === 'bus' && (
+        /* ==================== FLEETS, BUSES, ROUTES & BOARDING POINTS (UNDER SECTION 1) ==================== */
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '18px', marginTop: '6px' }}>
           {/* Fleets Card */}
           <div style={{ backgroundColor: '#ffffff', borderRadius: '16px', border: '1px solid #E1E6F2', padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
             <div>
@@ -944,6 +1111,8 @@ export default function TransportFeedbackMasterManager() {
               </table>
             </div>
           </div>
+        </div>
+          )}
         </div>
       )}
 
