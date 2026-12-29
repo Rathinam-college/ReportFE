@@ -164,50 +164,98 @@ const fmtDateDot = (iso) => {
   return s.length >= 16 ? `${s.slice(0, 10)} · ${s.slice(11, 16)}` : s;
 };
 
-function ServiceCheckTile({ label, val, spanFull = false }) {
-  const s = val === undefined || val === null ? '' : String(val).trim();
-  const isStar = /^[1-5]$/.test(s);
-  const starNum = isStar ? Number(s) : 0;
+function ServiceCheckCircles({ row }) {
+  const items = [
+    { label: 'On time', val: row.q_on_time },
+    { label: 'Safety', val: row.q_safe_driving },
+    { label: 'Polite', val: row.q_polite_staff },
+    { label: 'Seats', val: row.q_sufficient_seats }
+  ];
 
-  let tone = { bg: '#F1F5F9', labelColor: '#64748B', valColor: '#334155', starColor: '#64748B' };
-  if (isStar) {
-    tone = starNum <= 2
-      ? { bg: '#FDE8E8', labelColor: '#8C2D2D', valColor: '#991B1B', starColor: '#DC2626' }
-      : starNum === 3
-        ? { bg: '#FCF0D2', labelColor: '#78602C', valColor: '#92400E', starColor: '#D97706' }
-        : { bg: '#EAF7F0', labelColor: '#4F6B5D', valColor: '#0F6B3A', starColor: '#16A34A' };
-  } else if (s === 'Yes') {
-    tone = { bg: '#EAF7F0', labelColor: '#4F6B5D', valColor: '#0F6B3A', starColor: '#16A34A' };
-  } else if (s === 'Sometimes') {
-    tone = { bg: '#FCF0D2', labelColor: '#78602C', valColor: '#92400E', starColor: '#D97706' };
-  } else if (s === 'No') {
-    tone = { bg: '#FDE8E8', labelColor: '#8C2D2D', valColor: '#991B1B', starColor: '#DC2626' };
-  } else if (s === 'No Changes') {
-    tone = { bg: '#E5E9FA', labelColor: '#4A5587', valColor: '#2E3E8C', starColor: '#2E3E8C' };
-  }
+  const getCircleStyle = (rawVal) => {
+    const s = rawVal === undefined || rawVal === null ? '' : String(rawVal).trim();
+    if (/^[1-5]$/.test(s)) {
+      const n = Number(s);
+      if (n <= 2) return { text: s, bg: '#FDECEC', border: '#DC2626', color: '#991B1B', tip: `${s} / 5`, isSometimes: false };
+      if (n === 3) return { text: s, bg: '#FEF3DC', border: '#D98200', color: '#78350F', tip: `${s} / 5`, isSometimes: false };
+      return { text: s, bg: '#E8F7EE', border: '#16A34A', color: '#0F6B3A', tip: `${s} / 5`, isSometimes: false };
+    }
+    if (s === 'Yes') return { text: '✓', bg: '#E8F7EE', border: '#16A34A', color: '#0F6B3A', tip: 'Yes', isSometimes: false };
+    if (s === 'Sometimes') return { text: '~', bg: '#FEF3DC', border: '#D98200', color: '#4A2C00', tip: 'Sometimes', isSometimes: true };
+    if (s === 'No') return { text: '✕', bg: '#FDECEC', border: '#DC2626', color: '#991B1B', tip: 'No', isSometimes: false };
+    return { text: '—', bg: '#F1F5F9', border: '#CBD5E1', color: '#64748B', tip: s || 'Not answered', isSometimes: false };
+  };
+
+  const rendered = items.map((it) => ({ ...it, st: getCircleStyle(it.val) }));
+  const hasSometimes = rendered.some((it) => it.st.isSometimes);
+
+  const routeVal = row.q_changes_communicated ? String(row.q_changes_communicated).trim() : '';
+  const routeColor = routeVal === 'Yes'
+    ? '#0F6B3A'
+    : routeVal === 'No'
+      ? '#991B1B'
+      : routeVal === 'Sometimes'
+        ? '#92400E'
+        : routeVal === 'No Changes'
+          ? '#1E3A8A'
+          : /^[1-5]$/.test(routeVal)
+            ? (Number(routeVal) <= 2 ? '#991B1B' : Number(routeVal) === 3 ? '#92400E' : '#0F6B3A')
+            : '#64748B';
+  const routeDisplay = /^[1-5]$/.test(routeVal) ? `${routeVal}/5` : (routeVal || '—');
 
   return (
-    <div style={{
-      gridColumn: spanFull ? '1 / -1' : 'auto',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: '8px',
-      padding: '5px 10px',
-      borderRadius: '8px',
-      backgroundColor: tone.bg,
-      fontSize: '11.5px',
-      lineHeight: 1.25,
-      minWidth: 0
-    }}>
-      <span style={{ color: tone.labelColor, fontWeight: '500', whiteSpace: 'nowrap' }}>{label}</span>
-      {isStar ? (
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', color: tone.valColor, fontWeight: '800', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
-          <Star size={10} color={tone.starColor} fill={tone.starColor} />
-          {starNum}/5
-        </span>
-      ) : (
-        <span style={{ color: tone.valColor, fontWeight: '800', whiteSpace: 'nowrap' }}>{s || '—'}</span>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
+        {rendered.map(({ label, st }) => (
+          <div
+            key={label}
+            title={`${label}: ${st.tip}`}
+            style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px', minWidth: '42px' }}
+          >
+            <div style={{
+              width: '34px',
+              height: '34px',
+              borderRadius: '50%',
+              border: `1.8px solid ${st.border}`,
+              backgroundColor: st.bg,
+              color: st.color,
+              fontSize: st.text === '~' ? '15px' : '13px',
+              fontWeight: '800',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              lineHeight: 1,
+              fontVariantNumeric: 'tabular-nums'
+            }}>
+              {st.text}
+            </div>
+            <span style={{ fontSize: '10.5px', fontWeight: '500', color: '#64748B', whiteSpace: 'nowrap' }}>
+              {label}
+            </span>
+          </div>
+        ))}
+      </div>
+
+      {hasSometimes && (
+        <div style={{ fontSize: '10.5px', color: '#64748B', fontWeight: '500', lineHeight: 1.25 }}>
+          ~ means Sometimes
+        </div>
+      )}
+
+      <div style={{ fontSize: '11.5px', color: '#64748B', fontWeight: '500', lineHeight: 1.25 }}>
+        Route info:{' '}
+        <strong style={{ color: routeColor, fontWeight: '700' }}>{routeDisplay}</strong>
+      </div>
+
+      {(row.on_time_issue || row.safe_driving_issue) && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1px', fontSize: '10.5px', fontWeight: '600', lineHeight: 1.3 }}>
+          {row.on_time_issue && (
+            <span style={{ color: '#92400E' }}>On time: {row.on_time_issue}</span>
+          )}
+          {row.safe_driving_issue && (
+            <span style={{ color: '#991B1B' }}>Safety: {row.safe_driving_issue}</span>
+          )}
+        </div>
       )}
     </div>
   );
@@ -1115,11 +1163,11 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
             <table style={{ width: '100%', minWidth: '1020px', borderCollapse: 'collapse', fontSize: '12.5px', backgroundColor: '#FFFFFF' }}>
               <thead>
                 <tr style={{ backgroundColor: '#FAFBFD', color: '#64748B', textAlign: 'left', fontSize: '12px', borderBottom: '1px solid #E5E7EB' }}>
-                  <th style={{ padding: '12px 18px', fontWeight: '600', width: '12%', whiteSpace: 'nowrap' }}>Feedback</th>
-                  <th style={{ padding: '12px 14px', fontWeight: '600', width: '17%' }}>Student</th>
-                  <th style={{ padding: '12px 14px', fontWeight: '600', width: '14%' }}>Route &amp; bus</th>
-                  <th style={{ padding: '12px 14px', fontWeight: '600', width: '25%' }}>Service check</th>
-                  <th style={{ padding: '12px 14px', fontWeight: '600', width: '14%' }}>Remarks &amp; damage</th>
+                  <th style={{ padding: '12px 18px', fontWeight: '600', width: '11%', whiteSpace: 'nowrap' }}>Feedback</th>
+                  <th style={{ padding: '12px 14px', fontWeight: '600', width: '16%' }}>Student</th>
+                  <th style={{ padding: '12px 18px 12px 14px', fontWeight: '600', width: '16%' }}>Route &amp; bus</th>
+                  <th style={{ padding: '12px 16px', fontWeight: '600', width: '21%' }}>Service check</th>
+                  <th style={{ padding: '12px 16px', fontWeight: '600', width: '16%' }}>Remarks &amp; damage</th>
                   <th style={{ padding: '12px 14px', fontWeight: '600', width: '10%', whiteSpace: 'nowrap' }}>Rating &amp; status</th>
                   <th style={{ padding: '12px 18px', fontWeight: '600', textAlign: 'right', whiteSpace: 'nowrap', width: '1%' }}>Actions</th>
                 </tr>
@@ -1180,7 +1228,7 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
                       </td>
 
                       {/* 3. Route & bus */}
-                      <td style={{ padding: '18px 14px', maxWidth: '190px' }}>
+                      <td style={{ padding: '18px 20px 18px 14px', maxWidth: '210px' }}>
                         <div style={{ fontWeight: '700', color: '#0F172A', fontSize: '12.5px', lineHeight: 1.3, wordBreak: 'break-word' }}>
                           {r.route || r.vehicle_no || 'Unspecified'}
                         </div>
@@ -1192,41 +1240,13 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
                         )}
                       </td>
 
-                      {/* 4. Service check (2x2 + full-width grid) */}
-                      <td style={{ padding: '14px 14px', minWidth: '250px' }}>
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(112px, 1fr))', gap: '6px', maxWidth: '300px' }}>
-                          <ServiceCheckTile label="On time" val={r.q_on_time} />
-                          <ServiceCheckTile label="Safety" val={r.q_safe_driving} />
-                          <ServiceCheckTile label="Polite" val={r.q_polite_staff} />
-                          <ServiceCheckTile label="Seats" val={r.q_sufficient_seats} />
-                          <ServiceCheckTile label="Route info" val={r.q_changes_communicated} spanFull />
-                        </div>
-                        {(r.on_time_issue || r.safe_driving_issue) && (
-                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', marginTop: '6px' }}>
-                            {r.on_time_issue && (
-                              <span style={{
-                                padding: '2px 7px', borderRadius: '6px',
-                                backgroundColor: '#FFFBEB', border: '1px solid #FCD34D',
-                                color: '#92400E', fontSize: '10.5px', fontWeight: '700'
-                              }}>
-                                Delay: {r.on_time_issue}
-                              </span>
-                            )}
-                            {r.safe_driving_issue && (
-                              <span style={{
-                                padding: '2px 7px', borderRadius: '6px',
-                                backgroundColor: '#FEF2F2', border: '1px solid #FCA5A5',
-                                color: '#991B1B', fontSize: '10.5px', fontWeight: '700'
-                              }}>
-                                Safety: {r.safe_driving_issue}
-                              </span>
-                            )}
-                          </div>
-                        )}
+                      {/* 4. Service check (4 circles + legend + Route info) */}
+                      <td style={{ padding: '14px 16px', minWidth: '220px' }}>
+                        <ServiceCheckCircles row={r} />
                       </td>
 
                       {/* 5. Remarks & damage */}
-                      <td style={{ padding: '18px 14px', maxWidth: '220px' }}>
+                      <td style={{ padding: '18px 14px 18px 16px', maxWidth: '220px' }}>
                         {r.vehicle_damage_type && r.vehicle_damage_type !== 'No' && (
                           <div style={{ marginBottom: '4px' }}>
                             <span style={{
