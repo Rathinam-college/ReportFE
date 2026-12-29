@@ -1,9 +1,10 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
-  Bus, Star, CheckCircle2, Send, ShieldCheck, AlertCircle, RotateCcw,
-  MapPin, Calendar, User, Mail, Hash, Repeat, ClipboardList
+  Bus, Star, CheckCircle2, Send, AlertCircle, RotateCcw,
+  MapPin, Calendar, User, Mail, Hash, Repeat, ClipboardList, ArrowRight, ArrowLeft
 } from 'lucide-react';
 import { getAssetUrl } from '../../utils/api';
+import './transportFeedbackForm.css';
 
 const STAR_LABELS = {
   1: 'Very Dissatisfied',
@@ -26,21 +27,6 @@ const DEFAULT_FLEET_ITEMS = [
   { name: 'KPM', label: 'KPM Branch' }
 ];
 
-const inputStyle = {
-  width: '100%',
-  minHeight: '42px',
-  padding: '9px 12px',
-  borderRadius: '10px',
-  border: '1.5px solid #CBD5E1',
-  backgroundColor: '#ffffff',
-  color: '#0F172A',
-  fontSize: '14px',
-  fontWeight: '500',
-  outline: 'none',
-  boxSizing: 'border-box',
-  fontFamily: "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif"
-};
-
 const labelStyle = {
   display: 'block',
   fontSize: '12.5px',
@@ -49,27 +35,33 @@ const labelStyle = {
   marginBottom: '6px'
 };
 
-function DynamicQuestionField({ q, number, value, onChange }) {
+function DynamicQuestionField({ q, number, value, onChange, extraBeforeInput = null, delayMs = 0 }) {
   const [hoveredStar, setHoveredStar] = useState(0);
   const qType = q.question_type;
   const opts = Array.isArray(q.options) ? q.options : [];
   const starDisplay = hoveredStar || Number(value || 0);
+  const hasValue = Boolean(value && (!Array.isArray(value) || value.length > 0));
 
   return (
-    <div style={{
-      padding: '15px 16px',
-      borderRadius: '14px',
-      backgroundColor: qType === 'star_rating' && Number(value || 0) ? '#FFFBEB' : (value && (!Array.isArray(value) || value.length > 0) ? '#FFFFFF' : '#F8FAFC'),
-      border: qType === 'star_rating' && Number(value || 0) ? '1.5px solid #F59E0B' : '1px solid #E2E8F0',
-      display: 'flex',
-      flexDirection: 'column',
-      gap: '10px'
-    }}>
-      <div style={{ fontSize: '13.5px', fontWeight: '700', color: '#14245C', lineHeight: 1.4 }}>
+    <div
+      className="tfb-q-card"
+      style={{
+        animationDelay: `${delayMs}ms`,
+        padding: '16px',
+        borderRadius: '15px',
+        backgroundColor: qType === 'star_rating' && Number(value || 0) ? '#FFFBEB' : (hasValue ? '#FFFFFF' : '#F8FAFC'),
+        border: qType === 'star_rating' && Number(value || 0) ? '1.5px solid #F59E0B' : '1px solid #E2E8F0',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '10px'
+      }}
+    >
+      <div style={{ fontSize: '13.5px', fontWeight: '700', color: '#2D1A2B', lineHeight: 1.4 }}>
         <span style={{
           display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-          width: '22px', height: '22px', borderRadius: '6px',
-          backgroundColor: '#14245C', color: '#F5A524', fontSize: '11.5px', fontWeight: '800',
+          width: '23px', height: '23px', borderRadius: '7px',
+          backgroundColor: '#74236C',
+          color: '#FFFFFF', fontSize: '11.5px', fontWeight: '800',
           marginRight: '8px', verticalAlign: '1px'
         }}>
           {number}
@@ -77,29 +69,35 @@ function DynamicQuestionField({ q, number, value, onChange }) {
         {q.question_text} {q.is_required && <span style={{ color: '#DC2626' }}>*</span>}
       </div>
 
-      {/* 1. Multiple Choice (pill/radio buttons) */}
+      {extraBeforeInput}
+
+      {/* 1. Multiple Choice */}
       {qType === 'multiple_choice' && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+        <div className={`tfb-choice-grid ${opts.length === 3 ? 'cols-3' : (opts.length === 2 || opts.length === 4 ? 'cols-2' : 'cols-flex')}`}>
           {opts.map((opt) => {
             const active = value === opt;
-            const st = CHOICE_STYLE[opt] || { bg: '#EAF0FF', border: '#14245C', color: '#14245C' };
+            const st = CHOICE_STYLE[opt] || { bg: '#F3E8FF', border: '#7B2082', color: '#5B1861' };
             return (
               <button
                 key={opt}
                 type="button"
+                className="tfb-choice-btn"
                 aria-pressed={active}
                 onClick={() => onChange(opt)}
                 style={{
-                  flex: '1 1 92px',
-                  minHeight: '40px',
-                  padding: '7px 14px',
-                  borderRadius: '10px',
+                  minHeight: '42px',
+                  minWidth: 0,
+                  padding: '8px 12px',
+                  borderRadius: '11px',
                   border: active ? `2px solid ${st.border}` : '1.5px solid #CBD5E1',
                   backgroundColor: active ? st.bg : '#FFFFFF',
                   color: active ? st.color : '#475569',
                   fontSize: '13px',
                   fontWeight: active ? '800' : '600',
-                  cursor: 'pointer'
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis'
                 }}
               >
                 {active ? '✓ ' : ''}{opt}
@@ -112,9 +110,9 @@ function DynamicQuestionField({ q, number, value, onChange }) {
       {/* 2. Dropdown */}
       {qType === 'dropdown' && (
         <select
+          className="tfb-input"
           value={value || ''}
           onChange={(e) => onChange(e.target.value)}
-          style={inputStyle}
         >
           <option value="">-- Select an option --</option>
           {opts.map((opt) => (
@@ -123,7 +121,7 @@ function DynamicQuestionField({ q, number, value, onChange }) {
         </select>
       )}
 
-      {/* 3. Checkboxes (multi-select) */}
+      {/* 3. Checkboxes (Multi-select) */}
       {qType === 'checkboxes' && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
           {opts.map((opt) => {
@@ -133,52 +131,68 @@ function DynamicQuestionField({ q, number, value, onChange }) {
               <button
                 key={opt}
                 type="button"
+                className="tfb-choice-btn"
                 aria-pressed={active}
                 onClick={() => {
                   const next = active ? arr.filter((x) => x !== opt) : [...arr, opt];
                   onChange(next);
                 }}
                 style={{
-                  minHeight: '38px',
-                  padding: '7px 13px',
-                  borderRadius: '9px',
-                  border: active ? '2px solid #14245C' : '1.5px solid #CBD5E1',
-                  backgroundColor: active ? '#14245C' : '#FFFFFF',
-                  color: active ? '#F5A524' : '#334155',
-                  fontSize: '13px',
+                  minHeight: '40px',
+                  padding: '6px 13px',
+                  borderRadius: '10px',
+                  border: active ? '2px solid #7B2082' : '1.5px solid #CBD5E1',
+                  backgroundColor: active ? '#F3E8FF' : '#FFFFFF',
+                  color: active ? '#5B1861' : '#334155',
+                  fontSize: '12.5px',
                   fontWeight: active ? '800' : '600',
-                  cursor: 'pointer'
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px'
                 }}
               >
-                {active ? '☑ ' : '☐ '}{opt}
+                <span style={{
+                  width: '15px', height: '15px', borderRadius: '4px',
+                  border: active ? 'none' : '1.5px solid #94A3B8',
+                  backgroundColor: active ? '#7B2082' : '#FFFFFF',
+                  color: '#FFFFFF', fontSize: '10.5px', fontWeight: '900',
+                  display: 'inline-flex', alignItems: 'center', justifyContent: 'center'
+                }}>
+                  {active ? '✓' : ''}
+                </span>
+                {opt}
               </button>
             );
           })}
         </div>
       )}
 
-      {/* 4. Star Rating (1-5) */}
+      {/* 4. Star Rating */}
       {qType === 'star_rating' && (
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '6px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '7px', flexWrap: 'wrap' }} onMouseLeave={() => setHoveredStar(0)}>
-            {[1, 2, 3, 4, 5].map((n) => {
-              const filled = n <= starDisplay;
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+          <div className="tfb-star-row">
+            {[1, 2, 3, 4, 5].map((star) => {
+              const filled = star <= starDisplay;
+              const selected = Number(value || 0) === star;
               return (
                 <button
-                  key={n}
+                  key={star}
                   type="button"
-                  aria-label={`Rate ${q.question_text} ${n} out of 5`}
-                  onMouseEnter={() => setHoveredStar(n)}
-                  onClick={() => onChange(value === n && !q.is_required ? 0 : n)}
+                  className={`tfb-star-btn${selected ? ' is-selected' : ''}`}
+                  aria-label={`Rate ${star} out of 5`}
+                  onClick={() => onChange(star)}
+                  onMouseEnter={() => setHoveredStar(star)}
+                  onMouseLeave={() => setHoveredStar(0)}
                   style={{
-                    width: '46px', height: '46px', borderRadius: '11px',
+                    width: '48px', height: '48px', borderRadius: '13px',
                     border: filled ? '2px solid #F59E0B' : '1.5px solid #CBD5E1',
                     backgroundColor: filled ? '#FFFBEB' : '#ffffff',
                     display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
                     cursor: 'pointer', padding: 0
                   }}
                 >
-                  <Star size={24} color={filled ? '#F59E0B' : '#CBD5E1'} fill={filled ? '#F59E0B' : 'none'} strokeWidth={2} />
+                  <Star size={25} color={filled ? '#F59E0B' : '#CBD5E1'} fill={filled ? '#F59E0B' : 'none'} strokeWidth={2} />
                 </button>
               );
             })}
@@ -193,11 +207,11 @@ function DynamicQuestionField({ q, number, value, onChange }) {
       {qType === 'short_answer' && (
         <input
           type="text"
+          className="tfb-input"
           maxLength={400}
           placeholder={q.placeholder || 'Type your answer...'}
           value={value || ''}
           onChange={(e) => onChange(e.target.value)}
-          style={inputStyle}
         />
       )}
 
@@ -205,11 +219,12 @@ function DynamicQuestionField({ q, number, value, onChange }) {
       {qType === 'paragraph' && (
         <textarea
           rows={4}
+          className="tfb-input"
           maxLength={1500}
           placeholder={q.placeholder || 'Write your answer here...'}
           value={value || ''}
           onChange={(e) => onChange(e.target.value)}
-          style={{ ...inputStyle, minHeight: '104px', resize: 'vertical', lineHeight: 1.5 }}
+          style={{ minHeight: '104px', resize: 'vertical', lineHeight: 1.5 }}
         />
       )}
     </div>
@@ -247,9 +262,11 @@ export default function TransportFeedbackFormPage() {
   const [errorMsg, setErrorMsg] = useState('');
   const [submittedInfo, setSubmittedInfo] = useState(null);
   const [scannedHint, setScannedHint] = useState(null);
+  const [currentStep, setCurrentStep] = useState(1); // 1 = Bus Details, 2 = Student Details, 3 = Your Feedback
+  const scrollWrapRef = useRef(null);
 
   useEffect(() => {
-    document.title = 'Transport Student Feedback • Rathinam Group';
+    document.title = 'Transport Student Feedback • Rathinam Global University';
     let qrFleet = '';
     let qrBus = '';
     try {
@@ -401,10 +418,28 @@ export default function TransportFeedbackFormPage() {
     setForm((prev) => ({ ...prev, boarding_point: val, custom_boarding_point: '' }));
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const goToStep = (nextStep) => {
     setErrorMsg('');
+    setCurrentStep(nextStep);
+    if (scrollWrapRef.current) {
+      scrollWrapRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
 
+  const handleNextFromStep1 = () => {
+    if (!form.fleet) {
+      setErrorMsg('Please select your BUS Fleet / Institution.');
+      return;
+    }
+    goToStep(2);
+  };
+
+  const handleNextFromStep2 = () => {
+    const emailVal = form.email.trim();
+    if (!emailVal || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(emailVal)) {
+      setErrorMsg('Please enter a valid Email address.');
+      return;
+    }
     if (!form.student_name.trim()) {
       setErrorMsg('Please enter your Name.');
       return;
@@ -413,30 +448,44 @@ export default function TransportFeedbackFormPage() {
       setErrorMsg('Please enter your Roll No.');
       return;
     }
-    if (!form.email.trim() || !form.email.includes('@')) {
+    goToStep(3);
+  };
+
+  const handleSubmit = async () => {
+    setErrorMsg('');
+    if (!form.email.trim() || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email.trim())) {
       setErrorMsg('Please enter a valid Email address.');
+      goToStep(2);
+      return;
+    }
+    if (!form.student_name.trim()) {
+      setErrorMsg('Please enter your Name.');
+      goToStep(2);
+      return;
+    }
+    if (!form.roll_no.trim()) {
+      setErrorMsg('Please enter your Roll No.');
+      goToStep(2);
       return;
     }
 
     for (const q of options.questions) {
       if (!q.is_required) continue;
-      const v = answers[q.question_key];
+      const val = answers[q.question_key];
       const empty =
-        v === undefined ||
-        v === null ||
-        v === '' ||
-        v === 0 ||
-        (Array.isArray(v) && v.length === 0);
+        val === undefined ||
+        val === null ||
+        val === '' ||
+        (Array.isArray(val) && val.length === 0) ||
+        (q.question_type === 'star_rating' && Number(val) < 1);
       if (empty) {
-        setErrorMsg(`Please answer required question: "${q.question_text}"`);
+        setErrorMsg(`Please answer: "${q.question_text}"`);
         return;
       }
     }
 
     const finalVehicleNo = useCustomBus ? form.custom_vehicle_no.trim() : form.vehicle_no.trim();
-    const finalBoarding = (busStops.length > 0 && !useCustomStop)
-      ? form.boarding_point.trim()
-      : (useCustomStop ? form.custom_boarding_point.trim() : form.boarding_point.trim());
+    const finalStop = useCustomStop ? form.custom_boarding_point.trim() : form.boarding_point.trim();
 
     setSubmitting(true);
     try {
@@ -445,14 +494,19 @@ export default function TransportFeedbackFormPage() {
         fleet: form.fleet,
         vehicle_no: finalVehicleNo,
         route: form.route.trim(),
-        boarding_point: finalBoarding,
-        travel_date: form.travel_date || null,
+        boarding_point: finalStop,
+        travel_date: form.travel_date,
         email: form.email.trim(),
         student_name: form.student_name.trim(),
         roll_no: form.roll_no.trim(),
-        custom_answers: answers,
-        rating_overall: Number(answers.rating_overall || 0) || null,
-        comments: String(answers.comments || '').trim()
+        q_on_time: answers.q_on_time || '',
+        q_safe_driving: answers.q_safe_driving || '',
+        q_polite_staff: answers.q_polite_staff || '',
+        q_sufficient_seats: answers.q_sufficient_seats || '',
+        q_changes_communicated: answers.q_changes_communicated || '',
+        rating_overall: answers.rating_overall ? Number(answers.rating_overall) : null,
+        comments: answers.comments || '',
+        custom_answers: answers
       };
 
       const res = await fetch('/api/transport/feedback/submit', {
@@ -464,7 +518,6 @@ export default function TransportFeedbackFormPage() {
       if (!res.ok) {
         throw new Error(data.detail || 'Could not submit feedback. Please try again.');
       }
-
       setSubmittedInfo({
         ticket_ref: data.ticket_ref || 'TFB-SUBMITTED',
         submission_type: form.submission_type,
@@ -472,14 +525,30 @@ export default function TransportFeedbackFormPage() {
         vehicle_no: finalVehicleNo || 'Not specified',
         student_name: form.student_name.trim(),
         roll_no: form.roll_no.trim(),
+        email: form.email.trim(),
         rating_overall: answers.rating_overall || null
       });
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (scrollWrapRef.current) {
+        scrollWrapRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+      }
     } catch (err) {
       setErrorMsg(err.message || 'Submission failed. Please check your connection and try again.');
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleFormSubmit = (e) => {
+    e.preventDefault();
+    if (currentStep === 1) {
+      handleNextFromStep1();
+      return;
+    }
+    if (currentStep === 2) {
+      handleNextFromStep2();
+      return;
+    }
+    handleSubmit();
   };
 
   const resetForm = () => {
@@ -489,80 +558,91 @@ export default function TransportFeedbackFormPage() {
     setUseCustomStop(false);
     setErrorMsg('');
     setSubmittedInfo(null);
+    setCurrentStep(1);
+    if (scrollWrapRef.current) {
+      scrollWrapRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
 
-  return (
-    <div style={{
-      height: '100dvh',
-      width: '100%',
-      background: 'linear-gradient(180deg, #14245C 0px, #1B327A 230px, #F3F6FB 230px, #F3F6FB 100%)',
-      padding: '20px 14px 48px 14px',
-      boxSizing: 'border-box',
-      fontFamily: "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif",
-      overflowY: 'auto',
-      WebkitOverflowScrolling: 'touch'
-    }}>
-      <div style={{ maxWidth: '720px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+  const activeFleetLabel = options.fleet_items.find((f) => f.name === form.fleet)?.label || form.fleet;
+  const activeBusDisplay = useCustomBus ? form.custom_vehicle_no.trim() : form.vehicle_no;
 
-        {/* Header Banner */}
-        <header style={{ display: 'flex', alignItems: 'center', gap: '14px', color: '#ffffff', padding: '8px 4px' }}>
-          <img
-            src={getAssetUrl('rathinam_logo.png')}
-            alt="Rathinam Group of Institutions"
-            style={{
-              width: '50px', height: '50px', objectFit: 'contain',
-              borderRadius: '12px', backgroundColor: '#ffffff', padding: '4px',
-              flexShrink: 0, boxShadow: '0 4px 12px rgba(0,0,0,0.2)'
-            }}
-          />
-          <div style={{ minWidth: 0 }}>
+  return (
+    <div ref={scrollWrapRef} className="tfb-page">
+      <div className="tfb-ambient" aria-hidden="true">
+        <div className="tfb-orb tfb-orb-1" />
+        <div className="tfb-orb tfb-orb-2" />
+      </div>
+
+      <div className="tfb-shell">
+        {/* Brand Header Card: Full RGU Logo + 4-Color Segmented Bar + Solid Purple Hero */}
+        <header className="tfb-brand-card">
+          <div className="tfb-logo-wrap">
+            <img
+              src={getAssetUrl('rgu_logo_white_bg.png')}
+              alt="Rathinam Global University — NAAC A++"
+              className="tfb-logo-img"
+            />
+          </div>
+          <div className="tfb-spectrum-bar">
+            <span className="tfb-spec-orange" />
+            <span className="tfb-spec-blue" />
+            <span className="tfb-spec-green" />
+            <span className="tfb-spec-purple" />
+          </div>
+          <div className="tfb-hero-band">
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
               <span style={{
                 fontSize: '10.5px', fontWeight: '800', letterSpacing: '0.06em', textTransform: 'uppercase',
-                backgroundColor: '#F5A524', color: '#14245C', padding: '2px 9px', borderRadius: '9999px'
+                backgroundColor: '#F9BE7A', color: '#4A1544', padding: '3px 11px', borderRadius: '9999px'
               }}>
                 Student Feedback
               </span>
-              <span style={{ fontSize: '11px', fontWeight: '600', color: '#CBD5E1', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                <ShieldCheck size={13} color="#86EFAC" /> Public Form
+              <span style={{
+                fontSize: '11px', fontWeight: '600', color: '#F3E8F2',
+                padding: '2.5px 10px', borderRadius: '9999px',
+                border: '1px solid rgba(255,255,255,0.42)',
+                backgroundColor: 'rgba(255,255,255,0.08)'
+              }}>
+                Takes about 30 sec
               </span>
             </div>
-            <h1 style={{ margin: '4px 0 0 0', fontSize: 'clamp(19px, 4.5vw, 25px)', fontWeight: '900', letterSpacing: '-0.02em', lineHeight: 1.2 }}>
-              Transport Service Feedback Form
+            <h1 style={{ margin: '2px 0 0 0', fontSize: 'clamp(21px, 4.5vw, 26px)', fontWeight: '900', letterSpacing: '-0.02em', lineHeight: 1.18 }}>
+              Transport Service Feedback
             </h1>
-            <p style={{ margin: '3px 0 0 0', fontSize: '13px', color: '#E2E8F0', fontWeight: '500' }}>
-              Rathinam Group of Institutions · Campus Bus Operations
+            <p style={{ margin: 0, fontSize: '13px', color: '#F2DFEF', fontWeight: '500' }}>
+              Campus Bus Operations · Your voice helps us improve every ride
             </p>
           </div>
         </header>
 
         {submittedInfo ? (
-          <div style={{
-            backgroundColor: '#ffffff', borderRadius: '20px', border: '1px solid #BBF7D0',
-            padding: '32px 24px', boxShadow: '0 14px 36px rgba(20, 36, 92, 0.1)',
-            textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '14px'
-          }}>
-            <div style={{ width: '68px', height: '68px', borderRadius: '50%', backgroundColor: '#E4F6EC', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <CheckCircle2 size={38} color="#18A058" />
+          <div className="tfb-success-card">
+            <div className="tfb-success-ring">
+              <CheckCircle2 size={42} color="#18A058" strokeWidth={2.2} />
             </div>
             <div>
-              <h2 style={{ margin: 0, fontSize: '22px', fontWeight: '900', color: '#14245C' }}>Thank You for Your Feedback!</h2>
-              <p style={{ margin: '6px 0 0 0', fontSize: '13.5px', color: '#64748B', maxWidth: '460px' }}>
-                Your response has been saved and shared with the Campus Transport Operations team.
+              <h2 style={{ margin: 0, fontSize: '23px', fontWeight: '900', color: '#14245C' }}>
+                Thank You for Your Feedback!
+              </h2>
+              <p style={{ margin: '6px 0 0 0', fontSize: '13.5px', color: '#64748B', maxWidth: '460px', lineHeight: 1.5 }}>
+                Your response has been saved securely and shared with the Campus Transport Operations team.
               </p>
             </div>
             <div style={{
-              width: '100%', maxWidth: '440px', backgroundColor: '#F8FAFC', borderRadius: '14px',
-              border: '1px solid #E2E8F0', padding: '14px 18px',
-              display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', textAlign: 'left', fontSize: '13px'
+              width: '100%', maxWidth: '460px', backgroundColor: '#F8FAFC', borderRadius: '16px',
+              border: '1px solid #E2E8F0', padding: '16px 18px',
+              display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', textAlign: 'left', fontSize: '13px'
             }}>
               <div>
                 <div style={{ fontSize: '10.5px', fontWeight: '700', color: '#64748B', textTransform: 'uppercase' }}>Reference ID</div>
-                <div style={{ fontWeight: '900', color: '#14245C', fontSize: '15px' }}>{submittedInfo.ticket_ref}</div>
+                <div style={{ fontWeight: '900', color: '#7B2082', fontSize: '16px' }}>{submittedInfo.ticket_ref}</div>
               </div>
               <div>
-                <div style={{ fontSize: '10.5px', fontWeight: '700', color: '#64748B', textTransform: 'uppercase' }}>Submission Type</div>
-                <div style={{ fontWeight: '800', color: submittedInfo.submission_type === 'Repeated' ? '#B45309' : '#1E3A8A' }}>{submittedInfo.submission_type}</div>
+                <div style={{ fontSize: '10.5px', fontWeight: '700', color: '#64748B', textTransform: 'uppercase' }}>Remark Type</div>
+                <div style={{ fontWeight: '800', color: submittedInfo.submission_type === 'Repeated' ? '#B45309' : '#1E3A8A' }}>
+                  {submittedInfo.submission_type}
+                </div>
               </div>
               <div>
                 <div style={{ fontSize: '10.5px', fontWeight: '700', color: '#64748B', textTransform: 'uppercase' }}>Student / Roll No</div>
@@ -579,217 +659,241 @@ export default function TransportFeedbackFormPage() {
                 <div style={{ fontWeight: '700', color: '#0F172A' }}>{submittedInfo.fleet} · {submittedInfo.vehicle_no}</div>
               </div>
             </div>
-            <button type="button" onClick={resetForm} style={{
-              marginTop: '6px', minHeight: '44px', padding: '10px 24px', borderRadius: '9999px',
-              backgroundColor: '#14245C', color: '#ffffff', fontSize: '13.5px', fontWeight: '800',
-              display: 'inline-flex', alignItems: 'center', gap: '8px', cursor: 'pointer', border: 'none'
-            }}>
+            <button
+              type="button"
+              onClick={resetForm}
+              className="tfb-cta-btn"
+              style={{
+                marginTop: '6px', minHeight: '46px', padding: '10px 26px', borderRadius: '9999px',
+                background: 'linear-gradient(135deg, #14245C 0%, #7B2082 100%)',
+                color: '#ffffff', fontSize: '13.5px', fontWeight: '800',
+                display: 'inline-flex', alignItems: 'center', gap: '8px', cursor: 'pointer', border: 'none',
+                boxShadow: '0 8px 20px rgba(20, 36, 92, 0.22)'
+              }}
+            >
               <RotateCcw size={15} /> <span>Submit Another Response</span>
             </button>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <form onSubmit={handleFormSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             {errorMsg && (
-              <div style={{
-                padding: '12px 16px', borderRadius: '12px', backgroundColor: '#FEF2F2',
-                border: '1px solid #FECACA', color: '#991B1B', fontSize: '13px', fontWeight: '700',
-                display: 'flex', alignItems: 'center', gap: '8px'
-              }}>
+              <div
+                className="tfb-error-banner"
+                style={{
+                  padding: '12px 16px', borderRadius: '13px', backgroundColor: '#FEF2F2',
+                  border: '1.5px solid #FECACA', color: '#991B1B', fontSize: '13px', fontWeight: '700',
+                  display: 'flex', alignItems: 'center', gap: '8px'
+                }}
+              >
                 <AlertCircle size={17} style={{ flexShrink: 0 }} /> <span>{errorMsg}</span>
               </div>
             )}
 
-            {/* SECTION 1: Bus, Travel & Student Details (Driven live from Master DB!) */}
-            <section style={{
-              backgroundColor: '#ffffff', borderRadius: '18px', border: '1px solid #E1E6F2',
-              padding: '20px', boxShadow: '0 8px 24px rgba(20, 36, 92, 0.06)',
-              display: 'flex', flexDirection: 'column', gap: '15px'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', borderBottom: '1px solid #F1F5F9', paddingBottom: '10px' }}>
-                <div style={{ width: '34px', height: '34px', borderRadius: '10px', backgroundColor: '#EAF0FF', color: '#14245C', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                  <Bus size={18} />
+            {/* SECTION 1: Bus Details */}
+            {currentStep === 1 && (
+              <section key="step-1" className="tfb-section-card">
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', paddingBottom: '4px' }}>
+                  <div style={{
+                    width: '40px', height: '40px', borderRadius: '11px',
+                    backgroundColor: '#E8F4FC', color: '#1E5B7D',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0
+                  }}>
+                    <Bus size={20} />
+                  </div>
+                  <div>
+                    <h2 style={{ margin: 0, fontSize: '16.5px', fontWeight: '800', color: '#74236C' }}>Bus Details</h2>
+                    <p style={{ margin: '1px 0 0 0', fontSize: '12px', color: '#64748B' }}>Step 1 of 3 · Fleet, bus, route and travel date</p>
+                  </div>
                 </div>
-                <div>
-                  <h2 style={{ margin: 0, fontSize: '15.5px', fontWeight: '800', color: '#14245C' }}>1. Bus &amp; Student Details</h2>
-                  <p style={{ margin: 0, fontSize: '12px', color: '#64748B' }}>All starred (*) fields are required</p>
-                </div>
-              </div>
 
-              {/* New Feedback vs Repeated */}
-              {scannedHint && (
-                <div style={{
-                  display: 'flex', alignItems: 'center', gap: '9px', flexWrap: 'wrap',
-                  padding: '10px 14px', borderRadius: '11px',
-                  backgroundColor: '#E4F6EC', border: '1px solid #A7F3D0',
-                  color: '#0F6B3A', fontSize: '12.5px', fontWeight: '700'
-                }}>
-                  <Bus size={15} />
-                  <span>
-                    QR Auto-Filled: <strong>{scannedHint.bus}</strong> ({scannedHint.fleetLabel})
-                    {scannedHint.route ? ` · ${scannedHint.route}` : ''}
-                  </span>
-                </div>
-              )}
-
-              <div>
-                <label style={labelStyle}>
-                  <Repeat size={12} style={{ verticalAlign: '-1px', marginRight: '5px' }} />
-                  Feedback Type <span style={{ color: '#DC2626' }}>*</span>
-                </label>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                  {options.submission_types.map((st) => {
-                    const active = form.submission_type === st;
-                    const isRepeated = st === 'Repeated';
-                    return (
-                      <button
-                        key={st}
-                        type="button"
-                        onClick={() => setForm((p) => ({ ...p, submission_type: st }))}
-                        aria-pressed={active}
-                        style={{
-                          minHeight: '44px', padding: '9px 14px', borderRadius: '11px',
-                          border: active ? `2px solid ${isRepeated ? '#D97706' : '#14245C'}` : '1.5px solid #CBD5E1',
-                          backgroundColor: active ? (isRepeated ? '#FEF3C7' : '#EAF0FF') : '#F8FAFC',
-                          color: active ? (isRepeated ? '#92400E' : '#14245C') : '#475569',
-                          fontSize: '13.5px', fontWeight: '800', cursor: 'pointer'
-                        }}
-                      >
-                        {active ? '✓ ' : ''}{st}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Dynamic BUS Fleet / Institution from Master */}
-              <div>
-                <label style={labelStyle}>BUS Fleet / Institution <span style={{ color: '#DC2626' }}>*</span></label>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                  {options.fleet_items.map((fl) => {
-                    const active = form.fleet === fl.name;
-                    return (
-                      <button
-                        key={fl.name}
-                        type="button"
-                        onClick={() => handleFleetChange(fl.name)}
-                        style={{
-                          flex: '1 1 110px', minHeight: '42px', padding: '8px 14px', borderRadius: '10px',
-                          border: active ? '2px solid #14245C' : '1.5px solid #E2E8F0',
-                          backgroundColor: active ? '#14245C' : '#F8FAFC',
-                          color: active ? '#F5A524' : '#334155',
-                          fontSize: '13.5px', fontWeight: '800', cursor: 'pointer'
-                        }}
-                      >
-                        {fl.label || fl.name}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Bus / Vehicle Number & Route Name */}
-              <div className="responsive-form-2col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
-                <div>
-                  <label style={labelStyle} htmlFor="tfb-bus-select">Bus / Vehicle Number</label>
-                  <select
-                    id="tfb-bus-select"
-                    value={useCustomBus ? '__OTHER__' : form.vehicle_no}
-                    onChange={(e) => handleBusSelect(e.target.value)}
-                    disabled={loadingOpts}
-                    style={inputStyle}
+                {scannedHint && (
+                  <div
+                    className="tfb-qr-banner"
+                    style={{
+                      display: 'flex', alignItems: 'center', gap: '9px', flexWrap: 'wrap',
+                      padding: '10px 14px', borderRadius: '12px',
+                      backgroundColor: '#E4F6EC', border: '1px solid #86EFAC',
+                      color: '#0F6B3A', fontSize: '12.5px', fontWeight: '700'
+                    }}
                   >
-                    <option value="">{loadingOpts ? 'Loading buses...' : '-- Select Bus --'}</option>
-                    {fleetVehicles.map((v) => (
-                      <option key={v.vehicle_no} value={v.vehicle_no}>
-                        {v.vehicle_no}{v.route ? ` — ${v.route}` : ''}
-                      </option>
+                    <Bus size={15} />
+                    <span>
+                      QR Auto-Filled: <strong>{scannedHint.bus}</strong> ({scannedHint.fleetLabel})
+                      {scannedHint.route ? ` · ${scannedHint.route}` : ''}
+                    </span>
+                  </div>
+                )}
+
+                <div>
+                  <label style={labelStyle} htmlFor="tfb-fleet-select">
+                    BUS Fleet / Institution <span style={{ color: '#DC2626' }}>*</span>
+                  </label>
+                  <select
+                    id="tfb-fleet-select"
+                    className="tfb-input"
+                    required
+                    value={form.fleet}
+                    onChange={(e) => handleFleetChange(e.target.value)}
+                    style={{ fontWeight: '600' }}
+                  >
+                    {options.fleet_items.map((fl) => (
+                      <option key={fl.name} value={fl.name}>{fl.label || fl.name}</option>
                     ))}
-                    <option value="__OTHER__">Other / Not Listed (Type Manually)</option>
                   </select>
-                  {useCustomBus && (
+                </div>
+
+                <div className="responsive-form-2col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
+                  <div>
+                    <label style={labelStyle} htmlFor="tfb-bus-select">Bus / Vehicle Number</label>
+                    <select
+                      id="tfb-bus-select"
+                      className="tfb-input"
+                      value={useCustomBus ? '__OTHER__' : form.vehicle_no}
+                      onChange={(e) => handleBusSelect(e.target.value)}
+                    >
+                      <option value="">-- Select Bus --</option>
+                      {fleetVehicles.map((v) => (
+                        <option key={v.vehicle_no} value={v.vehicle_no}>
+                          {v.vehicle_no}{v.route ? ` — ${v.route}` : ''}
+                        </option>
+                      ))}
+                      <option value="__OTHER__">Other / Not Listed</option>
+                    </select>
+                    {useCustomBus && (
+                      <input
+                        type="text"
+                        className="tfb-input"
+                        placeholder="Type Bus No (e.g. TN99 XX 1234)"
+                        value={form.custom_vehicle_no}
+                        onChange={(e) => setForm((p) => ({ ...p, custom_vehicle_no: e.target.value }))}
+                        style={{ marginTop: '8px' }}
+                      />
+                    )}
+                  </div>
+
+                  <div>
+                    <label style={labelStyle} htmlFor="tfb-route">Route Name</label>
                     <input
+                      id="tfb-route"
                       type="text"
-                      placeholder="Enter bus number (e.g. TN 99 X 1234)"
-                      value={form.custom_vehicle_no}
-                      onChange={(e) => setForm((p) => ({ ...p, custom_vehicle_no: e.target.value }))}
-                      style={{ ...inputStyle, marginTop: '8px' }}
+                      className="tfb-input"
+                      placeholder="Auto-filled or type route name"
+                      value={form.route}
+                      onChange={(e) => setForm((p) => ({ ...p, route: e.target.value }))}
                     />
-                  )}
+                  </div>
                 </div>
 
-                <div>
-                  <label style={labelStyle} htmlFor="tfb-route">Route Name</label>
-                  <input
-                    id="tfb-route"
-                    type="text"
-                    placeholder="Auto-filled or type route name"
-                    value={form.route}
-                    onChange={(e) => setForm((p) => ({ ...p, route: e.target.value }))}
-                    style={inputStyle}
-                  />
-                </div>
-              </div>
-
-              {/* Boarding Point / Stop (Dropdown from Master if stops exist!) & Travel Date */}
-              <div className="responsive-form-2col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
-                <div>
-                  <label style={labelStyle} htmlFor="tfb-stop">
-                    <MapPin size={12} style={{ verticalAlign: '-1px', marginRight: '4px' }} />
-                    Boarding Point / Stop
-                  </label>
-                  {busStops.length > 0 ? (
-                    <>
-                      <select
+                <div className="responsive-form-2col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
+                  <div>
+                    <label style={labelStyle} htmlFor="tfb-stop">
+                      <MapPin size={12} style={{ verticalAlign: '-1px', marginRight: '4px' }} />
+                      Boarding Point / Stop
+                    </label>
+                    {busStops.length > 0 ? (
+                      <>
+                        <select
+                          id="tfb-stop"
+                          className="tfb-input"
+                          value={useCustomStop ? '__OTHER__' : form.boarding_point}
+                          onChange={(e) => handleStopSelect(e.target.value)}
+                        >
+                          <option value="">-- Select Boarding Stop --</option>
+                          {busStops.map((s) => (
+                            <option key={s} value={s}>{s}</option>
+                          ))}
+                          <option value="__OTHER__">Other Stop (Type Manually)</option>
+                        </select>
+                        {useCustomStop && (
+                          <input
+                            type="text"
+                            className="tfb-input"
+                            placeholder="Enter your boarding stop"
+                            value={form.custom_boarding_point}
+                            onChange={(e) => setForm((p) => ({ ...p, custom_boarding_point: e.target.value }))}
+                            style={{ marginTop: '8px' }}
+                          />
+                        )}
+                      </>
+                    ) : (
+                      <input
                         id="tfb-stop"
-                        value={useCustomStop ? '__OTHER__' : form.boarding_point}
-                        onChange={(e) => handleStopSelect(e.target.value)}
-                        style={inputStyle}
-                      >
-                        <option value="">-- Select Boarding Stop --</option>
-                        {busStops.map((s) => (
-                          <option key={s} value={s}>{s}</option>
-                        ))}
-                        <option value="__OTHER__">Other Stop (Type Manually)</option>
-                      </select>
-                      {useCustomStop && (
-                        <input
-                          type="text"
-                          placeholder="Enter your boarding stop"
-                          value={form.custom_boarding_point}
-                          onChange={(e) => setForm((p) => ({ ...p, custom_boarding_point: e.target.value }))}
-                          style={{ ...inputStyle, marginTop: '8px' }}
-                        />
-                      )}
-                    </>
-                  ) : (
+                        type="text"
+                        className="tfb-input"
+                        placeholder="e.g. Gandhipuram, Singanallur"
+                        value={form.boarding_point}
+                        onChange={(e) => setForm((p) => ({ ...p, boarding_point: e.target.value }))}
+                      />
+                    )}
+                  </div>
+
+                  <div>
+                    <label style={labelStyle} htmlFor="tfb-date">
+                      <Calendar size={12} style={{ verticalAlign: '-1px', marginRight: '4px' }} />
+                      Travel Date
+                    </label>
                     <input
-                      id="tfb-stop"
-                      type="text"
-                      placeholder="e.g. Gandhipuram, Singanallur"
-                      value={form.boarding_point}
-                      onChange={(e) => setForm((p) => ({ ...p, boarding_point: e.target.value }))}
-                      style={inputStyle}
+                      id="tfb-date"
+                      type="date"
+                      className="tfb-input"
+                      value={form.travel_date}
+                      onChange={(e) => setForm((p) => ({ ...p, travel_date: e.target.value }))}
                     />
-                  )}
+                  </div>
                 </div>
 
-                <div>
-                  <label style={labelStyle} htmlFor="tfb-date">
-                    <Calendar size={12} style={{ verticalAlign: '-1px', marginRight: '4px' }} />
-                    Travel Date
-                  </label>
-                  <input
-                    id="tfb-date"
-                    type="date"
-                    value={form.travel_date}
-                    onChange={(e) => setForm((p) => ({ ...p, travel_date: e.target.value }))}
-                    style={inputStyle}
-                  />
+                <div style={{ paddingTop: '6px' }}>
+                  <button
+                    type="button"
+                    className="tfb-cta-btn"
+                    onClick={handleNextFromStep1}
+                    style={{
+                      width: '100%', minHeight: '48px', padding: '12px 24px', borderRadius: '12px',
+                      backgroundColor: '#74236C',
+                      color: '#FFFFFF', fontSize: '14.5px', fontWeight: '800',
+                      display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
+                      cursor: 'pointer', border: 'none',
+                      boxShadow: '0 6px 18px rgba(116, 35, 108, 0.24)'
+                    }}
+                  >
+                    <span>Next: Student Details</span>
+                    <ArrowRight size={17} color="#F9BE7A" />
+                  </button>
                 </div>
-              </div>
+              </section>
+            )}
 
-              {/* Email, Name, Roll No */}
-              <div style={{ borderTop: '1px solid #F1F5F9', paddingTop: '14px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            {/* SECTION 2: Student Details */}
+            {currentStep === 2 && (
+              <section key="step-2" className="tfb-section-card">
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', paddingBottom: '4px' }}>
+                  <div style={{
+                    width: '40px', height: '40px', borderRadius: '11px',
+                    backgroundColor: '#FEF1E4', color: '#C2590A',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0
+                  }}>
+                    <User size={20} />
+                  </div>
+                  <div>
+                    <h2 style={{ margin: 0, fontSize: '16.5px', fontWeight: '800', color: '#74236C' }}>Student Details</h2>
+                    <p style={{ margin: '1px 0 0 0', fontSize: '12px', color: '#64748B' }}>Step 2 of 3 · All starred (*) fields are required</p>
+                  </div>
+                </div>
+
+                <div style={{
+                  display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px',
+                  padding: '10px 14px', borderRadius: '11px', backgroundColor: '#F3F6FB', border: '1px solid #D5DCEE',
+                  fontSize: '12px', color: '#14245C', fontWeight: '700'
+                }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                    <Bus size={14} color="#1E9AD6" />
+                    <span>{activeFleetLabel}{activeBusDisplay ? ` · ${activeBusDisplay}` : ''}{form.route ? ` · ${form.route}` : ''}</span>
+                  </span>
+                  <button type="button" onClick={() => goToStep(1)} style={{ background: 'none', border: 'none', color: '#7B2082', fontSize: '11.5px', fontWeight: '800', cursor: 'pointer', textDecoration: 'underline', padding: 0 }}>
+                    Change Bus
+                  </button>
+                </div>
+
                 <div>
                   <label style={labelStyle} htmlFor="tfb-email">
                     <Mail size={12} style={{ verticalAlign: '-1px', marginRight: '4px' }} />
@@ -798,12 +902,12 @@ export default function TransportFeedbackFormPage() {
                   <input
                     id="tfb-email"
                     type="email"
+                    className="tfb-input"
                     required
                     maxLength={160}
                     placeholder="student@rathinam.in"
                     value={form.email}
                     onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))}
-                    style={inputStyle}
                   />
                 </div>
 
@@ -816,12 +920,12 @@ export default function TransportFeedbackFormPage() {
                     <input
                       id="tfb-name"
                       type="text"
+                      className="tfb-input"
                       required
                       maxLength={120}
                       placeholder="Enter your full name"
                       value={form.student_name}
                       onChange={(e) => setForm((p) => ({ ...p, student_name: e.target.value }))}
-                      style={inputStyle}
                     />
                   </div>
                   <div>
@@ -832,64 +936,185 @@ export default function TransportFeedbackFormPage() {
                     <input
                       id="tfb-roll"
                       type="text"
+                      className="tfb-input"
                       required
                       maxLength={80}
                       placeholder="Enter your roll number"
                       value={form.roll_no}
                       onChange={(e) => setForm((p) => ({ ...p, roll_no: e.target.value }))}
-                      style={inputStyle}
                     />
                   </div>
                 </div>
-              </div>
-            </section>
 
-            {/* SECTION 2: Dynamic Google Forms-Style Questions from Master DB */}
-            <section style={{
-              backgroundColor: '#ffffff', borderRadius: '18px', border: '1px solid #E1E6F2',
-              padding: '20px', boxShadow: '0 4px 16px rgba(20, 36, 92, 0.04)',
-              display: 'flex', flexDirection: 'column', gap: '12px'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', borderBottom: '1px solid #F1F5F9', paddingBottom: '10px' }}>
-                <div style={{ width: '34px', height: '34px', borderRadius: '10px', backgroundColor: '#EAF0FF', color: '#2F4BB8', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                  <ClipboardList size={18} />
+                <div className="tfb-nav-row" style={{ paddingTop: '8px' }}>
+                  <button
+                    type="button"
+                    className="tfb-choice-btn tfb-back-btn"
+                    onClick={() => goToStep(1)}
+                    style={{
+                      minHeight: '48px', padding: '12px 18px', borderRadius: '12px',
+                      backgroundColor: '#FFFFFF', color: '#74236C', border: '1.5px solid #D9DCE3',
+                      fontSize: '14px', fontWeight: '800',
+                      display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px', cursor: 'pointer'
+                    }}
+                  >
+                    <ArrowLeft size={16} /> <span>Back</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="tfb-cta-btn"
+                    onClick={handleNextFromStep2}
+                    style={{
+                      minHeight: '48px', padding: '12px 24px', borderRadius: '12px',
+                      backgroundColor: '#74236C',
+                      color: '#FFFFFF', fontSize: '14.5px', fontWeight: '800',
+                      display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
+                      cursor: 'pointer', border: 'none',
+                      boxShadow: '0 6px 18px rgba(116, 35, 108, 0.24)'
+                    }}
+                  >
+                    <span>Next: Your Feedback</span>
+                    <ArrowRight size={17} color="#F9BE7A" />
+                  </button>
                 </div>
-                <div>
-                  <h2 style={{ margin: 0, fontSize: '15.5px', fontWeight: '800', color: '#14245C' }}>2. Feedback Questions</h2>
-                  <p style={{ margin: 0, fontSize: '12px', color: '#64748B' }}>Answer the questions below about your transport experience</p>
+              </section>
+            )}
+
+            {/* FINAL SECTION: Your Feedback */}
+            {currentStep === 3 && (
+              <div key="step-3" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                <section className="tfb-section-card">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px', paddingBottom: '4px' }}>
+                    <div style={{
+                      width: '40px', height: '40px', borderRadius: '11px',
+                      backgroundColor: '#EEF5DB', color: '#4E6B0E',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0
+                    }}>
+                      <ClipboardList size={20} />
+                    </div>
+                    <div>
+                      <h2 style={{ margin: 0, fontSize: '16.5px', fontWeight: '800', color: '#74236C' }}>Your Feedback</h2>
+                      <p style={{ margin: '1px 0 0 0', fontSize: '12px', color: '#64748B' }}>Step 3 of 3 · Answer the questions below about your ride</p>
+                    </div>
+                  </div>
+
+                  <div style={{
+                    display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px',
+                    padding: '10px 14px', borderRadius: '11px', backgroundColor: '#F3F6FB', border: '1px solid #D5DCEE',
+                    fontSize: '12px', color: '#14245C', fontWeight: '700'
+                  }}>
+                    <span>
+                      {activeFleetLabel}{activeBusDisplay ? ` · ${activeBusDisplay}` : ''} · {form.student_name.trim()} ({form.roll_no.trim()})
+                    </span>
+                    <button type="button" onClick={() => goToStep(2)} style={{ background: 'none', border: 'none', color: '#7B2082', fontSize: '11.5px', fontWeight: '800', cursor: 'pointer', textDecoration: 'underline', padding: 0 }}>
+                      Edit Details
+                    </button>
+                  </div>
+
+                  {loadingOpts ? (
+                    <div style={{ padding: '20px', textAlign: 'center', color: '#64748B', fontSize: '13px' }}>Loading questions...</div>
+                  ) : options.questions.length === 0 ? (
+                    <div style={{ padding: '20px', textAlign: 'center', color: '#64748B', fontSize: '13px' }}>No active feedback questions configured yet.</div>
+                  ) : (
+                    <>
+                      {options.questions.map((q, idx) => {
+                        const isSuggestionsBlock = q.question_key === 'comments';
+                        const subTypeSelector = isSuggestionsBlock ? (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                            <label
+                              htmlFor="tfb-submission-type-select"
+                              style={{ fontSize: '11.5px', fontWeight: '700', color: '#475569', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+                            >
+                              <Repeat size={12} color="#7B2082" />
+                              <span>Feedback Type (New / Repeated)</span>
+                            </label>
+                            <select
+                              id="tfb-submission-type-select"
+                              className="tfb-input"
+                              value={form.submission_type}
+                              onChange={(e) => setForm((p) => ({ ...p, submission_type: e.target.value }))}
+                              style={{ fontWeight: '600' }}
+                            >
+                              {options.submission_types.map((st) => (
+                                <option key={st} value={st}>{st}</option>
+                              ))}
+                            </select>
+                          </div>
+                        ) : null;
+                        return (
+                          <DynamicQuestionField
+                            key={q.question_key}
+                            q={q}
+                            number={idx + 1}
+                            value={answers[q.question_key]}
+                            onChange={(val) => setAnswers((prev) => ({ ...prev, [q.question_key]: val }))}
+                            extraBeforeInput={subTypeSelector}
+                            delayMs={Math.min(idx * 45, 320)}
+                          />
+                        );
+                      })}
+                      {!options.questions.some((q) => q.question_key === 'comments') && (
+                        <div className="tfb-q-card" style={{ padding: '16px', borderRadius: '15px', backgroundColor: '#F8FAFC', border: '1px solid #E2E8F0', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                          <label htmlFor="tfb-submission-type-fallback" style={{ ...labelStyle, marginBottom: 0 }}>
+                            <Repeat size={12} style={{ verticalAlign: '-1px', marginRight: '5px' }} />
+                            Remark Type <span style={{ color: '#DC2626' }}>*</span>
+                          </label>
+                          <select
+                            id="tfb-submission-type-fallback"
+                            className="tfb-input"
+                            value={form.submission_type}
+                            onChange={(e) => setForm((p) => ({ ...p, submission_type: e.target.value }))}
+                            style={{ fontWeight: '600' }}
+                          >
+                            {options.submission_types.map((st) => (
+                              <option key={st} value={st}>{st}</option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </section>
+
+                <div className="tfb-nav-row">
+                  <button
+                    type="button"
+                    className="tfb-choice-btn tfb-back-btn"
+                    onClick={() => goToStep(2)}
+                    style={{
+                      minHeight: '50px', padding: '12px 20px', borderRadius: '12px',
+                      backgroundColor: '#FFFFFF', color: '#74236C', border: '1.5px solid #D9DCE3',
+                      fontSize: '14px', fontWeight: '800',
+                      display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px', cursor: 'pointer'
+                    }}
+                  >
+                    <ArrowLeft size={16} /> <span>Back</span>
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="tfb-cta-btn"
+                    style={{
+                      minHeight: '50px', padding: '12px 24px', borderRadius: '12px',
+                      backgroundColor: submitting ? '#64748B' : '#74236C',
+                      color: '#FFFFFF', fontSize: '15px', fontWeight: '800',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '9px',
+                      cursor: submitting ? 'not-allowed' : 'pointer', border: 'none',
+                      boxShadow: '0 8px 22px rgba(116, 35, 108, 0.28)'
+                    }}
+                  >
+                    <Send size={17} color="#F9BE7A" />
+                    <span>{submitting ? 'Submitting Feedback...' : 'Submit Transport Feedback'}</span>
+                  </button>
                 </div>
               </div>
-
-              {loadingOpts ? (
-                <div style={{ padding: '20px', textAlign: 'center', color: '#64748B', fontSize: '13px' }}>Loading questions...</div>
-              ) : options.questions.length === 0 ? (
-                <div style={{ padding: '20px', textAlign: 'center', color: '#64748B', fontSize: '13px' }}>No active feedback questions configured yet.</div>
-              ) : (
-                options.questions.map((q, idx) => (
-                  <DynamicQuestionField
-                    key={q.question_key}
-                    q={q}
-                    number={idx + 1}
-                    value={answers[q.question_key]}
-                    onChange={(val) => setAnswers((prev) => ({ ...prev, [q.question_key]: val }))}
-                  />
-                ))
-              )}
-            </section>
-
-            <button type="submit" disabled={submitting} style={{
-              width: '100%', minHeight: '50px', padding: '12px 24px', borderRadius: '14px',
-              background: submitting ? '#64748B' : 'linear-gradient(135deg, #F5A524 0%, #E08D0A 100%)',
-              color: submitting ? '#ffffff' : '#14245C', fontSize: '15px', fontWeight: '900',
-              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '9px',
-              cursor: submitting ? 'not-allowed' : 'pointer', border: 'none',
-              boxShadow: '0 8px 22px rgba(245, 165, 36, 0.35)'
-            }}>
-              <Send size={17} />
-              <span>{submitting ? 'Submitting Feedback...' : 'Submit Transport Feedback'}</span>
-            </button>
+            )}
           </form>
         )}
+
+        <footer style={{ textAlign: 'center', fontSize: '11.5px', color: '#64748B', fontWeight: '500', marginTop: '4px' }}>
+          Official Rathinam Global University Campus Transport Portal
+        </footer>
       </div>
     </div>
   );

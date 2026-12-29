@@ -696,7 +696,7 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
           </div>
         ) : (
           <div style={{ overflowX: 'auto', width: '100%' }}>
-            <table style={{ width: '100%', minWidth: '1120px', borderCollapse: 'collapse', fontSize: '12.5px' }}>
+            <table style={{ width: '100%', minWidth: '1280px', borderCollapse: 'collapse', fontSize: '12.5px' }}>
               <thead>
                 <tr style={{ backgroundColor: '#14245C', color: '#ffffff', textAlign: 'left' }}>
                   <th style={{ padding: '11px 12px' }}>Ref &amp; Type</th>
@@ -707,6 +707,7 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
                   <th style={{ padding: '11px 12px' }}>Polite Staff</th>
                   <th style={{ padding: '11px 12px' }}>Seats</th>
                   <th style={{ padding: '11px 12px' }}>Route Info</th>
+                  <th style={{ padding: '11px 12px', minWidth: '210px' }}>Remarks / Suggestions</th>
                   <th style={{ padding: '11px 12px' }}>Rating</th>
                   <th style={{ padding: '11px 12px' }}>Status</th>
                   <th style={{ padding: '11px 12px', textAlign: 'right' }}>Actions</th>
@@ -746,6 +747,23 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
                       <td style={{ padding: '11px 10px' }}><AnswerPill val={r.q_polite_staff} /></td>
                       <td style={{ padding: '11px 10px' }}><AnswerPill val={r.q_sufficient_seats} /></td>
                       <td style={{ padding: '11px 10px' }}><AnswerPill val={r.q_changes_communicated} /></td>
+                      <td style={{ padding: '11px 12px', minWidth: '210px', maxWidth: '270px' }}>
+                        <span style={{
+                          display: 'inline-block', marginBottom: '4px', padding: '1px 7px', borderRadius: '9999px',
+                          fontSize: '10px', fontWeight: '800', backgroundColor: subSt.bg, color: subSt.color, border: `1px solid ${subSt.border}`
+                        }}>
+                          {r.submission_type}
+                        </span>
+                        <div
+                          title={r.comments || ''}
+                          style={{
+                            fontSize: '12px', color: r.comments ? '#1E293B' : '#94A3B8', lineHeight: 1.4,
+                            display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden'
+                          }}
+                        >
+                          {r.comments || 'No remarks typed'}
+                        </div>
+                      </td>
                       <td style={{ padding: '11px 12px', whiteSpace: 'nowrap' }}>
                         {r.rating_overall ? (
                           <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
@@ -828,7 +846,22 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
               <div className="responsive-form-2col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', backgroundColor: '#F8FAFC', borderRadius: '12px', padding: '12px 14px', border: '1px solid #E2E8F0' }}>
                 <div><strong>Name:</strong> {selectedRow.student_name || '—'}</div>
                 <div><strong>Roll No:</strong> {selectedRow.roll_no || '—'}</div>
-                <div style={{ gridColumn: '1 / -1' }}><strong>Email:</strong> {selectedRow.email || '—'}</div>
+                <div style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
+                  <span><strong>Email:</strong> {selectedRow.email || '—'}</span>
+                  {selectedRow.email_status && (
+                    <span
+                      title={selectedRow.email_error || (selectedRow.email_sent_at ? `Sent ${fmtDate(selectedRow.email_sent_at)}` : '')}
+                      style={{
+                        fontSize: '11px', fontWeight: '800', padding: '2px 8px', borderRadius: '9999px',
+                        backgroundColor: selectedRow.email_status === 'sent' ? '#E4F6EC' : (selectedRow.email_status === 'failed' ? '#FDE8E8' : '#F1F5F9'),
+                        color: selectedRow.email_status === 'sent' ? '#0F6B3A' : (selectedRow.email_status === 'failed' ? '#991B1B' : '#64748B'),
+                        border: `1px solid ${selectedRow.email_status === 'sent' ? '#86EFAC' : (selectedRow.email_status === 'failed' ? '#FECACA' : '#CBD5E1')}`
+                      }}
+                    >
+                      Confirmation Email: {selectedRow.email_status === 'sent' ? 'Sent ✓' : (selectedRow.email_status === 'failed' ? 'Failed' : selectedRow.email_status)}
+                    </span>
+                  )}
+                </div>
                 <div><strong>Fleet / Bus:</strong> {selectedRow.fleet} · {selectedRow.vehicle_no || 'Unspecified'}</div>
                 <div><strong>Route:</strong> {selectedRow.route || '—'}</div>
                 <div><strong>Boarding Stop:</strong> {selectedRow.boarding_point || '—'}</div>

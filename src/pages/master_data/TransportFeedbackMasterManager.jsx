@@ -2,10 +2,11 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   Bus, Plus, Trash2, Edit3, Save, RefreshCw, ArrowUp, ArrowDown,
   ExternalLink, CheckCircle2, AlertCircle, X, Search, MapPin, Copy,
-  ListChecks, ChevronDownSquare, CheckSquare, Star, AlignLeft, Type, Eye, EyeOff, QrCode
+  ListChecks, ChevronDownSquare, CheckSquare, Star, AlignLeft, Type, Eye, EyeOff, QrCode, Mail
 } from 'lucide-react';
 import { APP_BASE } from '../../utils/api';
 import TransportFeedbackQrModal from '../../components/transport/TransportFeedbackQrModal';
+import TransportFeedbackEmailSettings from './TransportFeedbackEmailSettings';
 
 const QUESTION_TYPE_META = [
   { id: 'multiple_choice', label: 'Multiple Choice', Icon: ListChecks, hasOptions: true },
@@ -567,9 +568,26 @@ export default function TransportFeedbackMasterManager() {
         >
           <Bus size={15} /> Fleets, Buses, Routes &amp; Stops ({buses.length})
         </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('email')}
+          style={{
+            minHeight: '42px', padding: '8px 20px', borderRadius: '9999px',
+            border: activeTab === 'email' ? '1.5px solid #14245C' : '1px solid #CBD5E1',
+            backgroundColor: activeTab === 'email' ? '#14245C' : '#ffffff',
+            color: activeTab === 'email' ? '#F5A524' : '#475569',
+            fontSize: '13px', fontWeight: '800', cursor: 'pointer',
+            display: 'inline-flex', alignItems: 'center', gap: '7px'
+          }}
+        >
+          <Mail size={15} /> Email Settings
+        </button>
       </div>
 
-      {loading ? (
+      {activeTab === 'email' ? (
+        <TransportFeedbackEmailSettings onFlash={flash} />
+      ) : loading ? (
         <div style={{ padding: '48px', textAlign: 'center', color: '#64748B', fontWeight: '600', backgroundColor: '#ffffff', borderRadius: '16px', border: '1px solid #E1E6F2' }}>
           Loading master configuration from database...
         </div>
