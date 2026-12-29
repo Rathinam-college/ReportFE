@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import {
   MessageSquareText, Star, RefreshCw, Download, Copy, Check, ExternalLink,
   Search, Trash2, AlertTriangle, CheckCircle2, Eye, X, Save, Bus, Filter, Settings2, QrCode, Camera,
-  ChevronDown, ChevronUp
+  ChevronDown, ChevronUp, FileSpreadsheet, Calendar, Mail
 } from 'lucide-react';
 import { APP_BASE } from '../../../utils/api';
 import TransportFeedbackQrModal from '../../../components/transport/TransportFeedbackQrModal';
@@ -103,8 +103,26 @@ const ANS_BADGE = {
 const STATUS_BADGE = {
   New: { bg: '#EAF0FF', color: '#1E3A8A', border: '#BFDBFE' },
   Reviewed: { bg: '#FEF3C7', color: '#92400E', border: '#FCD34D' },
-  Resolved: { bg: '#E4F6EC', color: '#0F6B3A', border: '#A7F3D0' }
+  Completed: { bg: '#E4F6EC', color: '#0F6B3A', border: '#86EFAC' },
+  Resolved: { bg: '#E4F6EC', color: '#0F6B3A', border: '#86EFAC' }
 };
+
+const fmtMonthLabel = (ym) => {
+  if (!ym || !/^\d{4}-\d{2}$/.test(String(ym))) return ym || '';
+  const [yr, mo] = String(ym).split('-').map(Number);
+  const dt = new Date(yr, mo - 1, 1);
+  return Number.isNaN(dt.getTime()) ? ym : dt.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+};
+
+const getTodayIso = () => {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+};
+
+const getThisMonthIso = () => getTodayIso().slice(0, 7);
 
 const QUESTION_LABELS = [
   ['q_on_time', 'Does the bus arrive and leave on time every day?'],
@@ -141,12 +159,43 @@ function StarDots({ value = 0, size = 13 }) {
 }
 
 function AnswerPill({ val }) {
-  if (!val) return <span style={{ color: '#94A3B8' }}>—</span>;
-  const st = ANS_BADGE[val] || { bg: '#F1F5F9', color: '#334155', border: '#CBD5E1' };
+  if (val === undefined || val === null || val === '') return <span style={{ color: '#94A3B8' }}>—</span>;
+  const s = String(val).trim();
+  if (/^[1-5]$/.test(s)) {
+    const n = Number(s);
+    const tone = n <= 2
+      ? { bg: '#FEF2F2', color: '#991B1B', border: '#FCA5A5', star: '#DC2626' }
+      : n === 3
+        ? { bg: '#FFFBEB', color: '#92400E', border: '#FCD34D', star: '#D97706' }
+        : { bg: '#ECFDF5', color: '#065F46', border: '#86EFAC', star: '#16A34A' };
+    return (
+      <span
+        title={`${n} out of 5 stars`}
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: '3px',
+          padding: '3px 9px',
+          borderRadius: '9999px',
+          fontSize: '11px',
+          fontWeight: '800',
+          backgroundColor: tone.bg,
+          color: tone.color,
+          border: `1px solid ${tone.border}`,
+          whiteSpace: 'nowrap',
+          fontVariantNumeric: 'tabular-nums'
+        }}
+      >
+        <Star size={11} color={tone.star} fill={tone.star} />
+        <span>{n}/5</span>
+      </span>
+    );
+  }
+  const st = ANS_BADGE[s] || { bg: '#F1F5F9', color: '#334155', border: '#CBD5E1' };
   return (
     <span style={{
       display: 'inline-block',
-      padding: '2px 8px',
+      padding: '3px 9px',
       borderRadius: '9999px',
       fontSize: '11px',
       fontWeight: '800',
@@ -155,7 +204,7 @@ function AnswerPill({ val }) {
       border: `1px solid ${st.border}`,
       whiteSpace: 'nowrap'
     }}>
-      {val}
+      {s}
     </span>
   );
 }
@@ -165,6 +214,7 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
   const [masterQuestions, setMasterQuestions] = useState([]);
   const [summary, setSummary] = useState({
     total: 0,
+    total_all: 0,
     filtered_count: 0,
     avg_overall: 0,
     new_feedback_count: 0,
@@ -172,14 +222,20 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
     new_count: 0,
     reviewed_count: 0,
     resolved_count: 0,
+    damage_count: 0,
+    low_count: 0,
     question_stats: [],
     by_rating: {},
-    by_fleet: []
+    by_fleet: [],
+    available_months: []
   });
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
   const [copied, setCopied] = useState(false);
 
+  const [monthFilter, setMonthFilter] = useState('all');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
   const [fleetFilter, setFleetFilter] = useState('all');
   const [subTypeFilter, setSubTypeFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -190,6 +246,7 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
   const [expandedQs, setExpandedQs] = useState({});
   const [editStatus, setEditStatus] = useState('New');
   const [editNote, setEditNote] = useState('');
+  const [closeNoteError, setCloseNoteError] = useState('');
   const [savingId, setSavingId] = useState(null);
   const [toast, setToast] = useState('');
   const [qrModalOpen, setQrModalOpen] = useState(false);
@@ -205,18 +262,21 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
 
   const showToast = (msg) => {
     setToast(msg);
-    setTimeout(() => setToast(''), 3000);
+    setTimeout(() => setToast(''), 3500);
   };
 
   const buildQueryParams = useCallback(() => {
     const qs = new URLSearchParams();
+    if (monthFilter !== 'all') qs.set('month', monthFilter);
+    if (dateFrom) qs.set('date_from', dateFrom);
+    if (dateTo) qs.set('date_to', dateTo);
     if (fleetFilter !== 'all') qs.set('fleet', fleetFilter);
     if (subTypeFilter !== 'all') qs.set('submission_type', subTypeFilter);
     if (statusFilter !== 'all') qs.set('status', statusFilter);
     if (ratingFilter !== 'all') qs.set('rating_bucket', ratingFilter);
     if (searchTerm.trim()) qs.set('search', searchTerm.trim());
     return qs.toString();
-  }, [fleetFilter, subTypeFilter, statusFilter, ratingFilter, searchTerm]);
+  }, [monthFilter, dateFrom, dateTo, fleetFilter, subTypeFilter, statusFilter, ratingFilter, searchTerm]);
 
   const loadResponses = useCallback(async (opts = {}) => {
     const silent = Boolean(opts && opts.silent);
@@ -235,13 +295,13 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
       if (!res.ok) throw new Error(data.detail || 'Failed to load feedback responses');
       setRows(Array.isArray(data.rows) ? data.rows : []);
       if (data.summary) {
-        const nextTotal = Number(data.summary.total || 0);
-        if (silent && prevTotalRef.current !== null && nextTotal > prevTotalRef.current) {
-          const diff = nextTotal - prevTotalRef.current;
+        const nextTotalAll = Number(data.summary.total_all ?? data.summary.total ?? 0);
+        if (silent && prevTotalRef.current !== null && nextTotalAll > prevTotalRef.current) {
+          const diff = nextTotalAll - prevTotalRef.current;
           setToast(`+${diff} new feedback response${diff === 1 ? '' : 's'} received!`);
           setTimeout(() => setToast(''), 3500);
         }
-        prevTotalRef.current = nextTotal;
+        prevTotalRef.current = nextTotalAll;
         setSummary(data.summary);
       }
       if (Array.isArray(data.questions)) setMasterQuestions(data.questions);
@@ -292,6 +352,7 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
     setSelectedRow(row);
     setEditStatus(row.status || 'New');
     setEditNote(row.admin_note || '');
+    setCloseNoteError('');
     const nextExpanded = {};
     const ca = row.custom_answers || {};
     if (row.on_time_issue || ca.on_time_issue || row.on_time_remark || ca.on_time_remark) {
@@ -303,21 +364,32 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
     setExpandedQs(nextExpanded);
   };
 
-  const handleSaveReview = async (id, nextStatus, nextNote) => {
+  const handleSaveReview = async (id, nextStatus, nextNote, studentEmail = '') => {
+    const trimmedNote = String(nextNote || '').trim();
+    const isClosing = nextStatus === 'Completed' || nextStatus === 'Resolved';
+    if (isClosing && !trimmedNote) {
+      setCloseNoteError('Please enter a closing / resolution remark before marking as Completed.');
+      return;
+    }
+    setCloseNoteError('');
     setSavingId(id);
     try {
       const res = await fetch(`/api/transport/feedback/responses/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: nextStatus, admin_note: nextNote })
+        body: JSON.stringify({ status: nextStatus, admin_note: trimmedNote })
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.detail || 'Failed to update status');
-      showToast(`Updated to ${nextStatus}`);
+      if (data.resolution_email_queued) {
+        showToast(`Marked ${nextStatus} · closing email queued for ${studentEmail || 'student'}`);
+      } else {
+        showToast(`Updated to ${nextStatus}`);
+      }
       setSelectedRow(null);
       await loadResponses();
     } catch (err) {
-      alert(err.message || 'Could not update response');
+      setCloseNoteError(err.message || 'Could not update response');
     } finally {
       setSavingId(null);
     }
@@ -342,13 +414,50 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
     window.open(`${APP_BASE}/api/transport/feedback/export${qs ? `?${qs}` : ''}`, '_blank', 'noopener,noreferrer');
   };
 
+  const handleExportExcel = () => {
+    const qs = buildQueryParams();
+    window.open(`${APP_BASE}/api/transport/feedback/export-excel${qs ? `?${qs}` : ''}`, '_blank', 'noopener,noreferrer');
+  };
+
+  const clearPeriodFilters = () => {
+    setMonthFilter('all');
+    setDateFrom('');
+    setDateTo('');
+  };
+
+  const clearAllFilters = () => {
+    clearPeriodFilters();
+    setFleetFilter('all');
+    setSubTypeFilter('all');
+    setStatusFilter('all');
+    setRatingFilter('all');
+    setSearchTerm('');
+  };
+
   const isAdmin = String(currentUser?.role || '').toLowerCase() === 'admin';
+  const periodActive = monthFilter !== 'all' || Boolean(dateFrom) || Boolean(dateTo);
   const filtersActive =
+    periodActive ||
     fleetFilter !== 'all' ||
     subTypeFilter !== 'all' ||
     statusFilter !== 'all' ||
     ratingFilter !== 'all' ||
     Boolean(searchTerm.trim());
+
+  const availableMonths = useMemo(() => {
+    const list = Array.isArray(summary.available_months) ? [...summary.available_months] : [];
+    const thisMo = getThisMonthIso();
+    if (!list.includes(thisMo)) list.unshift(thisMo);
+    return Array.from(new Set(list)).sort().reverse();
+  }, [summary.available_months]);
+
+  const activePeriodLabel = useMemo(() => {
+    if (monthFilter !== 'all') return fmtMonthLabel(monthFilter);
+    if (dateFrom && dateTo) return dateFrom === dateTo ? dateFrom : `${dateFrom} to ${dateTo}`;
+    if (dateFrom) return `From ${dateFrom}`;
+    if (dateTo) return `Until ${dateTo}`;
+    return 'All Dates';
+  }, [monthFilter, dateFrom, dateTo]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', width: '100%', fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
@@ -427,12 +536,21 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
               <RefreshCw size={14} /> <span>Refresh</span>
             </button>
 
-            <button type="button" onClick={handleExportCsv} style={{
+            <button type="button" onClick={handleExportExcel} style={{
               minHeight: '38px', padding: '7px 14px', borderRadius: '10px',
-              border: '1px solid #D5DCEE', backgroundColor: '#ffffff', color: '#14245C',
-              fontSize: '12.5px', fontWeight: '700', display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer'
+              border: '1.5px solid #0F6B3A', backgroundColor: '#0F6B3A', color: '#ffffff',
+              fontSize: '12.5px', fontWeight: '800', display: 'inline-flex', alignItems: 'center', gap: '6px',
+              cursor: 'pointer', boxShadow: '0 2px 8px rgba(15, 107, 58, 0.2)'
             }}>
-              <Download size={14} /> <span>Export CSV</span>
+              <FileSpreadsheet size={15} /> <span>Export Excel (.xlsx)</span>
+            </button>
+
+            <button type="button" onClick={handleExportCsv} title="Download filtered CSV" style={{
+              minHeight: '38px', padding: '7px 12px', borderRadius: '10px',
+              border: '1px solid #D5DCEE', backgroundColor: '#ffffff', color: '#14245C',
+              fontSize: '12.5px', fontWeight: '700', display: 'inline-flex', alignItems: 'center', gap: '5px', cursor: 'pointer'
+            }}>
+              <Download size={14} /> <span>CSV</span>
             </button>
 
             <button type="button" onClick={() => setQrModalOpen(true)} style={{
@@ -494,6 +612,146 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
         </div>
       </div>
 
+      {/* Top Period Filter Bar — Monthly & Date Range */}
+      <div style={{
+        backgroundColor: '#ffffff', borderRadius: '16px', border: '1px solid #DCE3F2',
+        padding: '12px 18px', boxShadow: '0 2px 10px rgba(20, 36, 92, 0.04)',
+        display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px'
+      }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+          <span style={{
+            display: 'inline-flex', alignItems: 'center', gap: '6px',
+            fontSize: '11.5px', fontWeight: '800', color: '#14245C',
+            textTransform: 'uppercase', letterSpacing: '0.05em'
+          }}>
+            <Calendar size={14} color="#2F4BB8" /> Report Period
+          </span>
+
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+            <label htmlFor="tfb-month-filter" style={{ fontSize: '11.5px', fontWeight: '700', color: '#64748B' }}>Month</label>
+            <select
+              id="tfb-month-filter"
+              value={monthFilter}
+              onChange={(e) => {
+                setMonthFilter(e.target.value);
+                setDateFrom('');
+                setDateTo('');
+              }}
+              style={{
+                minHeight: '36px', padding: '5px 10px', borderRadius: '9px',
+                border: monthFilter !== 'all' ? '1.5px solid #2F4BB8' : '1px solid #CBD5E1',
+                backgroundColor: monthFilter !== 'all' ? '#EAF0FF' : '#ffffff',
+                fontSize: '12.5px', fontWeight: '700', color: '#14245C'
+              }}
+            >
+              <option value="all">All Months</option>
+              {availableMonths.map((ym) => (
+                <option key={ym} value={ym}>{fmtMonthLabel(ym)}</option>
+              ))}
+            </select>
+          </div>
+
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+            <label htmlFor="tfb-date-from" style={{ fontSize: '11.5px', fontWeight: '700', color: '#64748B' }}>From</label>
+            <input
+              id="tfb-date-from"
+              type="date"
+              value={dateFrom}
+              onChange={(e) => {
+                setDateFrom(e.target.value);
+                setMonthFilter('all');
+              }}
+              style={{
+                minHeight: '36px', padding: '5px 10px', borderRadius: '9px',
+                border: dateFrom ? '1.5px solid #2F4BB8' : '1px solid #CBD5E1',
+                backgroundColor: dateFrom ? '#EAF0FF' : '#ffffff',
+                fontSize: '12.5px', fontWeight: '700', color: '#14245C'
+              }}
+            />
+          </div>
+
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+            <label htmlFor="tfb-date-to" style={{ fontSize: '11.5px', fontWeight: '700', color: '#64748B' }}>To</label>
+            <input
+              id="tfb-date-to"
+              type="date"
+              value={dateTo}
+              onChange={(e) => {
+                setDateTo(e.target.value);
+                setMonthFilter('all');
+              }}
+              style={{
+                minHeight: '36px', padding: '5px 10px', borderRadius: '9px',
+                border: dateTo ? '1.5px solid #2F4BB8' : '1px solid #CBD5E1',
+                backgroundColor: dateTo ? '#EAF0FF' : '#ffffff',
+                fontSize: '12.5px', fontWeight: '700', color: '#14245C'
+              }}
+            />
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '7px', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={() => {
+              const t = getTodayIso();
+              setMonthFilter('all');
+              setDateFrom(t);
+              setDateTo(t);
+            }}
+            style={{
+              minHeight: '32px', padding: '4px 11px', borderRadius: '9999px',
+              border: dateFrom === getTodayIso() && dateTo === getTodayIso() ? '1.5px solid #14245C' : '1px solid #CBD5E1',
+              backgroundColor: dateFrom === getTodayIso() && dateTo === getTodayIso() ? '#14245C' : '#F8FAFC',
+              color: dateFrom === getTodayIso() && dateTo === getTodayIso() ? '#F5A524' : '#334155',
+              fontSize: '11.5px', fontWeight: '700', cursor: 'pointer'
+            }}
+          >
+            Today
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMonthFilter(getThisMonthIso());
+              setDateFrom('');
+              setDateTo('');
+            }}
+            style={{
+              minHeight: '32px', padding: '4px 11px', borderRadius: '9999px',
+              border: monthFilter === getThisMonthIso() ? '1.5px solid #14245C' : '1px solid #CBD5E1',
+              backgroundColor: monthFilter === getThisMonthIso() ? '#14245C' : '#F8FAFC',
+              color: monthFilter === getThisMonthIso() ? '#F5A524' : '#334155',
+              fontSize: '11.5px', fontWeight: '700', cursor: 'pointer'
+            }}
+          >
+            This Month
+          </button>
+          {periodActive && (
+            <button
+              type="button"
+              onClick={clearPeriodFilters}
+              style={{
+                minHeight: '32px', padding: '4px 11px', borderRadius: '9999px',
+                border: '1px solid #FECACA', backgroundColor: '#FEF2F2', color: '#991B1B',
+                fontSize: '11.5px', fontWeight: '700', cursor: 'pointer'
+              }}
+            >
+              Clear Dates
+            </button>
+          )}
+          <span style={{
+            fontSize: '11.5px', fontWeight: '800', padding: '4px 10px', borderRadius: '9999px',
+            backgroundColor: periodActive ? '#EAF0FF' : '#F1F5F9',
+            color: periodActive ? '#1E3A8A' : '#475569',
+            border: periodActive ? '1px solid #BFDBFE' : '1px solid #E2E8F0'
+          }}>
+            {periodActive
+              ? `${activePeriodLabel} · ${summary.total} of ${summary.total_all ?? summary.total}`
+              : `${summary.total} Responses (All Dates)`}
+          </span>
+        </div>
+      </div>
+
       {/* KPI Summary Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '14px' }}>
         <div style={{ backgroundColor: '#14245C', color: '#ffffff', borderRadius: '16px', padding: '18px 20px' }}>
@@ -537,7 +795,7 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
 
         <div style={{ backgroundColor: '#E4F6EC', borderRadius: '16px', padding: '18px 20px', border: '1px solid #BBF7D0' }}>
           <div style={{ fontSize: '11px', fontWeight: '800', color: '#0F6B3A', letterSpacing: '0.07em', textTransform: 'uppercase' }}>
-            Resolved / Pending
+            Completed / Closed
           </div>
           <div style={{ fontSize: '30px', fontWeight: '900', color: '#0F6B3A', marginTop: '6px' }}>
             {summary.resolved_count}
@@ -734,7 +992,7 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
             <option value="all">All Status</option>
             <option value="New">New</option>
             <option value="Reviewed">Reviewed</option>
-            <option value="Resolved">Resolved</option>
+            <option value="Completed">Completed / Closed</option>
           </select>
 
           <select value={ratingFilter} onChange={(e) => setRatingFilter(e.target.value)} style={{ minHeight: '38px', padding: '6px 10px', borderRadius: '9px', border: '1px solid #CBD5E1', fontSize: '12.5px', fontWeight: '700', color: '#14245C', backgroundColor: '#ffffff' }}>
@@ -745,20 +1003,17 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
           </select>
 
           {filtersActive && (
-            <button type="button" onClick={() => {
-              setFleetFilter('all');
-              setSubTypeFilter('all');
-              setStatusFilter('all');
-              setRatingFilter('all');
-              setSearchTerm('');
-            }} style={{
+            <button type="button" onClick={clearAllFilters} style={{
               minHeight: '36px', padding: '6px 12px', borderRadius: '9px',
               border: '1px solid #FECACA', backgroundColor: '#FEF2F2', color: '#991B1B',
               fontSize: '12px', fontWeight: '700', display: 'inline-flex', alignItems: 'center', gap: '4px', cursor: 'pointer'
             }}>
-              <Filter size={12} /> Clear
+              <Filter size={12} /> Clear All
             </button>
           )}
+          <span style={{ fontSize: '11.5px', color: '#64748B', fontWeight: '700', marginLeft: 'auto', whiteSpace: 'nowrap' }}>
+            Showing {rows.length} row{rows.length === 1 ? '' : 's'}
+          </span>
         </div>
 
         {errorMsg && (
@@ -796,51 +1051,71 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
           </div>
         ) : (
           <div style={{ overflowX: 'auto', width: '100%' }}>
-            <table style={{ width: '100%', minWidth: '1280px', borderCollapse: 'collapse', fontSize: '12.5px' }}>
+            <table style={{ width: '100%', minWidth: '1040px', borderCollapse: 'collapse', fontSize: '12px' }}>
               <thead>
-                <tr style={{ backgroundColor: '#14245C', color: '#ffffff', textAlign: 'left' }}>
-                  <th style={{ padding: '11px 12px' }}>Ref &amp; Type</th>
-                  <th style={{ padding: '11px 12px' }}>Fleet / Bus &amp; Route</th>
-                  <th style={{ padding: '11px 12px' }}>Student (Name / Roll / Email)</th>
-                  <th style={{ padding: '11px 12px' }}>On Time</th>
-                  <th style={{ padding: '11px 12px' }}>Safe Driving</th>
-                  <th style={{ padding: '11px 12px' }}>Polite Staff</th>
-                  <th style={{ padding: '11px 12px' }}>Seats</th>
-                  <th style={{ padding: '11px 12px' }}>Route Info</th>
-                  <th style={{ padding: '11px 12px', minWidth: '210px' }}>Remarks / Suggestions</th>
-                  <th style={{ padding: '11px 12px' }}>Rating</th>
-                  <th style={{ padding: '11px 12px' }}>Status</th>
-                  <th style={{ padding: '11px 12px', textAlign: 'right' }}>Actions</th>
+                <tr style={{ backgroundColor: '#14245C', color: '#ffffff', textAlign: 'left', fontSize: '11px', letterSpacing: '0.02em' }}>
+                  <th style={{ padding: '10px 9px', whiteSpace: 'nowrap' }}>Ref &amp; Date</th>
+                  <th style={{ padding: '10px 9px', width: '12%' }}>Route &amp; Bus</th>
+                  <th style={{ padding: '10px 9px', width: '14%' }}>Student Details</th>
+                  <th style={{ padding: '10px 6px', textAlign: 'center', whiteSpace: 'nowrap' }}>On Time</th>
+                  <th style={{ padding: '10px 6px', textAlign: 'center', whiteSpace: 'nowrap' }}>Safety</th>
+                  <th style={{ padding: '10px 6px', textAlign: 'center', whiteSpace: 'nowrap' }}>Polite</th>
+                  <th style={{ padding: '10px 6px', textAlign: 'center', whiteSpace: 'nowrap' }}>Seats</th>
+                  <th style={{ padding: '10px 6px', textAlign: 'center', whiteSpace: 'nowrap' }}>Route Info</th>
+                  <th style={{ padding: '10px 9px', width: '15%' }}>Remarks &amp; Damage</th>
+                  <th style={{ padding: '10px 6px', textAlign: 'center', whiteSpace: 'nowrap', minWidth: '68px' }}>Rating</th>
+                  <th style={{ padding: '10px 6px', textAlign: 'center', whiteSpace: 'nowrap', minWidth: '82px' }}>Status</th>
+                  <th style={{ padding: '10px 9px', textAlign: 'right', whiteSpace: 'nowrap', minWidth: '104px' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {rows.map((r) => {
+                {rows.map((r, rowIdx) => {
                   const subSt = SUB_TYPE_BADGE[r.submission_type] || SUB_TYPE_BADGE['New Feedback'];
                   const sb = STATUS_BADGE[r.status] || STATUS_BADGE.New;
+                  const rowBg = rowIdx % 2 === 0 ? '#FFFFFF' : '#F8FAFD';
                   return (
-                    <tr key={r.id} style={{ borderBottom: '1px solid #EEF2F7', verticalAlign: 'top' }}>
-                      <td style={{ padding: '11px 12px', whiteSpace: 'nowrap' }}>
-                        <div style={{ fontWeight: '800', color: '#14245C' }}>{r.ticket_ref}</div>
+                    <tr key={r.id} style={{ borderBottom: '1px solid #E6ECF5', verticalAlign: 'top', backgroundColor: rowBg }}>
+                      <td style={{ padding: '10px 9px', whiteSpace: 'nowrap' }}>
+                        <div style={{ fontWeight: '800', color: '#14245C', fontSize: '12px' }}>{r.ticket_ref}</div>
                         <span style={{
                           display: 'inline-block', marginTop: '3px', padding: '1px 7px', borderRadius: '9999px',
-                          fontSize: '10.5px', fontWeight: '800', backgroundColor: subSt.bg, color: subSt.color, border: `1px solid ${subSt.border}`
+                          fontSize: '9.5px', fontWeight: '800', backgroundColor: subSt.bg, color: subSt.color, border: `1px solid ${subSt.border}`
                         }}>
                           {r.submission_type}
                         </span>
-                        <div style={{ fontSize: '10.5px', color: '#64748B', marginTop: '3px' }}>{fmtDate(r.created_at)}</div>
+                        <div style={{ fontSize: '10px', color: '#64748B', marginTop: '3px', fontVariantNumeric: 'tabular-nums' }}>{fmtDate(r.created_at)}</div>
                       </td>
-                      <td style={{ padding: '11px 12px', minWidth: '165px' }}>
-                        <div style={{ fontWeight: '800', color: '#0F172A' }}>
-                          {r.vehicle_no || 'Unspecified'}
-                          <span style={{ fontSize: '11px', fontWeight: '700', color: '#2F4BB8', marginLeft: '5px' }}>({r.fleet})</span>
+                      <td style={{ padding: '10px 9px', maxWidth: '155px' }}>
+                        <div style={{ fontWeight: '800', color: '#0F172A', lineHeight: 1.25, wordBreak: 'break-word' }}>
+                          {r.route || r.vehicle_no || 'Unspecified'}
                         </div>
-                        {r.route && <div style={{ fontSize: '11.5px', color: '#475569' }}>{r.route}</div>}
-                        {r.boarding_point && <div style={{ fontSize: '11px', color: '#64748B' }}>Stop: {r.boarding_point}</div>}
+                        <div style={{ fontSize: '10.5px', fontWeight: '700', color: '#2F4BB8', marginTop: '2px' }}>
+                          {r.vehicle_no ? `${r.vehicle_no} · ` : ''}{r.fleet} Fleet
+                        </div>
+                        {r.boarding_point && (
+                          <div style={{ fontSize: '10.5px', color: '#64748B', marginTop: '2px' }}>Stop: {r.boarding_point}</div>
+                        )}
                       </td>
-                      <td style={{ padding: '11px 12px', minWidth: '165px' }}>
-                        <div style={{ fontWeight: '800', color: '#0F172A' }}>{r.student_name || '—'}</div>
-                        {r.roll_no && <div style={{ fontSize: '11.5px', color: '#2F4BB8', fontWeight: '700' }}>Roll: {r.roll_no}</div>}
-                        {r.email && <div style={{ fontSize: '11px', color: '#64748B' }}>{r.email}</div>}
+                      <td style={{ padding: '10px 9px', maxWidth: '175px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
+                          <span style={{ fontWeight: '800', color: '#0F172A' }}>{r.student_name || '—'}</span>
+                          {r.roll_no && (
+                            <span style={{
+                              fontSize: '9.5px', fontWeight: '800', padding: '1px 5px', borderRadius: '5px',
+                              backgroundColor: '#EAF0FF', color: '#1E3A8A'
+                            }}>
+                              {r.roll_no}
+                            </span>
+                          )}
+                        </div>
+                        {r.email && (
+                          <div
+                            title={r.email}
+                            style={{ fontSize: '10.5px', color: '#64748B', marginTop: '2px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                          >
+                            {r.email}
+                          </div>
+                        )}
                         {masterQuestions
                           .filter((q) => {
                             const k = String(q.question_key || '');
@@ -850,78 +1125,72 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
                             const v = r.custom_answers[q.question_key];
                             const txt = Array.isArray(v) ? v.join(', ') : String(v);
                             return (
-                              <div key={q.question_key} style={{ fontSize: '11px', color: '#334155', fontWeight: '600', marginTop: '1px' }}>
-                                {q.question_text}: <span style={{ color: '#0F172A' }}>{txt}</span>
+                              <div key={q.question_key} style={{ fontSize: '10.5px', color: '#334155', fontWeight: '600', marginTop: '2px' }}>
+                                {q.question_text}: <span style={{ color: '#0F172A', fontWeight: '700' }}>{txt}</span>
                               </div>
                             );
                           })}
                       </td>
-                      <td style={{ padding: '11px 10px' }}>
+                      <td style={{ padding: '10px 5px', textAlign: 'center' }}>
                         <AnswerPill val={r.q_on_time} />
                         {r.on_time_issue && (
                           <div style={{
-                            marginTop: '4px', padding: '2px 6px', borderRadius: '6px',
+                            marginTop: '4px', padding: '2px 5px', borderRadius: '6px',
                             backgroundColor: '#FFFBEB', border: '1px solid #FCD34D',
-                            color: '#92400E', fontSize: '10px', fontWeight: '800', maxWidth: '130px'
+                            color: '#92400E', fontSize: '9.5px', fontWeight: '800', maxWidth: '105px', marginInline: 'auto', lineHeight: 1.2
                           }}>
                             {r.on_time_issue}
                           </div>
                         )}
                       </td>
-                      <td style={{ padding: '11px 10px' }}>
+                      <td style={{ padding: '10px 5px', textAlign: 'center' }}>
                         <AnswerPill val={r.q_safe_driving} />
                         {r.safe_driving_issue && (
                           <div style={{
-                            marginTop: '4px', padding: '2px 6px', borderRadius: '6px',
+                            marginTop: '4px', padding: '2px 5px', borderRadius: '6px',
                             backgroundColor: '#FEF2F2', border: '1px solid #FCA5A5',
-                            color: '#991B1B', fontSize: '10px', fontWeight: '800', maxWidth: '130px'
+                            color: '#991B1B', fontSize: '9.5px', fontWeight: '800', maxWidth: '105px', marginInline: 'auto', lineHeight: 1.2
                           }}>
                             {r.safe_driving_issue}
                           </div>
                         )}
                       </td>
-                      <td style={{ padding: '11px 10px' }}><AnswerPill val={r.q_polite_staff} /></td>
-                      <td style={{ padding: '11px 10px' }}><AnswerPill val={r.q_sufficient_seats} /></td>
-                      <td style={{ padding: '11px 10px' }}><AnswerPill val={r.q_changes_communicated} /></td>
-                      <td style={{ padding: '11px 12px', minWidth: '210px', maxWidth: '270px' }}>
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginBottom: '4px' }}>
-                          <span style={{
-                            display: 'inline-block', padding: '1px 7px', borderRadius: '9999px',
-                            fontSize: '10px', fontWeight: '800', backgroundColor: subSt.bg, color: subSt.color, border: `1px solid ${subSt.border}`
-                          }}>
-                            {r.submission_type}
-                          </span>
-                          {r.vehicle_damage_type && r.vehicle_damage_type !== 'No' && (
+                      <td style={{ padding: '10px 5px', textAlign: 'center' }}><AnswerPill val={r.q_polite_staff} /></td>
+                      <td style={{ padding: '10px 5px', textAlign: 'center' }}><AnswerPill val={r.q_sufficient_seats} /></td>
+                      <td style={{ padding: '10px 5px', textAlign: 'center' }}><AnswerPill val={r.q_changes_communicated} /></td>
+                      <td style={{ padding: '10px 9px', maxWidth: '205px' }}>
+                        {r.vehicle_damage_type && r.vehicle_damage_type !== 'No' && (
+                          <div style={{ marginBottom: '4px' }}>
                             <span style={{
-                              display: 'inline-flex', alignItems: 'center', gap: '3px', padding: '1px 7px', borderRadius: '9999px',
-                              fontSize: '10px', fontWeight: '800', backgroundColor: '#FFEDD5', color: '#9A3412', border: '1px solid #FDBA74'
+                              display: 'inline-flex', alignItems: 'center', gap: '3px', padding: '2px 7px', borderRadius: '9999px',
+                              fontSize: '9.5px', fontWeight: '800', backgroundColor: '#FFEDD5', color: '#9A3412', border: '1px solid #FDBA74'
                             }}>
                               {r.vehicle_damage_image && <Camera size={10} />}
                               Damage: {r.vehicle_damage_type}
                             </span>
-                          )}
-                        </div>
+                          </div>
+                        )}
                         <div
                           title={r.comments || ''}
                           style={{
-                            fontSize: '12px', color: r.comments ? '#1E293B' : '#94A3B8', lineHeight: 1.4,
+                            fontSize: '11.5px', color: r.comments ? '#1E293B' : '#94A3B8', lineHeight: 1.35,
                             display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden'
                           }}
                         >
                           {r.comments || (!r.on_time_remark && !r.safe_driving_remark && !r.vehicle_damage_remark ? 'No remarks typed' : '')}
                         </div>
                         {r.on_time_remark && (
-                          <div style={{ fontSize: '11px', color: '#92400E', marginTop: '3px', lineHeight: 1.35 }}>
+                          <div style={{ fontSize: '10.5px', color: '#92400E', marginTop: '3px', lineHeight: 1.3 }}>
                             <strong>Delay:</strong> {r.on_time_remark}
                           </div>
                         )}
                         {r.safe_driving_remark && (
-                          <div style={{ fontSize: '11px', color: '#991B1B', marginTop: '3px', lineHeight: 1.35 }}>
+                          <div style={{ fontSize: '10.5px', color: '#991B1B', marginTop: '3px', lineHeight: 1.3 }}>
                             <strong>Safety:</strong> {r.safe_driving_remark}
                           </div>
                         )}
                         {r.vehicle_damage_remark && (
-                          <div style={{ fontSize: '11px', color: '#9A3412', marginTop: '3px', lineHeight: 1.35 }}>
+                          <div style={{ fontSize: '10.5px', color: '#9A3412', marginTop: '3px', lineHeight: 1.3 }}>
                             <strong>Damage:</strong> {r.vehicle_damage_remark}
                           </div>
                         )}
@@ -931,58 +1200,83 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
                             onClick={() => handleOpenDetail(r)}
                             title="Click to view attached image in details"
                             style={{
-                              marginTop: '5px',
+                              marginTop: '4px',
                               display: 'inline-flex',
                               alignItems: 'center',
                               gap: '4px',
-                              padding: '2px 8px',
+                              padding: '2px 7px',
                               borderRadius: '9999px',
                               backgroundColor: '#E4F6EC',
                               border: '1px solid #86EFAC',
                               color: '#0F6B3A',
-                              fontSize: '10.5px',
+                              fontSize: '10px',
                               fontWeight: '800',
                               cursor: 'pointer'
                             }}
                           >
-                            <Camera size={11} />
+                            <Camera size={10} />
                             <span>Image: Yes</span>
                           </button>
                         )}
+                        {(r.status === 'Completed' || r.status === 'Resolved') && r.admin_note && (
+                          <div
+                            title={`Closing Remark: ${r.admin_note}`}
+                            style={{
+                              marginTop: '3px', fontSize: '10.5px', color: '#065F46', lineHeight: 1.3,
+                              display: '-webkit-box', WebkitLineClamp: 1, WebkitBoxOrient: 'vertical', overflow: 'hidden'
+                            }}
+                          >
+                            <strong>Closed:</strong> {r.admin_note}
+                          </div>
+                        )}
                       </td>
-                      <td style={{ padding: '11px 12px', whiteSpace: 'nowrap' }}>
+                      <td style={{ padding: '10px 5px', whiteSpace: 'nowrap', textAlign: 'center' }}>
                         {r.rating_overall ? (
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                            <StarDots value={r.rating_overall} size={12} />
-                            <strong style={{ color: '#14245C' }}>{r.rating_overall}/5</strong>
+                          <div style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center', gap: '2px' }}>
+                            <StarDots value={r.rating_overall} size={11} />
+                            <strong style={{ color: '#14245C', fontSize: '11px', fontVariantNumeric: 'tabular-nums' }}>{r.rating_overall}/5</strong>
                           </div>
                         ) : (
                           <span style={{ color: '#94A3B8' }}>—</span>
                         )}
                       </td>
-                      <td style={{ padding: '11px 12px', whiteSpace: 'nowrap' }}>
+                      <td style={{ padding: '10px 5px', whiteSpace: 'nowrap', textAlign: 'center' }}>
                         <span style={{
-                          display: 'inline-block', padding: '3px 9px', borderRadius: '9999px',
-                          fontSize: '11px', fontWeight: '800', backgroundColor: sb.bg, color: sb.color, border: `1px solid ${sb.border}`
+                          display: 'inline-block', padding: '2px 8px', borderRadius: '9999px',
+                          fontSize: '10.5px', fontWeight: '800', backgroundColor: sb.bg, color: sb.color, border: `1px solid ${sb.border}`
                         }}>
                           {r.status}
                         </span>
+                        {r.resolution_email_status && (
+                          <div
+                            title={r.resolution_email_error || (r.resolution_email_sent_at ? `Closing email sent ${fmtDate(r.resolution_email_sent_at)}` : '')}
+                            style={{
+                              marginTop: '4px', fontSize: '9.5px', fontWeight: '800',
+                              color: r.resolution_email_status === 'sent' ? '#0F6B3A' : (r.resolution_email_status === 'failed' ? '#991B1B' : '#64748B'),
+                              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '3px'
+                            }}
+                          >
+                            <Mail size={10} />
+                            <span>{r.resolution_email_status === 'sent' ? 'Mail Sent' : (r.resolution_email_status === 'failed' ? 'Mail Failed' : r.resolution_email_status)}</span>
+                          </div>
+                        )}
                       </td>
-                      <td style={{ padding: '11px 12px', whiteSpace: 'nowrap', textAlign: 'right' }}>
-                        <div style={{ display: 'inline-flex', gap: '6px' }}>
+                      <td style={{ padding: '10px 9px', whiteSpace: 'nowrap', textAlign: 'right' }}>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
                           <button type="button" onClick={() => handleOpenDetail(r)} style={{
-                            padding: '5px 9px', borderRadius: '8px', border: '1px solid #CBD5E1',
-                            backgroundColor: '#ffffff', color: '#14245C', fontSize: '11.5px', fontWeight: '700',
-                            display: 'inline-flex', alignItems: 'center', gap: '4px', cursor: 'pointer'
+                            padding: '5px 9px', borderRadius: '7px', border: '1px solid #CBD5E1',
+                            backgroundColor: '#ffffff', color: '#14245C', fontSize: '11px', fontWeight: '800',
+                            display: 'inline-flex', alignItems: 'center', gap: '3px', cursor: 'pointer', flexShrink: 0
                           }}>
-                            <Eye size={13} /> View
+                            <Eye size={12} style={{ flexShrink: 0 }} /> <span>View</span>
                           </button>
                           {isAdmin && (
                             <button type="button" onClick={() => handleDelete(r)} title="Delete response" style={{
-                              padding: '5px 8px', borderRadius: '8px', border: '1px solid #FECACA',
-                              backgroundColor: '#FEF2F2', color: '#DC2626', cursor: 'pointer', display: 'inline-flex', alignItems: 'center'
+                              width: '28px', height: '28px', minWidth: '28px', padding: 0, borderRadius: '7px',
+                              border: '1px solid #FECACA', backgroundColor: '#FEF2F2', color: '#DC2626',
+                              cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0
                             }}>
-                              <Trash2 size={13} />
+                              <Trash2 size={13} style={{ flexShrink: 0 }} />
                             </button>
                           )}
                         </div>
@@ -1072,9 +1366,23 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
                         Email: {selectedRow.email_status === 'sent' ? 'Sent ✓' : (selectedRow.email_status === 'failed' ? 'Failed' : selectedRow.email_status)}
                       </span>
                     )}
+                    {selectedRow.resolution_email_status && (
+                      <span
+                        title={selectedRow.resolution_email_error || (selectedRow.resolution_email_sent_at ? `Sent ${fmtDate(selectedRow.resolution_email_sent_at)}` : '')}
+                        style={{
+                          fontSize: '11px', fontWeight: '800', padding: '2px 9px', borderRadius: '9999px',
+                          backgroundColor: selectedRow.resolution_email_status === 'sent' ? '#DCFCE7' : (selectedRow.resolution_email_status === 'failed' ? '#FEE2E2' : '#F1F5F9'),
+                          color: selectedRow.resolution_email_status === 'sent' ? '#166534' : (selectedRow.resolution_email_status === 'failed' ? '#991B1B' : '#475569'),
+                          border: `1px solid ${selectedRow.resolution_email_status === 'sent' ? '#4ADE80' : (selectedRow.resolution_email_status === 'failed' ? '#FCA5A5' : '#CBD5E1')}`
+                        }}
+                      >
+                        Closure Email: {selectedRow.resolution_email_status === 'sent' ? 'Sent ✓' : (selectedRow.resolution_email_status === 'failed' ? 'Failed' : selectedRow.resolution_email_status)}
+                      </span>
+                    )}
                   </div>
                   <div style={{ fontSize: '12px', color: '#CBD5E1', fontWeight: '500' }}>
                     Submitted {fmtDate(selectedRow.created_at)} · {selectedRow.fleet} Fleet{selectedRow.route ? ` · ${selectedRow.route}` : ''}
+                    {selectedRow.resolved_at ? ` · Closed ${fmtDate(selectedRow.resolved_at)}` : ''}
                   </div>
                 </div>
 
@@ -1359,50 +1667,117 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
                   </div>
 
                   {/* Card: Admin Action */}
-                  <div style={{
-                    backgroundColor: '#FFFFFF', borderRadius: '14px', border: '1px solid #E2E8F0',
-                    padding: '14px 16px', boxShadow: '0 2px 8px rgba(15, 23, 42, 0.03)',
-                    display: 'flex', flexDirection: 'column', gap: '10px'
-                  }}>
-                    <div style={{ fontSize: '11px', fontWeight: '900', color: '#14245C', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                      Admin Review &amp; Action
-                    </div>
-                    <div>
-                      <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '800', color: '#475569', marginBottom: '4px' }}>Review Status</label>
-                      <select value={editStatus} onChange={(e) => setEditStatus(e.target.value)} style={{ width: '100%', minHeight: '38px', padding: '7px 11px', borderRadius: '9px', border: '1.5px solid #CBD5E1', fontSize: '13px', fontWeight: '700', color: '#14245C', backgroundColor: '#FFFFFF' }}>
-                        <option value="New">New</option>
-                        <option value="Reviewed">Reviewed</option>
-                        <option value="Resolved">Resolved</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '800', color: '#475569', marginBottom: '4px' }}>Action Taken / Internal Note</label>
-                      <textarea
-                        rows={2}
-                        value={editNote}
-                        onChange={(e) => setEditNote(e.target.value)}
-                        placeholder="Add action taken or follow-up note..."
-                        style={{ width: '100%', padding: '8px 11px', borderRadius: '9px', border: '1.5px solid #CBD5E1', fontSize: '12.5px', boxSizing: 'border-box', resize: 'vertical' }}
-                      />
-                      {selectedRow.reviewed_by && (
-                        <div style={{ fontSize: '11px', color: '#64748B', marginTop: '3px' }}>
-                          Last updated by {selectedRow.reviewed_by}
-                        </div>
-                      )}
-                    </div>
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', paddingTop: '2px' }}>
-                      <button type="button" onClick={() => setSelectedRow(null)} style={{ minHeight: '38px', padding: '7px 16px', borderRadius: '9px', border: '1px solid #CBD5E1', backgroundColor: '#ffffff', color: '#334155', fontWeight: '700', cursor: 'pointer' }}>
-                        Close
-                      </button>
-                      <button type="button" disabled={savingId === selectedRow.id} onClick={() => handleSaveReview(selectedRow.id, editStatus, editNote)} style={{
-                        minHeight: '38px', padding: '7px 18px', borderRadius: '9px',
-                        backgroundColor: '#14245C', color: '#F5A524', border: 'none',
-                        fontWeight: '800', display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer'
+                  {(() => {
+                    const isClosingSel = editStatus === 'Completed' || editStatus === 'Resolved';
+                    const wasClosedSel = selectedRow.status === 'Completed' || selectedRow.status === 'Resolved';
+                    return (
+                      <div style={{
+                        backgroundColor: isClosingSel ? '#F0FDF4' : '#FFFFFF',
+                        borderRadius: '14px',
+                        border: isClosingSel ? '1.5px solid #86EFAC' : '1px solid #E2E8F0',
+                        padding: '14px 16px',
+                        boxShadow: '0 2px 8px rgba(15, 23, 42, 0.03)',
+                        display: 'flex', flexDirection: 'column', gap: '10px'
                       }}>
-                        <Save size={14} /> {savingId === selectedRow.id ? 'Saving...' : 'Save Update'}
-                      </button>
-                    </div>
-                  </div>
+                        <div style={{ fontSize: '11px', fontWeight: '900', color: isClosingSel ? '#0F6B3A' : '#14245C', textTransform: 'uppercase', letterSpacing: '0.06em', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          {isClosingSel ? <CheckCircle2 size={14} color="#0F6B3A" /> : null}
+                          <span>Admin Review &amp; Closure Action</span>
+                        </div>
+                        <div>
+                          <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '800', color: '#475569', marginBottom: '4px' }}>Review Status</label>
+                          <select
+                            value={editStatus}
+                            onChange={(e) => {
+                              setEditStatus(e.target.value);
+                              setCloseNoteError('');
+                            }}
+                            style={{ width: '100%', minHeight: '38px', padding: '7px 11px', borderRadius: '9px', border: isClosingSel ? '1.5px solid #16A34A' : '1.5px solid #CBD5E1', fontSize: '13px', fontWeight: '700', color: isClosingSel ? '#0F6B3A' : '#14245C', backgroundColor: '#FFFFFF' }}
+                          >
+                            <option value="New">New</option>
+                            <option value="Reviewed">Reviewed</option>
+                            <option value="Completed">Completed (Close &amp; Email Student)</option>
+                            {selectedRow.status === 'Resolved' && (
+                              <option value="Resolved">Resolved (Closed &amp; Email Student)</option>
+                            )}
+                          </select>
+                        </div>
+
+                        {isClosingSel && (
+                          <div style={{
+                            display: 'flex', alignItems: 'flex-start', gap: '8px',
+                            padding: '9px 11px', borderRadius: '10px',
+                            backgroundColor: '#DCFCE7', border: '1px solid #86EFAC',
+                            color: '#166534', fontSize: '11.5px', fontWeight: '600', lineHeight: 1.4
+                          }}>
+                            <Mail size={14} style={{ flexShrink: 0, marginTop: '2px' }} />
+                            <span>
+                              {selectedRow.email
+                                ? <>Closing this feedback requires a remark and automatically sends a completion email with your remark to <strong>{selectedRow.email}</strong>.</>
+                                : 'No student email is recorded on this submission. Your closing remark will still be saved.'}
+                            </span>
+                          </div>
+                        )}
+
+                        <div>
+                          <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '800', color: isClosingSel ? '#0F6B3A' : '#475569', marginBottom: '4px' }}>
+                            {isClosingSel ? 'Resolution / Closing Remark (sent to student email) *' : 'Action Taken / Internal Note'}
+                          </label>
+                          <textarea
+                            rows={isClosingSel ? 3 : 2}
+                            value={editNote}
+                            onChange={(e) => {
+                              setEditNote(e.target.value);
+                              if (closeNoteError && e.target.value.trim()) setCloseNoteError('');
+                            }}
+                            placeholder={isClosingSel ? 'Describe the action taken to resolve this feedback (required)...' : 'Add action taken or follow-up note...'}
+                            style={{
+                              width: '100%', padding: '8px 11px', borderRadius: '9px',
+                              border: closeNoteError ? '1.5px solid #DC2626' : (isClosingSel ? '1.5px solid #16A34A' : '1.5px solid #CBD5E1'),
+                              backgroundColor: '#FFFFFF',
+                              fontSize: '12.5px', boxSizing: 'border-box', resize: 'vertical'
+                            }}
+                          />
+                          {closeNoteError && (
+                            <div style={{ fontSize: '11.5px', fontWeight: '700', color: '#DC2626', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                              <AlertTriangle size={12} /> <span>{closeNoteError}</span>
+                            </div>
+                          )}
+                          {selectedRow.reviewed_by && (
+                            <div style={{ fontSize: '11px', color: '#64748B', marginTop: '4px' }}>
+                              Last updated by {selectedRow.reviewed_by}
+                              {selectedRow.resolved_at ? ` · Closed ${fmtDate(selectedRow.resolved_at)}` : ''}
+                            </div>
+                          )}
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', flexWrap: 'wrap', paddingTop: '2px' }}>
+                          <button type="button" onClick={() => setSelectedRow(null)} style={{ minHeight: '38px', padding: '7px 16px', borderRadius: '9px', border: '1px solid #CBD5E1', backgroundColor: '#ffffff', color: '#334155', fontWeight: '700', cursor: 'pointer' }}>
+                            Close
+                          </button>
+                          <button
+                            type="button"
+                            disabled={savingId === selectedRow.id}
+                            onClick={() => handleSaveReview(selectedRow.id, editStatus, editNote, selectedRow.email)}
+                            style={{
+                              minHeight: '38px', padding: '7px 18px', borderRadius: '9px',
+                              backgroundColor: isClosingSel ? '#0F6B3A' : '#14245C',
+                              color: isClosingSel ? '#FFFFFF' : '#F5A524',
+                              border: 'none',
+                              fontWeight: '800', display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer'
+                            }}
+                          >
+                            {isClosingSel ? <Mail size={14} /> : <Save size={14} />}
+                            <span>
+                              {savingId === selectedRow.id
+                                ? 'Saving...'
+                                : isClosingSel
+                                  ? (wasClosedSel ? 'Update Closing Remark & Mail' : 'Mark Completed & Send Mail')
+                                  : 'Save Update'}
+                            </span>
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
             </div>
