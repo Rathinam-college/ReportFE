@@ -12,6 +12,7 @@ import DashboardPage from './pages/dashboard/DashboardPage';
 import DataEntryPage from './pages/data_entry/DataEntryPage';
 import MasterDataPage from './pages/master_data/MasterDataPage';
 import SettingsPage from './pages/settings/SettingsPage';
+import TransportFeedbackFormPage from './pages/public/TransportFeedbackFormPage';
 import PresentationSlideshowModal from './components/presentations/PresentationSlideshowModal';
 
 // Utilities
@@ -190,12 +191,20 @@ export default function App() {
     }
   });
   const [sharedSlideshowDeck, setSharedSlideshowDeck] = useState(null);
+  const [isPublicFeedbackRoute, setIsPublicFeedbackRoute] = useState(() => {
+    try {
+      const h = (window.location.hash || '').replace('#', '').toLowerCase().split('?')[0];
+      return h === 'transport-feedback' || h === 'transport/feedback-form';
+    } catch {
+      return false;
+    }
+  });
 
   // --------------------------------------------------------------------------
   // DYNAMIC DOCUMENT TITLE: Report / <Page Name>
   // --------------------------------------------------------------------------
   useEffect(() => {
-    const getModLabel = (m) => m === 'food' ? 'Food' : m === 'hostel' ? 'Hostel' : m === 'cctv' ? 'CCTV' : m === 'audit' ? 'Audit' : m === 'purchase' ? 'Purchase' : m === 'store' ? 'Store' : m === 'asset_audit' ? 'Asset Audit' : m === 'development' ? 'Development' : 'Transport';
+    const getModLabel = (m) => m === 'food' ? 'Food' : m === 'hostel' ? 'Hostel' : m === 'cctv' ? 'CCTV' : m === 'audit' ? 'Audit' : m === 'purchase' ? 'Purchase' : m === 'store' ? 'Store' : m === 'asset_audit' ? 'Asset Audit' : m === 'development' ? 'Development' : m === 'transport_feedback' ? 'Transport Feedback' : 'Transport';
     let titleStr = 'Dashboard';
     if (activeTab === 'dashboard') {
       titleStr = `Dashboard (${getModLabel(dashboardSubTab)})`;
@@ -214,7 +223,7 @@ export default function App() {
   // Keeps the user on the same page when refreshing the browser
   // --------------------------------------------------------------------------
   useEffect(() => {
-    if (sharedPresentationToken) return;
+    if (sharedPresentationToken || isPublicFeedbackRoute) return;
     if (activeTab) {
       try {
         localStorage.setItem('rathinam_active_tab', activeTab);
@@ -234,16 +243,22 @@ export default function App() {
         console.error('Error syncing tab:', err);
       }
     }
-  }, [activeTab, dashboardSubTab, dataEntrySubTab, masterDataSubTab, sharedPresentationToken]);
+  }, [activeTab, dashboardSubTab, dataEntrySubTab, masterDataSubTab, sharedPresentationToken, isPublicFeedbackRoute]);
 
   useEffect(() => {
     const handleHashChange = () => {
       const rawHash = window.location.hash || '';
+      const cleanHash = rawHash.replace('#', '').toLowerCase().split('?')[0];
+      if (cleanHash === 'transport-feedback' || cleanHash === 'transport/feedback-form') {
+        setIsPublicFeedbackRoute(true);
+        return;
+      }
+      setIsPublicFeedbackRoute(false);
       if (rawHash.startsWith('#present=')) {
         setSharedPresentationToken(rawHash.slice('#present='.length).trim());
         return;
       }
-      const [hashTab, hashSub] = rawHash.replace('#', '').toLowerCase().split('/');
+      const [hashTab, hashSub] = cleanHash.split('/');
       if (['dashboard', 'data_entry', 'master_data', 'settings'].includes(hashTab)) {
         setActiveTab(hashTab);
         if (hashSub) {
@@ -276,6 +291,13 @@ export default function App() {
     setSharedPresentationToken('');
     setSharedSlideshowDeck(null);
     const [hashTab, hashSub] = String(target || '').toLowerCase().split('/');
+    if (hashTab === 'master_data' && hashSub === 'transport_feedback_master') {
+      setMasterDataSubTab('transport');
+      setMasterFoodView('feedback_master');
+      setActiveTab('master_data');
+      window.location.hash = 'master_data/transport';
+      return;
+    }
     if (['dashboard', 'data_entry', 'master_data', 'settings'].includes(hashTab)) {
       setActiveTab(hashTab);
       if (hashSub) {
@@ -602,7 +624,7 @@ export default function App() {
     };
     window.addEventListener('rathinam:unauthorized', onUnauthorized);
 
-    if (currentUser) {
+    if (currentUser && !isPublicFeedbackRoute) {
       fetch('/api/auth/me')
         .then(async (res) => {
           if (!active) return;
@@ -636,14 +658,15 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (currentUser) {
-      const activeMod = activeTab === 'dashboard' ? (dashboardSubTab || 'food') : (activeTab === 'data_entry' ? dataEntrySubTab : masterDataSubTab);
+    if (currentUser && !isPublicFeedbackRoute) {
+      const rawMod = activeTab === 'dashboard' ? (dashboardSubTab || 'food') : (activeTab === 'data_entry' ? dataEntrySubTab : masterDataSubTab);
+      const activeMod = rawMod === 'transport_feedback' ? 'transport' : rawMod;
       fetchData(activeMod);
       fetchMasterDetails(activeMod);
       fetchUsers();
       fetchPermissions();
     }
-  }, [currentUser, dashboardSubTab, dataEntrySubTab, masterDataSubTab, activeTab]);
+  }, [currentUser, dashboardSubTab, dataEntrySubTab, masterDataSubTab, activeTab, isPublicFeedbackRoute]);
 
   // --------------------------------------------------------------------------
   // Helper to detect non-expense categories or items (Person, Total Person, Total Cost Per Person, etc.)
@@ -1833,6 +1856,11 @@ export default function App() {
       categories
     };
   }, [computedMatrix, compareBasePeriod, compareTargetPeriod]);
+
+  // Public student-facing Transport Feedback Demo Form (no login required)
+  if (isPublicFeedbackRoute) {
+    return <TransportFeedbackFormPage />;
+  }
 
   // If not logged in, render the clean login screen
   if (!currentUser) {

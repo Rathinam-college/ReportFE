@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { SlidersHorizontal, Calendar, CheckCircle2, AlertTriangle, Calculator, FileSpreadsheet } from 'lucide-react';
+import { SlidersHorizontal, Calendar, CheckCircle2, AlertTriangle, Calculator, FileSpreadsheet, ListChecks } from 'lucide-react';
 import CostHeadsManager from './CostHeadsManager';
 import HostelMasterManager from './HostelMasterManager';
 import TransportMasterManager from './TransportMasterManager';
+import TransportFeedbackMasterManager from './TransportFeedbackMasterManager';
 import CctvMasterManager from './CctvMasterManager';
 import AuditMasterManager from './AuditMasterManager';
 import PurchaseMasterManager from './PurchaseMasterManager';
@@ -183,6 +184,31 @@ export default function MasterDataPage({
           <FileSpreadsheet size={14} color={masterFoodView === 'master_sheets' ? '#F5A524' : '#8f9bb3'} />
           <span>Master Sheet (Full Year & Next Year)</span>
         </button>
+
+        {moduleName === 'Transport' && (
+          <button
+            type="button"
+            onClick={() => setMasterFoodView('feedback_master')}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              padding: '8px 22px',
+              borderRadius: '9999px',
+              fontSize: '12.5px',
+              fontWeight: masterFoodView === 'feedback_master' ? '800' : '600',
+              backgroundColor: masterFoodView === 'feedback_master' ? '#14245C' : '#ffffff',
+              color: masterFoodView === 'feedback_master' ? '#F5A524' : '#14245C',
+              border: masterFoodView === 'feedback_master' ? '1.5px solid #14245C' : '1.5px solid #F5A524',
+              cursor: 'pointer',
+              boxShadow: masterFoodView === 'feedback_master' ? '0 4px 14px rgba(20,36,92,0.28)' : 'none',
+              transition: 'all 0.15s ease'
+            }}
+          >
+            <ListChecks size={14} />
+            <span>Feedback Form Master</span>
+          </button>
+        )}
       </div>
 
       {masterMessage && (
@@ -289,6 +315,10 @@ export default function MasterDataPage({
               mode="master"
               currentUser={currentUser}
             />
+          )}
+
+          {masterFoodView === 'feedback_master' && moduleName === 'Transport' && (
+            <TransportFeedbackMasterManager />
           )}
         </div>
       </div>

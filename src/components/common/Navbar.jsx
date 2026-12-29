@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import {
   Home, FileSpreadsheet, SlidersHorizontal,
   ShieldCheck, LogOut, Utensils, Building2, Bus, Video, ClipboardCheck, ShoppingCart, Package, ClipboardList, Wrench, ChevronDown,
-  PanelLeftClose, PanelLeftOpen, Menu, X
+  PanelLeftClose, PanelLeftOpen, Menu, X, MessageSquareText
 } from 'lucide-react';
 import { getAssetUrl } from '../../utils/api';
 import { canUserAccessPage, canUserAccessDept } from '../../utils/permissions';
@@ -83,7 +83,9 @@ export default function Navbar({
       : activeTab === 'master_data'
         ? (masterDataSubTab || 'food')
         : null;
-  const currentDeptObj = currentDeptId ? allDepartments.find(d => d.id === currentDeptId) : null;
+  const currentDeptObj = currentDeptId === 'transport_feedback'
+    ? { id: 'transport_feedback', label: 'Transport Feedback' }
+    : (currentDeptId ? allDepartments.find(d => d.id === currentDeptId) : null);
   const effectiveCollapsed = isCollapsed && !isMobileOpen;
   const userInitials = (currentUser?.full_name || currentUser?.username || 'CO').slice(0, 2).toUpperCase();
 
@@ -436,59 +438,118 @@ export default function Navbar({
                     >
                       {departments.map((dept) => {
                         const DeptIcon = dept.icon;
-                        const isDeptSelected = activeSubDept === dept.id && activeTab === tab.id;
+                        const isDeptSelected = (activeSubDept === dept.id || (tab.id === 'dashboard' && dept.id === 'transport' && activeSubDept === 'transport_feedback')) && activeTab === tab.id;
                         const isDeptHovered = hoveredId === `${tab.id}_dd_${dept.id}`;
+                        const showTransportFeedbackSub = tab.id === 'dashboard' && dept.id === 'transport';
+                        const isTransportFeedbackActive = activeTab === 'dashboard' && activeSubDept === 'transport_feedback';
                         return (
-                          <button
-                            key={dept.id}
-                            type="button"
-                            onClick={() => {
-                              if (setSubDept) setSubDept(dept.id);
-                              setActiveTab(tab.id);
-                              window.location.hash = tab.id;
-                              setIsMobileOpen(false);
-                            }}
-                            onMouseEnter={() => setHoveredId(`${tab.id}_dd_${dept.id}`)}
-                            onMouseLeave={() => setHoveredId(null)}
-                            style={{
-                              width: '100%',
-                              minHeight: '36px',
-                              padding: '6px 10px',
-                              borderRadius: '9px',
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '10px',
-                              backgroundColor: isDeptSelected
-                                ? 'rgba(245, 165, 36, 0.2)'
-                                : (isDeptHovered ? 'rgba(255, 255, 255, 0.08)' : 'transparent'),
-                              border: isDeptSelected ? '1px solid rgba(245, 165, 36, 0.45)' : '1px solid transparent',
-                              color: '#ffffff',
-                              cursor: 'pointer',
-                              textAlign: 'left',
-                              transition: 'all 0.15s ease'
-                            }}
-                          >
-                            <span style={{
-                              width: '24px',
-                              height: '24px',
-                              borderRadius: '7px',
-                              backgroundColor: isDeptSelected ? 'var(--accent, #F5A524)' : 'rgba(255, 255, 255, 0.1)',
-                              color: isDeptSelected ? 'var(--primary, #14245C)' : '#ffffff',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              flexShrink: 0
-                            }}>
-                              <DeptIcon size={13} strokeWidth={2.3} />
-                            </span>
-                            <span style={{
-                              fontSize: '12.5px',
-                              fontWeight: isDeptSelected ? '800' : '600',
-                              color: isDeptSelected ? 'var(--accent, #F5A524)' : 'rgba(255, 255, 255, 0.85)'
-                            }}>
-                              {dept.label}
-                            </span>
-                          </button>
+                          <div key={dept.id} style={{ display: 'flex', flexDirection: 'column', gap: '3px', width: '100%' }}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (setSubDept) setSubDept(dept.id);
+                                setActiveTab(tab.id);
+                                window.location.hash = tab.id;
+                                setIsMobileOpen(false);
+                              }}
+                              onMouseEnter={() => setHoveredId(`${tab.id}_dd_${dept.id}`)}
+                              onMouseLeave={() => setHoveredId(null)}
+                              style={{
+                                width: '100%',
+                                minHeight: '36px',
+                                padding: '6px 10px',
+                                borderRadius: '9px',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '10px',
+                                backgroundColor: isDeptSelected && !isTransportFeedbackActive
+                                  ? 'rgba(245, 165, 36, 0.2)'
+                                  : (isDeptHovered ? 'rgba(255, 255, 255, 0.08)' : 'transparent'),
+                                border: isDeptSelected && !isTransportFeedbackActive ? '1px solid rgba(245, 165, 36, 0.45)' : '1px solid transparent',
+                                color: '#ffffff',
+                                cursor: 'pointer',
+                                textAlign: 'left',
+                                transition: 'all 0.15s ease'
+                              }}
+                            >
+                              <span style={{
+                                width: '24px',
+                                height: '24px',
+                                borderRadius: '7px',
+                                backgroundColor: isDeptSelected && !isTransportFeedbackActive ? 'var(--accent, #F5A524)' : 'rgba(255, 255, 255, 0.1)',
+                                color: isDeptSelected && !isTransportFeedbackActive ? 'var(--primary, #14245C)' : '#ffffff',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                flexShrink: 0
+                              }}>
+                                <DeptIcon size={13} strokeWidth={2.3} />
+                              </span>
+                              <span style={{
+                                fontSize: '12.5px',
+                                fontWeight: isDeptSelected && !isTransportFeedbackActive ? '800' : '600',
+                                color: isDeptSelected && !isTransportFeedbackActive ? 'var(--accent, #F5A524)' : 'rgba(255, 255, 255, 0.85)'
+                              }}>
+                                {dept.label}
+                              </span>
+                            </button>
+
+                            {showTransportFeedbackSub && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (setSubDept) setSubDept('transport_feedback');
+                                  setActiveTab('dashboard');
+                                  window.location.hash = 'dashboard/transport_feedback';
+                                  setIsMobileOpen(false);
+                                }}
+                                onMouseEnter={() => setHoveredId('dash_dd_transport_feedback')}
+                                onMouseLeave={() => setHoveredId(null)}
+                                style={{
+                                  width: 'calc(100% - 18px)',
+                                  marginLeft: '18px',
+                                  minHeight: '32px',
+                                  padding: '5px 9px',
+                                  borderRadius: '8px',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  gap: '8px',
+                                  backgroundColor: isTransportFeedbackActive
+                                    ? 'rgba(245, 165, 36, 0.22)'
+                                    : (hoveredId === 'dash_dd_transport_feedback' ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 255, 255, 0.04)'),
+                                  border: isTransportFeedbackActive ? '1px solid rgba(245, 165, 36, 0.5)' : '1px solid rgba(255, 255, 255, 0.08)',
+                                  color: '#ffffff',
+                                  cursor: 'pointer',
+                                  textAlign: 'left',
+                                  transition: 'all 0.15s ease'
+                                }}
+                              >
+                                <span style={{
+                                  width: '20px',
+                                  height: '20px',
+                                  borderRadius: '6px',
+                                  backgroundColor: isTransportFeedbackActive ? 'var(--accent, #F5A524)' : 'rgba(255, 255, 255, 0.12)',
+                                  color: isTransportFeedbackActive ? 'var(--primary, #14245C)' : '#F5A524',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  flexShrink: 0
+                                }}>
+                                  <MessageSquareText size={11} strokeWidth={2.4} />
+                                </span>
+                                <span style={{
+                                  fontSize: '11.5px',
+                                  fontWeight: isTransportFeedbackActive ? '800' : '600',
+                                  color: isTransportFeedbackActive ? 'var(--accent, #F5A524)' : 'rgba(255, 255, 255, 0.85)',
+                                  whiteSpace: 'nowrap',
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis'
+                                }}>
+                                  Feedback Responses
+                                </span>
+                              </button>
+                            )}
+                          </div>
                         );
                       })}
                     </div>

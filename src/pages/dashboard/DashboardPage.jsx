@@ -35,6 +35,7 @@ import TransportDashboardDataTable from './TransportDashboardDataTable';
 import MonthlyExpenseSection from './monthly_expense/MonthlyExpenseSection';
 import HostelOperationsDashboard from './hostel/HostelOperationsDashboard';
 import TransportOperationsDashboard from './transport/TransportOperationsDashboard';
+import TransportFeedbackDashboard from './transport/TransportFeedbackDashboard';
 import CctvOperationsDashboard from './cctv/CctvOperationsDashboard';
 import AuditOperationsDashboard from './audit/AuditOperationsDashboard';
 import PurchaseOperationsDashboard from './purchase/PurchaseOperationsDashboard';
@@ -827,6 +828,17 @@ export default function DashboardPage({
           handleExportReport={handleExportReport}
           attachmentsSummary={attachmentsSummary}
           onRefreshAttachments={fetchAttachmentsSummary}
+        />
+      </div>
+    );
+  }
+
+  if (currentModule === 'transport_feedback') {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', width: '100%', maxWidth: '100%', overflowX: 'clip' }}>
+        <TransportFeedbackDashboard
+          currentUser={currentUser}
+          onOpenFormMaster={() => onNavigateInternal?.('master_data/transport_feedback_master')}
         />
       </div>
     );
