@@ -1,10 +1,41 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Bus, Star, CheckCircle2, Send, AlertCircle, RotateCcw,
-  MapPin, Calendar, User, Mail, Hash, Repeat, ClipboardList, ArrowRight, ArrowLeft
+  MapPin, Calendar, User, Mail, Hash, Repeat, ClipboardList, ArrowRight, ArrowLeft,
+  Camera, Upload, Trash2, AlertTriangle, Search, ChevronDown, Check, X
 } from 'lucide-react';
 import { getAssetUrl } from '../../utils/api';
 import './transportFeedbackForm.css';
+
+const SAFE_DRIVING_ISSUES = [
+  'Driver Complaint',
+  'Rough Driver',
+  'Rash Driving',
+  'Misbehaviour',
+  'Over Speeding'
+];
+
+const ON_TIME_ISSUES = [
+  'Breakdown',
+  'Accident / Incident',
+  'Vehicle Delay',
+  'Not Pickup / Drop'
+];
+
+const DAMAGE_TYPES = [
+  { id: 'No', label: 'No Damage' },
+  { id: 'Inside', label: 'Inside' },
+  { id: 'Outside', label: 'Outside' },
+  { id: 'Both', label: 'Both' }
+];
+
+const isLowAnswer = (val) => {
+  if (val === undefined || val === null || val === '') return false;
+  const s = String(val).trim().toLowerCase();
+  if (s === 'no') return true;
+  const num = Number(s);
+  return Number.isFinite(num) && num > 0 && num <= 2;
+};
 
 const STAR_LABELS = {
   1: 'Very Dissatisfied',
@@ -22,9 +53,7 @@ const CHOICE_STYLE = {
 };
 
 const DEFAULT_FLEET_ITEMS = [
-  { name: 'University', label: 'University Fleet' },
-  { name: 'RPS', label: 'RPS Branch' },
-  { name: 'KPM', label: 'KPM Branch' }
+  { name: 'University', label: 'University Fleet' }
 ];
 
 const labelStyle = {
@@ -35,7 +64,270 @@ const labelStyle = {
   marginBottom: '6px'
 };
 
-function DynamicQuestionField({ q, number, value, onChange, extraBeforeInput = null, delayMs = 0, compact = false }) {
+function RouteSearchDropdown({ id, vehicles, selectedRoute, useCustomRoute, onSelectRoute }) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const wrapRef = useRef(null);
+  const searchRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const handleOutside = (e) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target)) {
+        setOpen(false);
+      }
+    };
+    const handleKey = (e) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('touchstart', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('touchstart', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (open) {
+      setTimeout(() => searchRef.current?.focus(), 20);
+    } else {
+      setQuery('');
+    }
+  }, [open]);
+
+  // Unique uppercase route list with bus count & vehicle numbers for search matching
+  const uniqueRoutes = useMemo(() => {
+    const map = new Map();
+    (vehicles || []).forEach((v) => {
+      const routeUpper = String(v.route || '').trim().toUpperCase();
+      if (!routeUpper) return;
+      if (!map.has(routeUpper)) {
+        map.set(routeUpper, { route: routeUpper, buses: [] });
+      }
+      map.get(routeUpper).buses.push(String(v.vehicle_no || '').trim());
+    });
+    return Array.from(map.values());
+  }, [vehicles]);
+
+  const filteredItems = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return uniqueRoutes;
+    return uniqueRoutes.filter(
+      (item) =>
+        item.route.toLowerCase().includes(q) ||
+        item.buses.some((bn) => bn.toLowerCase().includes(q))
+    );
+  }, [uniqueRoutes, query]);
+
+  const selectedLabel = useCustomRoute
+    ? 'OTHER / NOT LISTED'
+    : String(selectedRoute || '').trim().toUpperCase();
+
+  const handlePick = (routeVal) => {
+    onSelectRoute(routeVal);
+    setOpen(false);
+  };
+
+  return (
+    <div ref={wrapRef} style={{ position: 'relative', width: '100%', zIndex: open ? 120 : 'auto' }}>
+      <button
+        id={id}
+        type="button"
+        className="tfb-input"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '8px',
+          textAlign: 'left',
+          cursor: 'pointer',
+          backgroundColor: '#FFFFFF',
+          borderColor: open ? '#74236C' : undefined,
+          boxShadow: open ? '0 0 0 3px rgba(116, 35, 108, 0.14)' : undefined,
+          fontWeight: selectedLabel ? '700' : '500',
+          color: selectedLabel ? '#0F172A' : '#64748B'
+        }}
+      >
+        <span style={{
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          whiteSpace: 'nowrap',
+          flex: 1,
+          minWidth: 0
+        }}>
+          {selectedLabel || '-- SELECT ROUTE --'}
+        </span>
+        <ChevronDown
+          size={17}
+          color="#64748B"
+          style={{
+            flexShrink: 0,
+            transform: open ? 'rotate(180deg)' : 'rotate(0deg)',
+            transition: 'transform 0.15s ease'
+          }}
+        />
+      </button>
+
+      {open && (
+        <div
+          role="listbox"
+          style={{
+            position: 'absolute',
+            top: 'calc(100% + 6px)',
+            left: 0,
+            right: 0,
+            zIndex: 200,
+            backgroundColor: '#FFFFFF',
+            borderRadius: '13px',
+            border: '1.5px solid #D8B4D4',
+            boxShadow: '0 14px 36px rgba(45, 26, 43, 0.22)',
+            overflow: 'hidden'
+          }}
+        >
+          <div style={{
+            padding: '9px 10px',
+            backgroundColor: '#FAF5FA',
+            borderBottom: '1px solid #EDE1EC',
+            position: 'relative',
+            display: 'flex',
+            alignItems: 'center'
+          }}>
+            <Search size={15} color="#74236C" style={{ position: 'absolute', left: '20px', pointerEvents: 'none' }} />
+            <input
+              ref={searchRef}
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search route name..."
+              aria-label="Search route name"
+              style={{
+                width: '100%',
+                minHeight: '38px',
+                padding: '6px 32px 6px 34px',
+                borderRadius: '9px',
+                border: '1.5px solid #D8B4D4',
+                backgroundColor: '#FFFFFF',
+                color: '#0F172A',
+                fontSize: '14px',
+                fontWeight: '600',
+                outline: 'none',
+                boxSizing: 'border-box',
+                textTransform: 'uppercase'
+              }}
+            />
+            {query && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => {
+                  setQuery('');
+                  searchRef.current?.focus();
+                }}
+                style={{
+                  position: 'absolute',
+                  right: '16px',
+                  background: 'none',
+                  border: 'none',
+                  color: '#64748B',
+                  cursor: 'pointer',
+                  padding: '4px',
+                  display: 'inline-flex'
+                }}
+              >
+                <X size={15} />
+              </button>
+            )}
+          </div>
+
+          <div style={{ maxHeight: '220px', overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}>
+            {filteredItems.map((item) => {
+              const isSelected = !useCustomRoute && selectedLabel === item.route;
+              return (
+                <button
+                  key={item.route}
+                  type="button"
+                  role="option"
+                  aria-selected={isSelected}
+                  onClick={() => handlePick(item.route)}
+                  style={{
+                    width: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '10px',
+                    padding: '10px 14px',
+                    border: 'none',
+                    borderBottom: '1px solid #F1F5F9',
+                    backgroundColor: isSelected ? '#F5EAF4' : '#FFFFFF',
+                    color: isSelected ? '#74236C' : '#1E293B',
+                    fontSize: '13px',
+                    fontWeight: isSelected ? '800' : '600',
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                    textTransform: 'uppercase',
+                    lineHeight: 1.35
+                  }}
+                >
+                  <span style={{ flex: 1, minWidth: 0 }}>{item.route}</span>
+                  {item.buses.length > 1 && (
+                    <span style={{
+                      fontSize: '10.5px', fontWeight: '700', color: '#64748B',
+                      backgroundColor: '#F1F5F9', padding: '1px 7px', borderRadius: '9999px', flexShrink: 0
+                    }}>
+                      {item.buses.length} BUSES
+                    </span>
+                  )}
+                  {isSelected && <Check size={15} color="#74236C" style={{ flexShrink: 0 }} />}
+                </button>
+              );
+            })}
+
+            {filteredItems.length === 0 && (
+              <div style={{ padding: '14px', textAlign: 'center', fontSize: '12.5px', color: '#64748B', fontWeight: '600' }}>
+                No route matches &ldquo;{query.toUpperCase()}&rdquo;
+              </div>
+            )}
+
+            <button
+              type="button"
+              role="option"
+              aria-selected={useCustomRoute}
+              onClick={() => handlePick('__OTHER__')}
+              style={{
+                width: '100%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '10px',
+                padding: '10px 14px',
+                border: 'none',
+                borderTop: '1px solid #E2E8F0',
+                backgroundColor: useCustomRoute ? '#F5EAF4' : '#F8FAFC',
+                color: '#74236C',
+                fontSize: '12.5px',
+                fontWeight: '800',
+                textAlign: 'left',
+                cursor: 'pointer',
+                textTransform: 'uppercase'
+              }}
+            >
+              <span>OTHER / NOT LISTED</span>
+              {useCustomRoute && <Check size={15} color="#74236C" style={{ flexShrink: 0 }} />}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function DynamicQuestionField({ q, number, value, onChange, extraBeforeInput = null, extraAfterInput = null, delayMs = 0, compact = false }) {
   const [hoveredStar, setHoveredStar] = useState(0);
   const qType = q.question_type;
   const opts = Array.isArray(q.options) ? q.options : [];
@@ -255,6 +547,8 @@ function DynamicQuestionField({ q, number, value, onChange, extraBeforeInput = n
           onChange={(e) => onChange(e.target.value)}
         />
       )}
+
+      {extraAfterInput}
     </div>
   );
 }
@@ -293,7 +587,76 @@ export default function TransportFeedbackFormPage() {
   const [submittedInfo, setSubmittedInfo] = useState(null);
   const [scannedHint, setScannedHint] = useState(null);
   const [currentStep, setCurrentStep] = useState(1); // 1 = Bus Details, 2 = Student Details, 3 = Your Feedback
+  const [safeDrivingIssue, setSafeDrivingIssue] = useState('');
+  const [safeDrivingRemark, setSafeDrivingRemark] = useState('');
+  const [onTimeIssue, setOnTimeIssue] = useState('');
+  const [onTimeRemark, setOnTimeRemark] = useState('');
+  const [damageType, setDamageType] = useState('No');
+  const [damageRemark, setDamageRemark] = useState('');
+  const [damageImageUrl, setDamageImageUrl] = useState('');
+  const [damagePreviewUrl, setDamagePreviewUrl] = useState('');
+  const [damageFileName, setDamageFileName] = useState('');
+  const [uploadingDamage, setUploadingDamage] = useState(false);
+  const [damageUploadErr, setDamageUploadErr] = useState('');
   const scrollWrapRef = useRef(null);
+  const damagePreviewRef = useRef('');
+
+  useEffect(() => {
+    damagePreviewRef.current = damagePreviewUrl;
+  }, [damagePreviewUrl]);
+
+  useEffect(() => () => {
+    if (damagePreviewRef.current) {
+      URL.revokeObjectURL(damagePreviewRef.current);
+    }
+  }, []);
+
+  const clearDamageImage = () => {
+    if (damagePreviewUrl) URL.revokeObjectURL(damagePreviewUrl);
+    setDamagePreviewUrl('');
+    setDamageImageUrl('');
+    setDamageFileName('');
+    setDamageUploadErr('');
+  };
+
+  const handleDamageImageChange = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setDamageUploadErr('');
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setDamageUploadErr('Please upload a JPG, PNG, or WebP photo.');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setDamageUploadErr('Image size must be 5 MB or less.');
+      return;
+    }
+    const localObjUrl = URL.createObjectURL(file);
+    if (damagePreviewUrl) URL.revokeObjectURL(damagePreviewUrl);
+    setDamagePreviewUrl(localObjUrl);
+    setDamageFileName(file.name);
+    setUploadingDamage(true);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch('/api/transport/feedback/upload-damage-image', {
+        method: 'POST',
+        body: fd
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || 'Could not upload image.');
+      setDamageImageUrl(data.image_url || '');
+    } catch (err) {
+      URL.revokeObjectURL(localObjUrl);
+      setDamagePreviewUrl('');
+      setDamageFileName('');
+      setDamageImageUrl('');
+      setDamageUploadErr(err.message || 'Image upload failed. Please try again.');
+    } finally {
+      setUploadingDamage(false);
+    }
+  };
 
   useEffect(() => {
     document.title = 'Transport Student Feedback • Rathinam Global University';
@@ -434,7 +797,38 @@ export default function TransportFeedbackFormPage() {
       ...prev,
       vehicle_no: val,
       custom_vehicle_no: '',
-      route: matched?.route || '',
+      route: (matched?.route || '').toUpperCase(),
+      boarding_point: '',
+      custom_boarding_point: ''
+    }));
+  };
+
+  const handleRouteSelect = (routeVal) => {
+    if (errorMsg) setErrorMsg('');
+    if (routeVal === '__OTHER__') {
+      setUseCustomBus(true);
+      setUseCustomStop(true);
+      setForm((prev) => ({
+        ...prev,
+        vehicle_no: '',
+        custom_vehicle_no: '',
+        route: '',
+        boarding_point: '',
+        custom_boarding_point: ''
+      }));
+      return;
+    }
+    const targetUpper = String(routeVal || '').trim().toUpperCase();
+    const matching = fleetVehicles.filter(
+      (v) => String(v.route || '').trim().toUpperCase() === targetUpper
+    );
+    setUseCustomBus(false);
+    setUseCustomStop(false);
+    setForm((prev) => ({
+      ...prev,
+      route: targetUpper,
+      vehicle_no: matching.length === 1 ? matching[0].vehicle_no : '',
+      custom_vehicle_no: '',
       boarding_point: '',
       custom_boarding_point: ''
     }));
@@ -498,13 +892,14 @@ export default function TransportFeedbackFormPage() {
     return '';
   };
 
-  const activeBusFields = options.bus_fields.length > 0 ? options.bus_fields : [
-    { question_key: 'sys_fleet', question_text: 'BUS Fleet / Institution', question_type: 'dropdown', is_required: true },
-    { question_key: 'sys_vehicle_no', question_text: 'Bus / Vehicle Number', question_type: 'dropdown', is_required: true },
-    { question_key: 'sys_route', question_text: 'Route Name', question_type: 'short_answer', placeholder: 'Auto-filled or type route name', is_required: false },
-    { question_key: 'sys_boarding_point', question_text: 'Boarding Point / Stop', question_type: 'dropdown', placeholder: 'e.g. Gandhipuram, Singanallur', is_required: false },
-    { question_key: 'sys_travel_date', question_text: 'Travel Date', question_type: 'date', is_required: false }
-  ];
+  const activeBusFields = options.bus_fields.length > 0
+    ? options.bus_fields.filter((f) => f.question_key !== 'sys_vehicle_no')
+    : [
+        { question_key: 'sys_fleet', question_text: 'BUS Fleet / Institution', question_type: 'dropdown', is_required: true },
+        { question_key: 'sys_route', question_text: 'Route Name', question_type: 'short_answer', placeholder: 'Select your route name', is_required: true },
+        { question_key: 'sys_boarding_point', question_text: 'Boarding Point / Stop', question_type: 'dropdown', placeholder: 'e.g. Gandhipuram, Singanallur', is_required: false },
+        { question_key: 'sys_travel_date', question_text: 'Travel Date', question_type: 'date', is_required: false }
+      ];
 
   const activeStudentFields = options.student_fields.length > 0 ? options.student_fields : [
     { question_key: 'sys_email', question_text: 'Email', question_type: 'email', placeholder: 'student@rathinam.in', is_required: true },
@@ -513,9 +908,8 @@ export default function TransportFeedbackFormPage() {
   ];
 
   const handleNextFromStep1 = () => {
-    const chosenBus = useCustomBus ? form.custom_vehicle_no.trim() : form.vehicle_no.trim();
-    if (!chosenBus) {
-      setErrorMsg('Please select or enter a Bus / Vehicle Number before continuing.');
+    if (!form.route.trim()) {
+      setErrorMsg('Please select or enter a Route Name before continuing.');
       return;
     }
     const err = validateSectionFields(activeBusFields);
@@ -537,10 +931,9 @@ export default function TransportFeedbackFormPage() {
 
   const handleSubmit = async () => {
     setErrorMsg('');
-    const chosenBus = useCustomBus ? form.custom_vehicle_no.trim() : form.vehicle_no.trim();
-    if (!chosenBus) {
+    if (!form.route.trim()) {
       goToStep(1);
-      setErrorMsg('Please select or enter a Bus / Vehicle Number before submitting.');
+      setErrorMsg('Please select or enter a Route Name before submitting.');
       return;
     }
     const busErr = validateSectionFields(activeBusFields);
@@ -558,6 +951,23 @@ export default function TransportFeedbackFormPage() {
     const fbErr = validateSectionFields(options.questions);
     if (fbErr) {
       setErrorMsg(fbErr);
+      return;
+    }
+
+    if (isLowAnswer(answers.q_safe_driving) && !safeDrivingIssue) {
+      setErrorMsg('Please select the safety / driving issue type (under "Do you feel safe during travel...").');
+      return;
+    }
+    if (isLowAnswer(answers.q_on_time) && !onTimeIssue) {
+      setErrorMsg('Please select the delay / punctuality issue type (under "Does the bus arrive and leave on time...").');
+      return;
+    }
+    if (damageType !== 'No' && !damageRemark.trim()) {
+      setErrorMsg('Please enter a remark describing the vehicle damage.');
+      return;
+    }
+    if (uploadingDamage) {
+      setErrorMsg('Please wait for the vehicle damage image upload to finish.');
       return;
     }
 
@@ -594,7 +1004,14 @@ export default function TransportFeedbackFormPage() {
         q_changes_communicated: asLegacyStr(answers.q_changes_communicated),
         rating_overall: safeOverall,
         comments: asLegacyStr(answers.comments),
-        custom_answers: answers
+        custom_answers: answers,
+        safe_driving_issue: isLowAnswer(answers.q_safe_driving) ? safeDrivingIssue : '',
+        safe_driving_remark: isLowAnswer(answers.q_safe_driving) ? safeDrivingRemark.trim() : '',
+        on_time_issue: isLowAnswer(answers.q_on_time) ? onTimeIssue : '',
+        on_time_remark: isLowAnswer(answers.q_on_time) ? onTimeRemark.trim() : '',
+        vehicle_damage_type: damageType,
+        vehicle_damage_remark: damageType !== 'No' ? damageRemark.trim() : '',
+        vehicle_damage_image: damageType !== 'No' ? damageImageUrl : ''
       };
 
       const res = await fetch('/api/transport/feedback/submit', {
@@ -645,6 +1062,13 @@ export default function TransportFeedbackFormPage() {
   const resetForm = () => {
     setForm(initialBaseForm(options.fleet_items[0]?.name || 'University'));
     setAnswers({});
+    setSafeDrivingIssue('');
+    setSafeDrivingRemark('');
+    setOnTimeIssue('');
+    setOnTimeRemark('');
+    setDamageType('No');
+    setDamageRemark('');
+    clearDamageImage();
     setUseCustomBus(false);
     setUseCustomStop(false);
     setErrorMsg('');
@@ -838,58 +1262,35 @@ export default function TransportFeedbackFormPage() {
                     );
                   }
                   if (qk === 'sys_vehicle_no') {
+                    return null;
+                  }
+                  if (qk === 'sys_route') {
                     return (
                       <div key={qk}>
-                        <label style={labelStyle} htmlFor="tfb-bus-select">
+                        <label style={labelStyle} htmlFor="tfb-route">
                           {f.question_text} <span style={{ color: '#DC2626' }}>*</span>
                         </label>
-                        <select
-                          id="tfb-bus-select"
-                          className="tfb-input"
-                          required
-                          value={useCustomBus ? '__OTHER__' : form.vehicle_no}
-                          onChange={(e) => {
-                            if (errorMsg) setErrorMsg('');
-                            handleBusSelect(e.target.value);
-                          }}
-                        >
-                          <option value="">-- Select Bus --</option>
-                          {fleetVehicles.map((v) => (
-                            <option key={v.vehicle_no} value={v.vehicle_no}>
-                              {v.vehicle_no}{v.route ? ` — ${v.route}` : ''}
-                            </option>
-                          ))}
-                          <option value="__OTHER__">Other / Not Listed</option>
-                        </select>
+                        <RouteSearchDropdown
+                          id="tfb-route"
+                          vehicles={fleetVehicles}
+                          selectedRoute={form.route}
+                          useCustomRoute={useCustomBus}
+                          onSelectRoute={handleRouteSelect}
+                        />
                         {useCustomBus && (
                           <input
                             type="text"
                             className="tfb-input"
                             required
-                            placeholder="Type Bus No (e.g. TN99 XX 1234)"
-                            value={form.custom_vehicle_no}
+                            placeholder="TYPE YOUR ROUTE NAME"
+                            value={form.route}
                             onChange={(e) => {
                               if (errorMsg) setErrorMsg('');
-                              setForm((p) => ({ ...p, custom_vehicle_no: e.target.value }));
+                              setForm((p) => ({ ...p, route: e.target.value.toUpperCase() }));
                             }}
-                            style={{ marginTop: '8px' }}
+                            style={{ marginTop: '8px', fontWeight: '600', textTransform: 'uppercase' }}
                           />
                         )}
-                      </div>
-                    );
-                  }
-                  if (qk === 'sys_route') {
-                    return (
-                      <div key={qk}>
-                        <label style={labelStyle} htmlFor="tfb-route">{f.question_text} {reqStar}</label>
-                        <input
-                          id="tfb-route"
-                          type="text"
-                          className="tfb-input"
-                          placeholder={f.placeholder || 'Auto-filled or type route name'}
-                          value={form.route}
-                          onChange={(e) => setForm((p) => ({ ...p, route: e.target.value }))}
-                        />
                       </div>
                     );
                   }
@@ -1189,18 +1590,253 @@ export default function TransportFeedbackFormPage() {
                             </select>
                           </div>
                         ) : null;
+                        const isSafeLow = q.question_key === 'q_safe_driving' && isLowAnswer(answers.q_safe_driving);
+                        const isOnTimeLow = q.question_key === 'q_on_time' && isLowAnswer(answers.q_on_time);
+                        const conditionalFollowUp = isSafeLow ? (
+                          <div style={{
+                            marginTop: '4px', padding: '12px 13px', borderRadius: '11px',
+                            backgroundColor: '#FEF2F2', border: '1.5px solid #FCA5A5',
+                            display: 'flex', flexDirection: 'column', gap: '9px'
+                          }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: '800', color: '#991B1B' }}>
+                              <AlertTriangle size={14} />
+                              <span>Please tell us the safety / driving issue *</span>
+                            </div>
+                            <select
+                              id="tfb-safe-issue"
+                              className="tfb-input"
+                              required
+                              value={safeDrivingIssue}
+                              onChange={(e) => {
+                                if (errorMsg) setErrorMsg('');
+                                setSafeDrivingIssue(e.target.value);
+                              }}
+                              style={{ fontWeight: '600', borderColor: '#FCA5A5', backgroundColor: '#FFFFFF' }}
+                            >
+                              <option value="">-- Select Safety / Driving Issue --</option>
+                              {SAFE_DRIVING_ISSUES.map((opt) => (
+                                <option key={opt} value={opt}>{opt}</option>
+                              ))}
+                            </select>
+                            <textarea
+                              id="tfb-safe-remark"
+                              rows={2}
+                              maxLength={1000}
+                              className="tfb-input"
+                              placeholder="Write your remark about the driver / safety concern..."
+                              value={safeDrivingRemark}
+                              onChange={(e) => setSafeDrivingRemark(e.target.value)}
+                              style={{ minHeight: '68px', resize: 'vertical', borderColor: '#FCA5A5', backgroundColor: '#FFFFFF' }}
+                            />
+                          </div>
+                        ) : isOnTimeLow ? (
+                          <div style={{
+                            marginTop: '4px', padding: '12px 13px', borderRadius: '11px',
+                            backgroundColor: '#FFFBEB', border: '1.5px solid #FCD34D',
+                            display: 'flex', flexDirection: 'column', gap: '9px'
+                          }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: '800', color: '#92400E' }}>
+                              <AlertTriangle size={14} />
+                              <span>Please select the delay / punctuality issue *</span>
+                            </div>
+                            <select
+                              id="tfb-ontime-issue"
+                              className="tfb-input"
+                              required
+                              value={onTimeIssue}
+                              onChange={(e) => {
+                                if (errorMsg) setErrorMsg('');
+                                setOnTimeIssue(e.target.value);
+                              }}
+                              style={{ fontWeight: '600', borderColor: '#FCD34D', backgroundColor: '#FFFFFF' }}
+                            >
+                              <option value="">-- Select Delay / Punctuality Issue --</option>
+                              {ON_TIME_ISSUES.map((opt) => (
+                                <option key={opt} value={opt}>{opt}</option>
+                              ))}
+                            </select>
+                            <textarea
+                              id="tfb-ontime-remark"
+                              rows={2}
+                              maxLength={1000}
+                              className="tfb-input"
+                              placeholder="Write your remark (time delayed, breakdown spot, missed stop, etc.)..."
+                              value={onTimeRemark}
+                              onChange={(e) => setOnTimeRemark(e.target.value)}
+                              style={{ minHeight: '68px', resize: 'vertical', borderColor: '#FCD34D', backgroundColor: '#FFFFFF' }}
+                            />
+                          </div>
+                        ) : null;
                         return (
                           <DynamicQuestionField
                             key={q.question_key}
                             q={q}
                             number={idx + 1}
                             value={answers[q.question_key]}
-                            onChange={(val) => setAnswers((prev) => ({ ...prev, [q.question_key]: val }))}
+                            onChange={(val) => {
+                              if (errorMsg) setErrorMsg('');
+                              setAnswers((prev) => ({ ...prev, [q.question_key]: val }));
+                              if (q.question_key === 'q_safe_driving' && !isLowAnswer(val)) {
+                                setSafeDrivingIssue('');
+                                setSafeDrivingRemark('');
+                              }
+                              if (q.question_key === 'q_on_time' && !isLowAnswer(val)) {
+                                setOnTimeIssue('');
+                                setOnTimeRemark('');
+                              }
+                            }}
                             extraBeforeInput={subTypeSelector}
+                            extraAfterInput={conditionalFollowUp}
                             delayMs={Math.min(idx * 45, 320)}
                           />
                         );
                       })}
+
+                      {/* Vehicle Damage Inside / Outside (with Photo Upload & Remark) */}
+                      <div
+                        className="tfb-q-card"
+                        style={{
+                          padding: '16px',
+                          borderRadius: '15px',
+                          backgroundColor: damageType !== 'No' ? '#FFF7ED' : '#F8FAFC',
+                          border: damageType !== 'No' ? '1.5px solid #FB923C' : '1px solid #E2E8F0',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '10px'
+                        }}
+                      >
+                        <div style={{ fontSize: '13.5px', fontWeight: '700', color: '#2D1A2B', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          <span style={{
+                            display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                            width: '23px', height: '23px', borderRadius: '7px',
+                            backgroundColor: '#E85E1A', color: '#FFFFFF', flexShrink: 0
+                          }}>
+                            <Camera size={13} />
+                          </span>
+                          <span>Vehicle Damage Inside / Outside</span>
+                        </div>
+
+                        <div className="tfb-choice-grid cols-2">
+                          {DAMAGE_TYPES.map((dt) => {
+                            const active = damageType === dt.id;
+                            return (
+                              <button
+                                key={dt.id}
+                                type="button"
+                                className="tfb-choice-btn"
+                                aria-pressed={active}
+                                onClick={() => {
+                                  if (errorMsg) setErrorMsg('');
+                                  setDamageType(dt.id);
+                                  if (dt.id === 'No') {
+                                    setDamageRemark('');
+                                    clearDamageImage();
+                                  }
+                                }}
+                                style={{
+                                  minHeight: '42px', padding: '8px 12px', borderRadius: '10px',
+                                  border: active ? `1.5px solid ${dt.id === 'No' ? '#18A058' : '#EA580C'}` : '1px solid #CBD5E1',
+                                  backgroundColor: active ? (dt.id === 'No' ? '#E4F6EC' : '#FFEDD5') : '#FFFFFF',
+                                  color: active ? (dt.id === 'No' ? '#0F6B3A' : '#9A3412') : '#334155',
+                                  fontSize: '13px', fontWeight: active ? '800' : '600', cursor: 'pointer'
+                                }}
+                              >
+                                {dt.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        {damageType !== 'No' && (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '2px' }}>
+                            <div>
+                              <label htmlFor="tfb-damage-remark" style={{ ...labelStyle, color: '#9A3412', marginBottom: '4px' }}>
+                                Damage Remark ({damageType}) <span style={{ color: '#DC2626' }}>*</span>
+                              </label>
+                              <textarea
+                                id="tfb-damage-remark"
+                                rows={2}
+                                required
+                                maxLength={1000}
+                                className="tfb-input"
+                                placeholder="Describe the damage (e.g. broken seat, cracked window, rear bumper dent)..."
+                                value={damageRemark}
+                                onChange={(e) => {
+                                  if (errorMsg) setErrorMsg('');
+                                  setDamageRemark(e.target.value);
+                                }}
+                                style={{ minHeight: '72px', resize: 'vertical', borderColor: '#FDBA74', backgroundColor: '#FFFFFF' }}
+                              />
+                            </div>
+
+                            <div>
+                              <div style={{ ...labelStyle, color: '#9A3412', marginBottom: '5px' }}>
+                                Upload Damage Photo (JPG / PNG / WebP, max 5 MB)
+                              </div>
+                              {!damagePreviewUrl ? (
+                                <label
+                                  htmlFor="tfb-damage-photo"
+                                  style={{
+                                    display: 'inline-flex', alignItems: 'center', gap: '8px',
+                                    minHeight: '42px', padding: '8px 16px', borderRadius: '10px',
+                                    border: '1.5px dashed #EA580C', backgroundColor: '#FFFFFF',
+                                    color: '#9A3412', fontSize: '13px', fontWeight: '700',
+                                    cursor: uploadingDamage ? 'wait' : 'pointer'
+                                  }}
+                                >
+                                  <Upload size={15} />
+                                  <span>{uploadingDamage ? 'Uploading...' : 'Choose / Capture Photo'}</span>
+                                  <input
+                                    id="tfb-damage-photo"
+                                    type="file"
+                                    accept="image/jpeg,image/png,image/webp"
+                                    capture="environment"
+                                    onChange={handleDamageImageChange}
+                                    style={{ display: 'none' }}
+                                  />
+                                </label>
+                              ) : (
+                                <div style={{
+                                  display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap',
+                                  padding: '10px', borderRadius: '11px',
+                                  backgroundColor: '#FFFFFF', border: '1px solid #FDBA74'
+                                }}>
+                                  <img
+                                    src={damagePreviewUrl}
+                                    alt="Vehicle damage preview"
+                                    style={{ width: '84px', height: '64px', objectFit: 'cover', borderRadius: '8px', border: '1px solid #E2E8F0' }}
+                                  />
+                                  <div style={{ flex: '1 1 140px', minWidth: 0 }}>
+                                    <div style={{ fontSize: '12.5px', fontWeight: '700', color: '#0F172A', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                      {damageFileName || 'Damage photo'}
+                                    </div>
+                                    <div style={{ fontSize: '11.5px', fontWeight: '700', color: uploadingDamage ? '#D97706' : (damageImageUrl ? '#0F6B3A' : '#64748B') }}>
+                                      {uploadingDamage ? 'Uploading to media storage...' : (damageImageUrl ? 'Uploaded & ready to submit' : '')}
+                                    </div>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={clearDamageImage}
+                                    style={{
+                                      minHeight: '34px', padding: '5px 10px', borderRadius: '8px',
+                                      border: '1px solid #FECACA', backgroundColor: '#FEF2F2',
+                                      color: '#DC2626', fontSize: '12px', fontWeight: '700',
+                                      cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px'
+                                    }}
+                                  >
+                                    <Trash2 size={13} /> Remove
+                                  </button>
+                                </div>
+                              )}
+                              {damageUploadErr && (
+                                <div style={{ marginTop: '5px', fontSize: '12px', fontWeight: '700', color: '#B91C1C' }}>
+                                  {damageUploadErr}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      </div>
                       {!options.questions.some((q) => q.question_key === 'comments') && (
                         <div className="tfb-q-card" style={{ padding: '16px', borderRadius: '15px', backgroundColor: '#F8FAFC', border: '1px solid #E2E8F0', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                           <label htmlFor="tfb-submission-type-fallback" style={{ ...labelStyle, marginBottom: 0 }}>

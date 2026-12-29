@@ -19,7 +19,7 @@ const QUESTION_TYPE_META = [
 ];
 
 const DYNAMIC_SYS_DROPDOWNS = new Set(['sys_fleet', 'sys_vehicle_no', 'sys_boarding_point']);
-const CORE_LOCKED_KEYS = new Set(['sys_fleet', 'sys_vehicle_no', 'sys_email', 'sys_student_name', 'sys_roll_no']);
+const CORE_LOCKED_KEYS = new Set(['sys_fleet', 'sys_route', 'sys_email', 'sys_student_name', 'sys_roll_no']);
 
 const SECTION_META = [
   {

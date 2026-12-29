@@ -1,10 +1,72 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   MessageSquareText, Star, RefreshCw, Download, Copy, Check, ExternalLink,
-  Search, Trash2, AlertTriangle, CheckCircle2, Eye, X, Save, Bus, Filter, Settings2, QrCode
+  Search, Trash2, AlertTriangle, CheckCircle2, Eye, X, Save, Bus, Filter, Settings2, QrCode, Camera
 } from 'lucide-react';
 import { APP_BASE } from '../../../utils/api';
 import TransportFeedbackQrModal from '../../../components/transport/TransportFeedbackQrModal';
+
+function DamageImagePreview({ imageUrl }) {
+  const [blobUrl, setBlobUrl] = useState('');
+  const [loading, setLoading] = useState(Boolean(imageUrl));
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (!imageUrl) {
+      setBlobUrl('');
+      setLoading(false);
+      setFailed(false);
+      return undefined;
+    }
+    const controller = new AbortController();
+    let created = '';
+    setLoading(true);
+    setFailed(false);
+    const fullUrl = imageUrl.startsWith('/api/') ? `${APP_BASE}${imageUrl}` : imageUrl;
+    fetch(fullUrl, { signal: controller.signal, credentials: 'include' })
+      .then((res) => {
+        if (!res.ok) throw new Error('Image fetch failed');
+        return res.blob();
+      })
+      .then((blob) => {
+        created = URL.createObjectURL(blob);
+        setBlobUrl(created);
+      })
+      .catch((err) => {
+        if (err?.name !== 'AbortError') setFailed(true);
+      })
+      .finally(() => setLoading(false));
+
+    return () => {
+      controller.abort();
+      if (created) URL.revokeObjectURL(created);
+    };
+  }, [imageUrl]);
+
+  if (!imageUrl) return null;
+  if (loading) {
+    return <div style={{ fontSize: '12px', color: '#64748B', fontWeight: '600', padding: '10px 0' }}>Loading damage photo...</div>;
+  }
+  if (failed || !blobUrl) {
+    return <div style={{ fontSize: '12px', color: '#991B1B', fontWeight: '600' }}>Could not load damage photo preview.</div>;
+  }
+  return (
+    <a href={blobUrl} target="_blank" rel="noopener noreferrer" title="Click to open full-size photo" style={{ display: 'inline-block', marginTop: '6px' }}>
+      <img
+        src={blobUrl}
+        alt="Reported vehicle damage"
+        style={{
+          maxWidth: '100%',
+          maxHeight: '260px',
+          borderRadius: '10px',
+          border: '1.5px solid #FDBA74',
+          objectFit: 'contain',
+          backgroundColor: '#FFFFFF'
+        }}
+      />
+    </a>
+  );
+}
 
 const SUB_TYPE_BADGE = {
   'New Feedback': { bg: '#EAF0FF', color: '#1E3A8A', border: '#BFDBFE' },
@@ -742,18 +804,51 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
                         {r.roll_no && <div style={{ fontSize: '11.5px', color: '#2F4BB8', fontWeight: '700' }}>Roll: {r.roll_no}</div>}
                         {r.email && <div style={{ fontSize: '11px', color: '#64748B' }}>{r.email}</div>}
                       </td>
-                      <td style={{ padding: '11px 10px' }}><AnswerPill val={r.q_on_time} /></td>
-                      <td style={{ padding: '11px 10px' }}><AnswerPill val={r.q_safe_driving} /></td>
+                      <td style={{ padding: '11px 10px' }}>
+                        <AnswerPill val={r.q_on_time} />
+                        {r.on_time_issue && (
+                          <div style={{
+                            marginTop: '4px', padding: '2px 6px', borderRadius: '6px',
+                            backgroundColor: '#FFFBEB', border: '1px solid #FCD34D',
+                            color: '#92400E', fontSize: '10px', fontWeight: '800', maxWidth: '130px'
+                          }}>
+                            {r.on_time_issue}
+                          </div>
+                        )}
+                      </td>
+                      <td style={{ padding: '11px 10px' }}>
+                        <AnswerPill val={r.q_safe_driving} />
+                        {r.safe_driving_issue && (
+                          <div style={{
+                            marginTop: '4px', padding: '2px 6px', borderRadius: '6px',
+                            backgroundColor: '#FEF2F2', border: '1px solid #FCA5A5',
+                            color: '#991B1B', fontSize: '10px', fontWeight: '800', maxWidth: '130px'
+                          }}>
+                            {r.safe_driving_issue}
+                          </div>
+                        )}
+                      </td>
                       <td style={{ padding: '11px 10px' }}><AnswerPill val={r.q_polite_staff} /></td>
                       <td style={{ padding: '11px 10px' }}><AnswerPill val={r.q_sufficient_seats} /></td>
                       <td style={{ padding: '11px 10px' }}><AnswerPill val={r.q_changes_communicated} /></td>
                       <td style={{ padding: '11px 12px', minWidth: '210px', maxWidth: '270px' }}>
-                        <span style={{
-                          display: 'inline-block', marginBottom: '4px', padding: '1px 7px', borderRadius: '9999px',
-                          fontSize: '10px', fontWeight: '800', backgroundColor: subSt.bg, color: subSt.color, border: `1px solid ${subSt.border}`
-                        }}>
-                          {r.submission_type}
-                        </span>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginBottom: '4px' }}>
+                          <span style={{
+                            display: 'inline-block', padding: '1px 7px', borderRadius: '9999px',
+                            fontSize: '10px', fontWeight: '800', backgroundColor: subSt.bg, color: subSt.color, border: `1px solid ${subSt.border}`
+                          }}>
+                            {r.submission_type}
+                          </span>
+                          {r.vehicle_damage_type && r.vehicle_damage_type !== 'No' && (
+                            <span style={{
+                              display: 'inline-flex', alignItems: 'center', gap: '3px', padding: '1px 7px', borderRadius: '9999px',
+                              fontSize: '10px', fontWeight: '800', backgroundColor: '#FFEDD5', color: '#9A3412', border: '1px solid #FDBA74'
+                            }}>
+                              {r.vehicle_damage_image && <Camera size={10} />}
+                              Damage: {r.vehicle_damage_type}
+                            </span>
+                          )}
+                        </div>
                         <div
                           title={r.comments || ''}
                           style={{
@@ -901,6 +996,40 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
                   </span>
                 </div>
               </div>
+
+              {selectedRow.on_time_issue && (
+                <div style={{ padding: '11px 13px', borderRadius: '11px', backgroundColor: '#FFFBEB', border: '1px solid #FCD34D', borderLeft: '4px solid #D97706' }}>
+                  <div style={{ fontSize: '11.5px', fontWeight: '900', color: '#92400E', marginBottom: '3px', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                    <AlertTriangle size={13} /> Punctuality / Delay Issue: {selectedRow.on_time_issue}
+                  </div>
+                  <div style={{ fontSize: '12.5px', color: '#0F172A', whiteSpace: 'pre-wrap', lineHeight: 1.45 }}>
+                    {selectedRow.on_time_remark || 'No additional remark provided.'}
+                  </div>
+                </div>
+              )}
+
+              {selectedRow.safe_driving_issue && (
+                <div style={{ padding: '11px 13px', borderRadius: '11px', backgroundColor: '#FEF2F2', border: '1px solid #FCA5A5', borderLeft: '4px solid #DC2626' }}>
+                  <div style={{ fontSize: '11.5px', fontWeight: '900', color: '#991B1B', marginBottom: '3px', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                    <AlertTriangle size={13} /> Safety / Driving Issue: {selectedRow.safe_driving_issue}
+                  </div>
+                  <div style={{ fontSize: '12.5px', color: '#0F172A', whiteSpace: 'pre-wrap', lineHeight: 1.45 }}>
+                    {selectedRow.safe_driving_remark || 'No additional remark provided.'}
+                  </div>
+                </div>
+              )}
+
+              {selectedRow.vehicle_damage_type && selectedRow.vehicle_damage_type !== 'No' && (
+                <div style={{ padding: '12px 13px', borderRadius: '11px', backgroundColor: '#FFF7ED', border: '1px solid #FDBA74', borderLeft: '4px solid #EA580C' }}>
+                  <div style={{ fontSize: '11.5px', fontWeight: '900', color: '#9A3412', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                    <Camera size={13} /> Vehicle Damage ({selectedRow.vehicle_damage_type})
+                  </div>
+                  <div style={{ fontSize: '12.5px', color: '#0F172A', whiteSpace: 'pre-wrap', lineHeight: 1.45 }}>
+                    {selectedRow.vehicle_damage_remark || 'No remark provided.'}
+                  </div>
+                  <DamageImagePreview imageUrl={selectedRow.vehicle_damage_image} />
+                </div>
+              )}
 
               <div>
                 <div style={{ fontWeight: '800', color: '#14245C', marginBottom: '4px' }}>Suggestions to improve our service</div>
