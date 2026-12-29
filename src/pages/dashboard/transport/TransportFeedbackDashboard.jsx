@@ -6,7 +6,7 @@ import {
 import { APP_BASE } from '../../../utils/api';
 import TransportFeedbackQrModal from '../../../components/transport/TransportFeedbackQrModal';
 
-function DamageImagePreview({ imageUrl }) {
+function DamageImagePreview({ imageUrl, compact = false }) {
   const [blobUrl, setBlobUrl] = useState('');
   const [loading, setLoading] = useState(Boolean(imageUrl));
   const [failed, setFailed] = useState(false);
@@ -20,22 +20,26 @@ function DamageImagePreview({ imageUrl }) {
     }
     const controller = new AbortController();
     let created = '';
+    setBlobUrl('');
     setLoading(true);
     setFailed(false);
     const fullUrl = imageUrl.startsWith('/api/') ? `${APP_BASE}${imageUrl}` : imageUrl;
     fetch(fullUrl, { signal: controller.signal, credentials: 'include' })
       .then((res) => {
-        if (!res.ok) throw new Error('Image fetch failed');
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.blob();
       })
       .then((blob) => {
+        if (controller.signal.aborted) return;
         created = URL.createObjectURL(blob);
         setBlobUrl(created);
+        setLoading(false);
       })
       .catch((err) => {
-        if (err?.name !== 'AbortError') setFailed(true);
-      })
-      .finally(() => setLoading(false));
+        if (controller.signal.aborted || err?.name === 'AbortError') return;
+        setFailed(true);
+        setLoading(false);
+      });
 
     return () => {
       controller.abort();
@@ -45,17 +49,32 @@ function DamageImagePreview({ imageUrl }) {
 
   if (!imageUrl) return null;
   if (loading) {
-    return <div style={{ fontSize: '12px', color: '#64748B', fontWeight: '600', padding: '10px 0' }}>Loading damage photo...</div>;
+    return compact ? null : <div style={{ fontSize: '12px', color: '#64748B', fontWeight: '600', padding: '10px 0' }}>Loading damage photo...</div>;
   }
   if (failed || !blobUrl) {
-    return <div style={{ fontSize: '12px', color: '#991B1B', fontWeight: '600' }}>Could not load damage photo preview.</div>;
+    return compact ? null : <div style={{ fontSize: '12px', color: '#991B1B', fontWeight: '600' }}>Could not load damage photo preview.</div>;
   }
   return (
-    <a href={blobUrl} target="_blank" rel="noopener noreferrer" title="Click to open full-size photo" style={{ display: 'inline-block', marginTop: '6px' }}>
+    <a
+      href={blobUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      title="Click to open full-size photo"
+      onClick={(e) => e.stopPropagation()}
+      style={{ display: 'inline-block', marginTop: compact ? '5px' : '6px' }}
+    >
       <img
         src={blobUrl}
         alt="Reported vehicle damage"
-        style={{
+        style={compact ? {
+          width: '62px',
+          height: '46px',
+          borderRadius: '7px',
+          border: '1.5px solid #FDBA74',
+          objectFit: 'cover',
+          backgroundColor: '#FFFFFF',
+          display: 'block'
+        } : {
           maxWidth: '100%',
           maxHeight: '260px',
           borderRadius: '10px',
@@ -803,6 +822,20 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
                         <div style={{ fontWeight: '800', color: '#0F172A' }}>{r.student_name || '—'}</div>
                         {r.roll_no && <div style={{ fontSize: '11.5px', color: '#2F4BB8', fontWeight: '700' }}>Roll: {r.roll_no}</div>}
                         {r.email && <div style={{ fontSize: '11px', color: '#64748B' }}>{r.email}</div>}
+                        {masterQuestions
+                          .filter((q) => {
+                            const k = String(q.question_key || '');
+                            return (q.section === 'student' || q.section === 'bus') && !k.startsWith('sys_') && r.custom_answers?.[k];
+                          })
+                          .map((q) => {
+                            const v = r.custom_answers[q.question_key];
+                            const txt = Array.isArray(v) ? v.join(', ') : String(v);
+                            return (
+                              <div key={q.question_key} style={{ fontSize: '11px', color: '#334155', fontWeight: '600', marginTop: '1px' }}>
+                                {q.question_text}: <span style={{ color: '#0F172A' }}>{txt}</span>
+                              </div>
+                            );
+                          })}
                       </td>
                       <td style={{ padding: '11px 10px' }}>
                         <AnswerPill val={r.q_on_time} />
@@ -856,8 +889,26 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
                             display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden'
                           }}
                         >
-                          {r.comments || 'No remarks typed'}
+                          {r.comments || (!r.on_time_remark && !r.safe_driving_remark && !r.vehicle_damage_remark ? 'No remarks typed' : '')}
                         </div>
+                        {r.on_time_remark && (
+                          <div style={{ fontSize: '11px', color: '#92400E', marginTop: '3px', lineHeight: 1.35 }}>
+                            <strong>Delay:</strong> {r.on_time_remark}
+                          </div>
+                        )}
+                        {r.safe_driving_remark && (
+                          <div style={{ fontSize: '11px', color: '#991B1B', marginTop: '3px', lineHeight: 1.35 }}>
+                            <strong>Safety:</strong> {r.safe_driving_remark}
+                          </div>
+                        )}
+                        {r.vehicle_damage_remark && (
+                          <div style={{ fontSize: '11px', color: '#9A3412', marginTop: '3px', lineHeight: 1.35 }}>
+                            <strong>Damage:</strong> {r.vehicle_damage_remark}
+                          </div>
+                        )}
+                        {r.vehicle_damage_image && (
+                          <DamageImagePreview imageUrl={r.vehicle_damage_image} compact />
+                        )}
                       </td>
                       <td style={{ padding: '11px 12px', whiteSpace: 'nowrap' }}>
                         {r.rating_overall ? (

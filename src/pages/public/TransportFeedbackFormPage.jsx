@@ -680,11 +680,15 @@ export default function TransportFeedbackFormPage() {
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (!mounted || !data) return;
-        const fleetItems = Array.isArray(data.fleet_items) && data.fleet_items.length
+        const rawFleetItems = Array.isArray(data.fleet_items) && data.fleet_items.length
           ? data.fleet_items
           : (Array.isArray(data.fleets) && data.fleets.length
               ? data.fleets.map((n) => ({ name: n, label: n }))
               : DEFAULT_FLEET_ITEMS);
+        const uniOnlyFleets = rawFleetItems.filter(
+          (fl) => String(fl.name || '').trim().toLowerCase() === 'university'
+        );
+        const fleetItems = uniOnlyFleets.length ? uniOnlyFleets : DEFAULT_FLEET_ITEMS;
         const vbf = data.vehicles_by_fleet || {};
         setOptions({
           fleet_items: fleetItems,
