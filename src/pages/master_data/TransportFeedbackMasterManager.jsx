@@ -2,9 +2,10 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   Bus, Plus, Trash2, Edit3, Save, RefreshCw, ArrowUp, ArrowDown,
   ExternalLink, CheckCircle2, AlertCircle, X, Search, MapPin, Copy,
-  ListChecks, ChevronDownSquare, CheckSquare, Star, AlignLeft, Type, Eye, EyeOff
+  ListChecks, ChevronDownSquare, CheckSquare, Star, AlignLeft, Type, Eye, EyeOff, QrCode
 } from 'lucide-react';
 import { APP_BASE } from '../../utils/api';
+import TransportFeedbackQrModal from '../../components/transport/TransportFeedbackQrModal';
 
 const QUESTION_TYPE_META = [
   { id: 'multiple_choice', label: 'Multiple Choice', Icon: ListChecks, hasOptions: true },
@@ -95,6 +96,9 @@ export default function TransportFeedbackMasterManager() {
   // Question builder states
   const [newQuestionDraft, setNewQuestionDraft] = useState(null);
   const [savingQId, setSavingQId] = useState(null);
+
+  // QR Code & Bus Sticker Modal state
+  const [qrModalCfg, setQrModalCfg] = useState({ open: false, mode: 'universal', fleet: '', bus: '', route: '' });
 
   const publicFormUrl = useMemo(() => {
     if (typeof window === 'undefined') return `${APP_BASE}/#transport-feedback`;
@@ -514,6 +518,14 @@ export default function TransportFeedbackMasterManager() {
           }}>
             <RefreshCw size={14} /> Refresh
           </button>
+          <button type="button" onClick={() => setQrModalCfg({ open: true, mode: 'universal', fleet: '', bus: '', route: '' })} style={{
+            minHeight: '38px', padding: '7px 14px', borderRadius: '10px',
+            border: '1.5px solid #F5A524', backgroundColor: 'rgba(245, 165, 36, 0.16)',
+            color: '#FCD34D', fontSize: '12.5px', fontWeight: '800', cursor: 'pointer',
+            display: 'inline-flex', alignItems: 'center', gap: '6px'
+          }}>
+            <QrCode size={15} /> QR Stickers
+          </button>
           <a href={publicFormUrl} target="_blank" rel="noopener noreferrer" style={{
             minHeight: '38px', padding: '7px 16px', borderRadius: '10px',
             backgroundColor: '#F5A524', color: '#14245C', textDecoration: 'none',
@@ -908,6 +920,14 @@ export default function TransportFeedbackMasterManager() {
                         </span>
                       </td>
                       <td style={{ padding: '10px 12px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                        <button
+                          type="button"
+                          title={`Download / Print QR Sticker for ${b.vehicle_no}`}
+                          onClick={() => setQrModalCfg({ open: true, mode: 'bus', fleet: b.fleet, bus: b.vehicle_no, route: b.route_name || '' })}
+                          style={{ padding: '5px 8px', borderRadius: '7px', border: '1px solid #F5A524', backgroundColor: '#FFF8EA', color: '#8A4A00', fontSize: '11.5px', fontWeight: '800', cursor: 'pointer', marginRight: '6px', display: 'inline-flex', alignItems: 'center', gap: '3px' }}
+                        >
+                          <QrCode size={12} /> QR
+                        </button>
                         <button type="button" onClick={() => openEditBusModal(b)} style={{ padding: '5px 9px', borderRadius: '7px', border: '1px solid #CBD5E1', backgroundColor: '#ffffff', color: '#14245C', fontSize: '11.5px', fontWeight: '700', cursor: 'pointer', marginRight: '6px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                           <Edit3 size={12} /> Edit
                         </button>
@@ -975,6 +995,15 @@ export default function TransportFeedbackMasterManager() {
           </div>
         </div>
       )}
+
+      <TransportFeedbackQrModal
+        isOpen={qrModalCfg.open}
+        onClose={() => setQrModalCfg((p) => ({ ...p, open: false }))}
+        initialMode={qrModalCfg.mode}
+        initialFleet={qrModalCfg.fleet}
+        initialBus={qrModalCfg.bus}
+        initialRoute={qrModalCfg.route}
+      />
     </div>
   );
 }

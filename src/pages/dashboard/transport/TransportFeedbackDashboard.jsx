@@ -1,9 +1,10 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   MessageSquareText, Star, RefreshCw, Download, Copy, Check, ExternalLink,
-  Search, Trash2, AlertTriangle, CheckCircle2, Eye, X, Save, Bus, Filter, Settings2
+  Search, Trash2, AlertTriangle, CheckCircle2, Eye, X, Save, Bus, Filter, Settings2, QrCode
 } from 'lucide-react';
 import { APP_BASE } from '../../../utils/api';
+import TransportFeedbackQrModal from '../../../components/transport/TransportFeedbackQrModal';
 
 const SUB_TYPE_BADGE = {
   'New Feedback': { bg: '#EAF0FF', color: '#1E3A8A', border: '#BFDBFE' },
@@ -100,6 +101,11 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
   const [editNote, setEditNote] = useState('');
   const [savingId, setSavingId] = useState(null);
   const [toast, setToast] = useState('');
+  const [qrModalOpen, setQrModalOpen] = useState(false);
+  const [autoRefresh, setAutoRefresh] = useState(true);
+  const [lastUpdated, setLastUpdated] = useState('');
+  const prevTotalRef = useRef(null);
+  const inFlightRef = useRef(false);
 
   const publicFormUrl = useMemo(() => {
     if (typeof window === 'undefined') return `${APP_BASE}/#transport-feedback`;
@@ -121,27 +127,64 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
     return qs.toString();
   }, [fleetFilter, subTypeFilter, statusFilter, ratingFilter, searchTerm]);
 
-  const loadResponses = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg('');
+  const loadResponses = useCallback(async (opts = {}) => {
+    const silent = Boolean(opts && opts.silent);
+    if (silent && inFlightRef.current) return;
+    inFlightRef.current = true;
+    if (!silent) {
+      setLoading(true);
+      setErrorMsg('');
+    }
     try {
       const qs = buildQueryParams();
-      const res = await fetch(`/api/transport/feedback/responses${qs ? `?${qs}` : ''}`);
+      const res = await fetch(`/api/transport/feedback/responses${qs ? `?${qs}` : ''}`, {
+        cache: 'no-store'
+      });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.detail || 'Failed to load feedback responses');
       setRows(Array.isArray(data.rows) ? data.rows : []);
-      if (data.summary) setSummary(data.summary);
+      if (data.summary) {
+        const nextTotal = Number(data.summary.total || 0);
+        if (silent && prevTotalRef.current !== null && nextTotal > prevTotalRef.current) {
+          const diff = nextTotal - prevTotalRef.current;
+          setToast(`+${diff} new feedback response${diff === 1 ? '' : 's'} received!`);
+          setTimeout(() => setToast(''), 3500);
+        }
+        prevTotalRef.current = nextTotal;
+        setSummary(data.summary);
+      }
       if (Array.isArray(data.questions)) setMasterQuestions(data.questions);
+      setLastUpdated(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+      if (silent) setErrorMsg('');
     } catch (err) {
-      setErrorMsg(err.message || 'Could not load feedback responses.');
+      if (!silent) setErrorMsg(err.message || 'Could not load feedback responses.');
     } finally {
-      setLoading(false);
+      inFlightRef.current = false;
+      if (!silent) setLoading(false);
     }
   }, [buildQueryParams]);
 
   useEffect(() => {
-    loadResponses();
+    loadResponses({ silent: false });
   }, [loadResponses]);
+
+  // Silent 5-second live polling (pauses automatically when browser tab is hidden)
+  useEffect(() => {
+    if (!autoRefresh) return undefined;
+    const tick = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      loadResponses({ silent: true });
+    };
+    const id = setInterval(tick, 5000);
+    const onVis = () => {
+      if (document.visibilityState === 'visible') tick();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, [autoRefresh, loadResponses]);
 
   const handleCopyLink = async () => {
     try {
@@ -249,6 +292,25 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
                 }}>
                   {summary.total} Total
                 </span>
+                <button
+                  type="button"
+                  onClick={() => setAutoRefresh((v) => !v)}
+                  title={lastUpdated ? `Last synced at ${lastUpdated}. Click to ${autoRefresh ? 'pause' : 'resume'} 5s live refresh.` : 'Click to toggle 5s live refresh.'}
+                  style={{
+                    fontSize: '11px', fontWeight: '800', padding: '3px 10px', borderRadius: '9999px',
+                    backgroundColor: autoRefresh ? '#E4F6EC' : '#F1F5F9',
+                    color: autoRefresh ? '#0F6B3A' : '#64748B',
+                    border: autoRefresh ? '1px solid #86EFAC' : '1px solid #CBD5E1',
+                    display: 'inline-flex', alignItems: 'center', gap: '5px', cursor: 'pointer'
+                  }}
+                >
+                  <span style={{
+                    width: '7px', height: '7px', borderRadius: '50%',
+                    backgroundColor: autoRefresh ? '#16A34A' : '#94A3B8',
+                    display: 'inline-block'
+                  }} />
+                  <span>{autoRefresh ? `Live · 5s${lastUpdated ? ` (${lastUpdated})` : ''}` : 'Live Paused'}</span>
+                </button>
               </div>
               <p style={{ margin: '2px 0 0 0', fontSize: '12.5px', color: '#64748B', fontWeight: '500' }}>
                 New &amp; Repeated student bus feedback submissions, question-wise scores &amp; follow-up status
@@ -257,7 +319,7 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            <button type="button" onClick={loadResponses} style={{
+            <button type="button" onClick={() => loadResponses({ silent: false })} style={{
               minHeight: '38px', padding: '7px 14px', borderRadius: '10px',
               border: '1px solid #D5DCEE', backgroundColor: '#ffffff', color: '#14245C',
               fontSize: '12.5px', fontWeight: '700', display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer'
@@ -271,6 +333,14 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
               fontSize: '12.5px', fontWeight: '700', display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer'
             }}>
               <Download size={14} /> <span>Export CSV</span>
+            </button>
+
+            <button type="button" onClick={() => setQrModalOpen(true)} style={{
+              minHeight: '38px', padding: '7px 14px', borderRadius: '10px',
+              border: '1.5px solid #F5A524', backgroundColor: '#FFF8EA', color: '#8A4A00',
+              fontSize: '12.5px', fontWeight: '800', display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer'
+            }}>
+              <QrCode size={15} /> <span>QR Sticker</span>
             </button>
 
             {onOpenFormMaster && (
@@ -846,6 +916,12 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
           </div>
         </div>
       )}
+
+      <TransportFeedbackQrModal
+        isOpen={qrModalOpen}
+        onClose={() => setQrModalOpen(false)}
+        initialMode="universal"
+      />
     </div>
   );
 }

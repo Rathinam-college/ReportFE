@@ -246,9 +246,25 @@ export default function TransportFeedbackFormPage() {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [submittedInfo, setSubmittedInfo] = useState(null);
+  const [scannedHint, setScannedHint] = useState(null);
 
   useEffect(() => {
     document.title = 'Transport Student Feedback • Rathinam Group';
+    let qrFleet = '';
+    let qrBus = '';
+    try {
+      const hashStr = window.location.hash || '';
+      const qIdx = hashStr.indexOf('?');
+      if (qIdx >= 0) {
+        const sp = new URLSearchParams(hashStr.slice(qIdx + 1));
+        qrFleet = (sp.get('fleet') || '').trim();
+        qrBus = (sp.get('bus') || '').trim();
+      }
+    } catch {
+      qrFleet = '';
+      qrBus = '';
+    }
+
     let mounted = true;
     fetch('/api/transport/feedback/form-options')
       .then((r) => (r.ok ? r.json() : null))
@@ -259,17 +275,67 @@ export default function TransportFeedbackFormPage() {
           : (Array.isArray(data.fleets) && data.fleets.length
               ? data.fleets.map((n) => ({ name: n, label: n }))
               : DEFAULT_FLEET_ITEMS);
+        const vbf = data.vehicles_by_fleet || {};
         setOptions({
           fleet_items: fleetItems,
           fleets: fleetItems.map((f) => f.name),
           submission_types: Array.isArray(data.submission_types) && data.submission_types.length ? data.submission_types : ['New Feedback', 'Repeated'],
-          vehicles_by_fleet: data.vehicles_by_fleet || {},
+          vehicles_by_fleet: vbf,
           questions: Array.isArray(data.questions) ? data.questions : []
         });
-        setForm((prev) => ({
-          ...prev,
-          fleet: fleetItems.some((f) => f.name === prev.fleet) ? prev.fleet : fleetItems[0].name
-        }));
+
+        const matchedFleet = qrFleet
+          ? fleetItems.find((f) => f.name.toLowerCase() === qrFleet.toLowerCase())
+          : null;
+        const chosenFleet = matchedFleet
+          ? matchedFleet.name
+          : (fleetItems[0]?.name || 'University');
+
+        let matchedBus = null;
+        if (qrBus) {
+          const list = vbf[chosenFleet] || [];
+          matchedBus = list.find((v) => String(v.vehicle_no || '').trim().toLowerCase() === qrBus.toLowerCase()) || null;
+          if (!matchedBus) {
+            for (const fItem of fleetItems) {
+              const found = (vbf[fItem.name] || []).find(
+                (v) => String(v.vehicle_no || '').trim().toLowerCase() === qrBus.toLowerCase()
+              );
+              if (found) {
+                matchedBus = { ...found, _fleet: fItem.name, _fleetLabel: fItem.label };
+                break;
+              }
+            }
+          }
+        }
+
+        if (matchedBus) {
+          const finalFleet = matchedBus._fleet || chosenFleet;
+          const fObj = fleetItems.find((f) => f.name === finalFleet);
+          setUseCustomBus(false);
+          setForm((prev) => ({
+            ...prev,
+            fleet: finalFleet,
+            vehicle_no: matchedBus.vehicle_no,
+            custom_vehicle_no: '',
+            route: matchedBus.route || ''
+          }));
+          setScannedHint({
+            bus: matchedBus.vehicle_no,
+            fleetLabel: fObj?.label || finalFleet,
+            route: matchedBus.route || ''
+          });
+        } else {
+          setForm((prev) => ({
+            ...prev,
+            fleet: matchedFleet ? matchedFleet.name : (fleetItems.some((f) => f.name === prev.fleet) ? prev.fleet : fleetItems[0].name)
+          }));
+          if (qrBus) {
+            setUseCustomBus(true);
+            setUseCustomStop(true);
+            setForm((prev) => ({ ...prev, custom_vehicle_no: qrBus }));
+            setScannedHint({ bus: qrBus, fleetLabel: matchedFleet?.label || chosenFleet, route: '' });
+          }
+        }
       })
       .catch(() => {})
       .finally(() => {
@@ -550,6 +616,21 @@ export default function TransportFeedbackFormPage() {
               </div>
 
               {/* New Feedback vs Repeated */}
+              {scannedHint && (
+                <div style={{
+                  display: 'flex', alignItems: 'center', gap: '9px', flexWrap: 'wrap',
+                  padding: '10px 14px', borderRadius: '11px',
+                  backgroundColor: '#E4F6EC', border: '1px solid #A7F3D0',
+                  color: '#0F6B3A', fontSize: '12.5px', fontWeight: '700'
+                }}>
+                  <Bus size={15} />
+                  <span>
+                    QR Auto-Filled: <strong>{scannedHint.bus}</strong> ({scannedHint.fleetLabel})
+                    {scannedHint.route ? ` · ${scannedHint.route}` : ''}
+                  </span>
+                </div>
+              )}
+
               <div>
                 <label style={labelStyle}>
                   <Repeat size={12} style={{ verticalAlign: '-1px', marginRight: '5px' }} />
