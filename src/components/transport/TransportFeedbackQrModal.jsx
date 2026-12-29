@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   QrCode, X, Download, Printer, Copy, Check, FileDown, Globe, Bus,
   Layers, ExternalLink, RefreshCw, AlertCircle
@@ -53,6 +53,8 @@ export default function TransportFeedbackQrModal({
   const [copied, setCopied] = useState(false);
   const [stickerPreviewUrl, setStickerPreviewUrl] = useState('');
   const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState('');
+  const previewBlobRef = useRef('');
 
   // Sync initial selection whenever modal opens
   useEffect(() => {
@@ -129,25 +131,61 @@ export default function TransportFeedbackQrModal({
       bus: mode === 'bus' ? selectedBusNo : '',
       route: mode === 'bus' ? activeRoute : ''
     });
-    return `/api/transport/feedback/qr/sticker.png?${qs.toString()}`;
+    return `${APP_BASE}/api/transport/feedback/qr/sticker.png?${qs.toString()}`;
   }, [cleanBase, mode, selectedFleet, activeFleetLabel, selectedBusNo, activeRoute]);
 
-  // Update sticker preview immediately on open, debounce briefly while typing
+  // Fetch sticker preview PNG through APP_BASE + credentials so subpath hosting (/Report) always works
   useEffect(() => {
-    if (!isOpen) return;
-    const nextUrl = `${stickerApiUrl}&inline=true`;
-    if (nextUrl === stickerPreviewUrl) {
-      setPreviewLoading(false);
-      return;
-    }
+    if (!isOpen) return undefined;
+    const ctrl = new AbortController();
+    let cancelled = false;
     setPreviewLoading(true);
-    const delay = stickerPreviewUrl ? 180 : 0;
-    const t = setTimeout(() => {
-      setStickerPreviewUrl(nextUrl);
-    }, delay);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    setPreviewError('');
+    const t = setTimeout(async () => {
+      try {
+        const res = await fetch(`${stickerApiUrl}&inline=true`, {
+          signal: ctrl.signal,
+          cache: 'no-store'
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.detail || `Preview failed (${res.status})`);
+        }
+        const ct = (res.headers.get('content-type') || '').toLowerCase();
+        if (!ct.startsWith('image/')) {
+          throw new Error('Server returned an unexpected response instead of a PNG image.');
+        }
+        const blob = await res.blob();
+        if (cancelled) return;
+        const objUrl = URL.createObjectURL(blob);
+        if (previewBlobRef.current) {
+          URL.revokeObjectURL(previewBlobRef.current);
+        }
+        previewBlobRef.current = objUrl;
+        setStickerPreviewUrl(objUrl);
+      } catch (err) {
+        if (cancelled || err?.name === 'AbortError') return;
+        setPreviewError(err?.message || 'Could not load sticker preview.');
+      } finally {
+        if (!cancelled) setPreviewLoading(false);
+      }
+    }, previewBlobRef.current ? 180 : 0);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+      ctrl.abort();
+    };
   }, [isOpen, stickerApiUrl]);
+
+  // Revoke blob URL on unmount
+  useEffect(() => {
+    return () => {
+      if (previewBlobRef.current) {
+        URL.revokeObjectURL(previewBlobRef.current);
+        previewBlobRef.current = '';
+      }
+    };
+  }, []);
 
   if (!isOpen) return null;
 
@@ -187,7 +225,7 @@ export default function TransportFeedbackQrModal({
   };
 
   const handleDownloadSvg = () => {
-    const svgUrl = `/api/transport/feedback/qr/svg?url=${encodeURIComponent(targetFormUrl)}`;
+    const svgUrl = `${APP_BASE}/api/transport/feedback/qr/svg?url=${encodeURIComponent(targetFormUrl)}`;
     triggerDownload(svgUrl, 'rathinam_transport_feedback_qr.svg', 'svg');
   };
 
@@ -201,7 +239,7 @@ export default function TransportFeedbackQrModal({
     const name = pdfMode === 'universal'
       ? `rathinam_transport_universal_qr_${pdfLayout}.pdf`
       : `rathinam_bus_qr_stickers_${pdfFleet}_${pdfLayout}.pdf`;
-    triggerDownload(`/api/transport/feedback/qr/all-buses.pdf?${qs.toString()}`, name, 'pdf');
+    triggerDownload(`${APP_BASE}/api/transport/feedback/qr/all-buses.pdf?${qs.toString()}`, name, 'pdf');
   };
 
   const handlePrintSticker = async () => {
@@ -343,19 +381,27 @@ export default function TransportFeedbackQrModal({
               border: '1px solid #D5DCEE', boxShadow: '0 10px 30px rgba(20, 36, 92, 0.14)',
               display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative'
             }}>
-              {stickerPreviewUrl && (
+              {stickerPreviewUrl && !previewError && (
                 <img
                   src={stickerPreviewUrl}
                   alt="Bus QR Sticker Preview"
-                  onLoad={() => setPreviewLoading(false)}
-                  onError={() => setPreviewLoading(false)}
                   style={{
                     width: '100%', height: '100%', objectFit: 'contain', display: 'block',
                     opacity: previewLoading ? 0.35 : 1, transition: 'opacity 0.18s ease'
                   }}
                 />
               )}
-              {(previewLoading || !stickerPreviewUrl) && (
+              {previewError && !previewLoading && (
+                <div style={{
+                  padding: '20px', textAlign: 'center', color: '#991B1B',
+                  fontSize: '12.5px', fontWeight: '700', lineHeight: 1.45,
+                  display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px'
+                }}>
+                  <AlertCircle size={24} color="#DC2626" />
+                  <span>{previewError}</span>
+                </div>
+              )}
+              {previewLoading && (
                 <div style={{
                   position: 'absolute', inset: 0,
                   display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
