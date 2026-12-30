@@ -68,7 +68,10 @@ export default function EmailSettingsPanel({ currentUser }) {
     subject_template: 'Feedback Received ({ticket_ref}) - Rathinam Campus Transport',
     intro_message:
       'Thank you for sharing your feedback with Rathinam Group of Institutions. We have received your submission and our transport operations team will review it shortly.',
-    include_form_details: true
+    include_form_details: true,
+    low_score_alerts_enabled: true,
+    low_score_alert_email_1: '',
+    low_score_alert_email_2: ''
   });
 
   const [testEmail, setTestEmail] = useState(currentUser?.email || '');
@@ -102,7 +105,10 @@ export default function EmailSettingsPanel({ currentUser }) {
       intro_message:
         data.intro_message ||
         'Thank you for sharing your feedback with Rathinam Group of Institutions. We have received your submission and our transport operations team will review it shortly.',
-      include_form_details: data.include_form_details !== false
+      include_form_details: data.include_form_details !== false,
+      low_score_alerts_enabled: data.low_score_alerts_enabled !== false,
+      low_score_alert_email_1: data.low_score_alert_email_1 || '',
+      low_score_alert_email_2: data.low_score_alert_email_2 || ''
     });
   };
 
@@ -635,6 +641,75 @@ export default function EmailSettingsPanel({ currentUser }) {
                 />
                 <span>Include full submitted bus, student &amp; feedback answers in confirmation email</span>
               </label>
+            </div>
+
+            {/* Card 3: Low-Score Alert Emails (Score <= 2) */}
+            <div style={{
+              backgroundColor: '#ffffff',
+              borderRadius: '16px',
+              border: '1px solid #fecaca',
+              borderLeft: '4px solid #dc2626',
+              padding: '20px 22px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '14px'
+            }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '15px', fontWeight: '900', color: '#991b1b' }}>
+                    3. Low-Score Alert Emails (Score 1–2 Stars)
+                  </h3>
+                  <p style={{ margin: '2px 0 0 0', fontSize: '12px', color: '#64748b' }}>
+                    Whenever a student rates <strong>2 or below (1–2 ★)</strong> on any feedback score, an urgent alert email with full details, remarks &amp; damage photo is automatically sent to both recipients below.
+                  </p>
+                </div>
+
+                <label style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  padding: '7px 14px',
+                  borderRadius: '9999px',
+                  backgroundColor: form.low_score_alerts_enabled ? '#fef2f2' : '#f1f5f9',
+                  border: `1.5px solid ${form.low_score_alerts_enabled ? '#dc2626' : '#cbd5e1'}`,
+                  color: form.low_score_alerts_enabled ? '#991b1b' : '#475569',
+                  fontSize: '12.5px',
+                  fontWeight: '800',
+                  cursor: 'pointer'
+                }}>
+                  <input
+                    type="checkbox"
+                    checked={form.low_score_alerts_enabled}
+                    onChange={(e) => setForm((p) => ({ ...p, low_score_alerts_enabled: e.target.checked }))}
+                  />
+                  <span>{form.low_score_alerts_enabled ? 'Low-Score Alerts On' : 'Alerts Paused'}</span>
+                </label>
+              </div>
+
+              <div className="responsive-form-2col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                <div>
+                  <label style={labelStyle} htmlFor="es-alert-1">Alert Email 1</label>
+                  <input
+                    id="es-alert-1"
+                    type="email"
+                    value={form.low_score_alert_email_1}
+                    onChange={(e) => setForm((p) => ({ ...p, low_score_alert_email_1: e.target.value }))}
+                    placeholder="transport.head@rathinam.in"
+                    style={inputStyle}
+                  />
+                </div>
+                <div>
+                  <label style={labelStyle} htmlFor="es-alert-2">Alert Email 2</label>
+                  <input
+                    id="es-alert-2"
+                    type="email"
+                    value={form.low_score_alert_email_2}
+                    onChange={(e) => setForm((p) => ({ ...p, low_score_alert_email_2: e.target.value }))}
+                    placeholder="admin.escalation@rathinam.in"
+                    style={inputStyle}
+                  />
+                </div>
+              </div>
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: '4px' }}>
                 <button

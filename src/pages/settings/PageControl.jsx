@@ -23,7 +23,8 @@ export default function PageControl({
     { id: 'admin', name: 'Administrator', badge: '#7c3aed', bg: '#f5f3ff', border: '#ddd6fe' },
     { id: 'gm', name: 'General Manager', badge: '#2563eb', bg: '#eff6ff', border: '#bfdbfe' },
     { id: 'supervisor', name: 'Dining/Facility Supervisor', badge: '#059669', bg: '#ecfdf5', border: '#a7f3d0' },
-    { id: 'auditor', name: 'Audit Officer', badge: '#d97706', bg: '#fffbeb', border: '#fde68a' }
+    { id: 'auditor', name: 'Audit Officer', badge: '#d97706', bg: '#fffbeb', border: '#fde68a' },
+    { id: 'staff', name: 'Staff', badge: '#0891b2', bg: '#ecfeff', border: '#a5f3fc' }
   ];
 
   const [viewMode, setViewMode] = useState('users'); // 'users' | 'roles'
@@ -456,11 +457,11 @@ export default function PageControl({
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
               <thead>
                 <tr style={{ backgroundColor: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#64748b' }}>
-                  <th style={{ padding: '16px 22px', width: '32%', textAlign: 'left', fontSize: '11px', fontWeight: '700', letterSpacing: '0.05em', textTransform: 'uppercase' }}>
+                  <th style={{ padding: '16px 22px', width: '30%', textAlign: 'left', fontSize: '11px', fontWeight: '700', letterSpacing: '0.05em', textTransform: 'uppercase' }}>
                     System Page / Section
                   </th>
                   {roles.map(r => (
-                    <th key={r.id} style={{ padding: '16px 18px', textAlign: 'center', width: '17%' }}>
+                    <th key={r.id} style={{ padding: '16px 10px', textAlign: 'center', width: '14%' }}>
                       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}>
                         <span style={{
                           display: 'inline-flex', alignItems: 'center', gap: '6px',
@@ -547,7 +548,7 @@ export default function PageControl({
       }}>
         <Info size={18} color="#64748b" style={{ flexShrink: 0, marginTop: '2px' }} />
         <div style={{ fontSize: '12.5px', color: '#475569', lineHeight: '1.5' }}>
-          <strong>Admin Governance &amp; User Page Control:</strong> Only the Root Administrator (<strong>@admin</strong>) retains locked access to all pages. Individual users (including additional Admin, GM, Supervisor, or Auditor accounts) can be granted or restricted per workspace tab and department module.
+          <strong>Admin Governance &amp; User Page Control:</strong> Only the Root Administrator (<strong>@admin</strong>) retains locked access to all pages. Individual users (including additional Admin, GM, Supervisor, Auditor, or Staff accounts) can be granted or restricted per workspace tab and department module.
         </div>
       </div>
     </div>

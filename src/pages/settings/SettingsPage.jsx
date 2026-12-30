@@ -32,7 +32,7 @@ export default function SettingsPage({
     const totalUsers = users.length;
     const activeUsers = users.filter(u => u.is_active !== false).length;
     const adminCount = users.filter(u => u.role === 'admin').length;
-    const managerCount = users.filter(u => u.role === 'gm' || u.role === 'supervisor').length;
+    const managerCount = users.filter(u => u.role === 'gm' || u.role === 'supervisor' || u.role === 'staff').length;
     const viewerCount = users.filter(u => u.role === 'auditor' || u.role === 'viewer').length;
 
     // Unique departments
@@ -869,6 +869,10 @@ export default function SettingsPage({
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: '#334155' }}>
                   <span>Auditor:</span>
                   <strong style={{ color: '#7c3aed' }}>Read-only Ledger Compliance</strong>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: '#334155' }}>
+                  <span>Staff (staff):</span>
+                  <strong style={{ color: '#0891b2' }}>Operational Entry &amp; Assigned Pages</strong>
                 </div>
               </div>
             </div>

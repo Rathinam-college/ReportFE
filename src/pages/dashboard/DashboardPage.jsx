@@ -35,7 +35,7 @@ import TransportDashboardDataTable from './TransportDashboardDataTable';
 import MonthlyExpenseSection from './monthly_expense/MonthlyExpenseSection';
 import HostelOperationsDashboard from './hostel/HostelOperationsDashboard';
 import TransportOperationsDashboard from './transport/TransportOperationsDashboard';
-import TransportFeedbackDashboard from './transport/TransportFeedbackDashboard';
+import TransportFeedbackDashboard from '../feedback/transport/TransportFeedbackDashboard';
 import CctvOperationsDashboard from './cctv/CctvOperationsDashboard';
 import AuditOperationsDashboard from './audit/AuditOperationsDashboard';
 import PurchaseOperationsDashboard from './purchase/PurchaseOperationsDashboard';

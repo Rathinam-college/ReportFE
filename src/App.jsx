@@ -11,8 +11,10 @@ import Footer from './components/common/Footer';
 import DashboardPage from './pages/dashboard/DashboardPage';
 import DataEntryPage from './pages/data_entry/DataEntryPage';
 import MasterDataPage from './pages/master_data/MasterDataPage';
+import FeedbackHubPage from './pages/feedback/FeedbackHubPage';
 import SettingsPage from './pages/settings/SettingsPage';
 import TransportFeedbackFormPage from './pages/public/TransportFeedbackFormPage';
+import HostelFeedbackFormPage from './pages/public/HostelFeedbackFormPage';
 import PresentationSlideshowModal from './components/presentations/PresentationSlideshowModal';
 
 // Utilities
@@ -47,12 +49,16 @@ export default function App() {
   // --------------------------------------------------------------------------
   const [activeTab, setActiveTab] = useState(() => {
     try {
-      const [hashTab] = window.location.hash.replace('#', '').toLowerCase().split('/');
-      if (['dashboard', 'data_entry', 'master_data', 'settings'].includes(hashTab)) {
+      const [hashTab, hashSub] = window.location.hash.replace('#', '').toLowerCase().split('?')[0].split('/');
+      // Legacy bookmark compatibility: route #dashboard/transport_feedback into Feedback Hub
+      if (hashTab === 'dashboard' && hashSub === 'transport_feedback') {
+        return 'feedback';
+      }
+      if (['dashboard', 'data_entry', 'master_data', 'feedback', 'settings'].includes(hashTab)) {
         return hashTab;
       }
       const savedTab = localStorage.getItem('rathinam_active_tab');
-      if (savedTab && ['dashboard', 'data_entry', 'master_data', 'settings'].includes(savedTab)) {
+      if (savedTab && ['dashboard', 'data_entry', 'master_data', 'feedback', 'settings'].includes(savedTab)) {
         return savedTab;
       }
       return 'dashboard';
@@ -63,11 +69,23 @@ export default function App() {
 
   const [dashboardSubTab, setDashboardSubTab] = useState(() => {
     try {
-      const [hashTab, hashSub] = window.location.hash.replace('#', '').toLowerCase().split('/');
-      if (hashTab === 'dashboard' && hashSub) return hashSub;
-      return localStorage.getItem('rathinam_dashboard_subtab') || 'food';
+      const [hashTab, hashSub] = window.location.hash.replace('#', '').toLowerCase().split('?')[0].split('/');
+      if (hashTab === 'dashboard' && hashSub && hashSub !== 'transport_feedback') return hashSub;
+      const saved = localStorage.getItem('rathinam_dashboard_subtab') || 'food';
+      return saved === 'transport_feedback' ? 'transport' : saved;
     } catch {
       return 'food';
+    }
+  });
+
+  const [feedbackSubTab, setFeedbackSubTab] = useState(() => {
+    try {
+      const [hashTab, hashSub] = window.location.hash.replace('#', '').toLowerCase().split('?')[0].split('/');
+      if (hashTab === 'feedback' && hashSub) return hashSub;
+      if (hashTab === 'dashboard' && hashSub === 'transport_feedback') return 'transport_feedback';
+      return localStorage.getItem('rathinam_feedback_subtab') || 'transport_feedback';
+    } catch {
+      return 'transport_feedback';
     }
   });
 
@@ -199,12 +217,20 @@ export default function App() {
       return false;
     }
   });
+  const [isPublicHostelFeedbackRoute, setIsPublicHostelFeedbackRoute] = useState(() => {
+    try {
+      const h = (window.location.hash || '').replace('#', '').toLowerCase().split('?')[0];
+      return h === 'hostel-feedback' || h === 'hostel/feedback-form';
+    } catch {
+      return false;
+    }
+  });
 
   // --------------------------------------------------------------------------
   // DYNAMIC DOCUMENT TITLE: Report / <Page Name>
   // --------------------------------------------------------------------------
   useEffect(() => {
-    const getModLabel = (m) => m === 'food' ? 'Food' : m === 'hostel' ? 'Hostel' : m === 'cctv' ? 'CCTV' : m === 'audit' ? 'Audit' : m === 'purchase' ? 'Purchase' : m === 'store' ? 'Store' : m === 'asset_audit' ? 'Asset Audit' : m === 'development' ? 'Development' : m === 'transport_feedback' ? 'Transport Feedback' : 'Transport';
+    const getModLabel = (m) => m === 'food' ? 'Food' : m === 'hostel' ? 'Hostel' : m === 'hostel_feedback' ? 'Hostel Feedback' : m === 'qr_codes' ? 'QR Codes' : m === 'cctv' ? 'CCTV' : m === 'audit' ? 'Audit' : m === 'purchase' ? 'Purchase' : m === 'store' ? 'Store' : m === 'asset_audit' ? 'Asset Audit' : m === 'development' ? 'Development' : m === 'transport_feedback' ? 'Transport Feedback' : 'Transport';
     let titleStr = 'Dashboard';
     if (activeTab === 'dashboard') {
       titleStr = `Dashboard (${getModLabel(dashboardSubTab)})`;
@@ -212,18 +238,20 @@ export default function App() {
       titleStr = `Data Entry (${getModLabel(dataEntrySubTab)})`;
     } else if (activeTab === 'master_data') {
       titleStr = `Master Data (${getModLabel(masterDataSubTab)})`;
+    } else if (activeTab === 'feedback') {
+      titleStr = `Feedback (${getModLabel(feedbackSubTab)})`;
     } else if (activeTab === 'settings') {
       titleStr = 'System Settings';
     }
     document.title = `Report / ${titleStr} • Rathinam Group`;
-  }, [activeTab, dashboardSubTab, dataEntrySubTab, masterDataSubTab]);
+  }, [activeTab, dashboardSubTab, dataEntrySubTab, masterDataSubTab, feedbackSubTab]);
 
   // --------------------------------------------------------------------------
   // PERSISTENCE & URL HASH SYNCHRONIZATION
   // Keeps the user on the same page when refreshing the browser
   // --------------------------------------------------------------------------
   useEffect(() => {
-    if (sharedPresentationToken || isPublicFeedbackRoute) return;
+    if (sharedPresentationToken || isPublicFeedbackRoute || isPublicHostelFeedbackRoute) return;
     if (activeTab) {
       try {
         localStorage.setItem('rathinam_active_tab', activeTab);
@@ -234,7 +262,9 @@ export default function App() {
               ? dataEntrySubTab
               : activeTab === 'master_data'
                 ? masterDataSubTab
-                : '';
+                : activeTab === 'feedback'
+                  ? feedbackSubTab
+                  : '';
         const targetHash = subTab ? `${activeTab}/${subTab}` : activeTab;
         if (window.location.hash !== `#${targetHash}`) {
           window.location.hash = targetHash;
@@ -243,28 +273,41 @@ export default function App() {
         console.error('Error syncing tab:', err);
       }
     }
-  }, [activeTab, dashboardSubTab, dataEntrySubTab, masterDataSubTab, sharedPresentationToken, isPublicFeedbackRoute]);
+  }, [activeTab, dashboardSubTab, dataEntrySubTab, masterDataSubTab, feedbackSubTab, sharedPresentationToken, isPublicFeedbackRoute, isPublicHostelFeedbackRoute]);
 
   useEffect(() => {
     const handleHashChange = () => {
       const rawHash = window.location.hash || '';
       const cleanHash = rawHash.replace('#', '').toLowerCase().split('?')[0];
       if (cleanHash === 'transport-feedback' || cleanHash === 'transport/feedback-form') {
+        setIsPublicHostelFeedbackRoute(false);
         setIsPublicFeedbackRoute(true);
         return;
       }
+      if (cleanHash === 'hostel-feedback' || cleanHash === 'hostel/feedback-form') {
+        setIsPublicFeedbackRoute(false);
+        setIsPublicHostelFeedbackRoute(true);
+        return;
+      }
       setIsPublicFeedbackRoute(false);
+      setIsPublicHostelFeedbackRoute(false);
       if (rawHash.startsWith('#present=')) {
         setSharedPresentationToken(rawHash.slice('#present='.length).trim());
         return;
       }
       const [hashTab, hashSub] = cleanHash.split('/');
-      if (['dashboard', 'data_entry', 'master_data', 'settings'].includes(hashTab)) {
+      if (hashTab === 'dashboard' && hashSub === 'transport_feedback') {
+        setFeedbackSubTab('transport_feedback');
+        setActiveTab('feedback');
+        return;
+      }
+      if (['dashboard', 'data_entry', 'master_data', 'feedback', 'settings'].includes(hashTab)) {
         setActiveTab(hashTab);
         if (hashSub) {
           if (hashTab === 'dashboard') setDashboardSubTab(hashSub);
           else if (hashTab === 'data_entry') setDataEntrySubTab(hashSub);
           else if (hashTab === 'master_data') setMasterDataSubTab(hashSub);
+          else if (hashTab === 'feedback') setFeedbackSubTab(hashSub);
         }
       }
     };
@@ -298,12 +341,19 @@ export default function App() {
       window.location.hash = 'master_data/transport';
       return;
     }
-    if (['dashboard', 'data_entry', 'master_data', 'settings'].includes(hashTab)) {
+    if (hashTab === 'dashboard' && hashSub === 'transport_feedback') {
+      setFeedbackSubTab('transport_feedback');
+      setActiveTab('feedback');
+      window.location.hash = 'feedback/transport_feedback';
+      return;
+    }
+    if (['dashboard', 'data_entry', 'master_data', 'feedback', 'settings'].includes(hashTab)) {
       setActiveTab(hashTab);
       if (hashSub) {
         if (hashTab === 'dashboard') setDashboardSubTab(hashSub);
         else if (hashTab === 'data_entry') setDataEntrySubTab(hashSub);
         else if (hashTab === 'master_data') setMasterDataSubTab(hashSub);
+        else if (hashTab === 'feedback') setFeedbackSubTab(hashSub);
       }
     }
   }, []);
@@ -314,7 +364,7 @@ export default function App() {
       mainWorkspaceRef.current.scrollTo({ top: 0, left: 0, behavior: 'auto' });
     }
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
-  }, [activeTab, dashboardSubTab, dataEntrySubTab, masterDataSubTab]);
+  }, [activeTab, dashboardSubTab, dataEntrySubTab, masterDataSubTab, feedbackSubTab]);
 
   // Record page VIEW activity logs whenever logged-in user switches pages or modules
   const lastLoggedViewRef = useRef('');
@@ -326,11 +376,13 @@ export default function App() {
         ? (dataEntrySubTab || 'food')
         : activeTab === 'master_data'
           ? (masterDataSubTab || 'food')
-          : 'admin';
+          : activeTab === 'feedback'
+            ? (feedbackSubTab || 'transport_feedback')
+            : 'admin';
     const viewKey = `${currentUser.id}:${activeTab}:${mod}`;
     if (lastLoggedViewRef.current === viewKey) return;
     lastLoggedViewRef.current = viewKey;
-    const tabLabel = activeTab === 'dashboard' ? 'Home (Dashboard)' : activeTab === 'data_entry' ? 'Entry (Data Entry)' : activeTab === 'master_data' ? 'Master Data' : 'Admin Settings';
+    const tabLabel = activeTab === 'dashboard' ? 'Home (Dashboard)' : activeTab === 'data_entry' ? 'Entry (Data Entry)' : activeTab === 'master_data' ? 'Master Data' : activeTab === 'feedback' ? 'Feedback Hub' : 'Admin Settings';
     const pageLabel = activeTab === 'settings' ? tabLabel : `${tabLabel} — ${mod.replace('_', ' ').toUpperCase()}`;
     fetch('/api/logs/view', {
       method: 'POST',
@@ -345,7 +397,17 @@ export default function App() {
         details: `Viewed ${pageLabel}`
       })
     }).catch(() => {});
-  }, [currentUser, activeTab, dashboardSubTab, dataEntrySubTab, masterDataSubTab]);
+  }, [currentUser, activeTab, dashboardSubTab, dataEntrySubTab, masterDataSubTab, feedbackSubTab]);
+
+  useEffect(() => {
+    if (feedbackSubTab) {
+      try {
+        localStorage.setItem('rathinam_feedback_subtab', feedbackSubTab);
+      } catch {
+        // ignore
+      }
+    }
+  }, [feedbackSubTab]);
 
   useEffect(() => {
     if (dashboardSubTab) {
@@ -624,7 +686,7 @@ export default function App() {
     };
     window.addEventListener('rathinam:unauthorized', onUnauthorized);
 
-    if (currentUser && !isPublicFeedbackRoute) {
+    if (currentUser && !isPublicFeedbackRoute && !isPublicHostelFeedbackRoute) {
       fetch('/api/auth/me')
         .then(async (res) => {
           if (!active) return;
@@ -658,15 +720,15 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (currentUser && !isPublicFeedbackRoute) {
-      const rawMod = activeTab === 'dashboard' ? (dashboardSubTab || 'food') : (activeTab === 'data_entry' ? dataEntrySubTab : masterDataSubTab);
-      const activeMod = rawMod === 'transport_feedback' ? 'transport' : rawMod;
+    if (currentUser && !isPublicFeedbackRoute && !isPublicHostelFeedbackRoute) {
+      const rawMod = activeTab === 'dashboard' ? (dashboardSubTab || 'food') : (activeTab === 'data_entry' ? dataEntrySubTab : (activeTab === 'feedback' ? 'transport' : masterDataSubTab));
+      const activeMod = (rawMod === 'transport_feedback' || rawMod === 'qr_codes') ? 'transport' : rawMod;
       fetchData(activeMod);
       fetchMasterDetails(activeMod);
       fetchUsers();
       fetchPermissions();
     }
-  }, [currentUser, dashboardSubTab, dataEntrySubTab, masterDataSubTab, activeTab, isPublicFeedbackRoute]);
+  }, [currentUser, dashboardSubTab, dataEntrySubTab, masterDataSubTab, activeTab, isPublicFeedbackRoute, isPublicHostelFeedbackRoute]);
 
   // --------------------------------------------------------------------------
   // Helper to detect non-expense categories or items (Person, Total Person, Total Cost Per Person, etc.)
@@ -1857,6 +1919,11 @@ export default function App() {
     };
   }, [computedMatrix, compareBasePeriod, compareTargetPeriod]);
 
+  // Public student-facing Hostel Feedback Form (no login required)
+  if (isPublicHostelFeedbackRoute) {
+    return <HostelFeedbackFormPage />;
+  }
+
   // Public student-facing Transport Feedback Demo Form (no login required)
   if (isPublicFeedbackRoute) {
     return <TransportFeedbackFormPage />;
@@ -1911,6 +1978,8 @@ export default function App() {
         setDataEntrySubTab={setDataEntrySubTab}
         masterDataSubTab={masterDataSubTab}
         setMasterDataSubTab={setMasterDataSubTab}
+        feedbackSubTab={feedbackSubTab}
+        setFeedbackSubTab={setFeedbackSubTab}
       />
 
       {/* Right Main Content Area */}
@@ -1927,8 +1996,8 @@ export default function App() {
           position: 'relative'
         }}
       >
-        {/* Top Header inside Area (hidden on dashboard and data_entry where Sticky Top Filter Bar lives) */}
-        {activeTab !== 'dashboard' && activeTab !== 'data_entry' && (
+        {/* Top Header inside Area (hidden on dashboard, feedback, and data_entry where Sticky Top Filter Bar lives) */}
+        {activeTab !== 'dashboard' && activeTab !== 'data_entry' && activeTab !== 'feedback' && (
           <SubNav
             currentUser={currentUser}
             dbStatus={dbStatus}
@@ -1950,13 +2019,13 @@ export default function App() {
           className="bento-main-workspace"
           style={{
             flex: 1,
-            padding: activeTab === 'dashboard' ? '16px 24px' : (activeTab === 'data_entry' ? '14px 20px' : '16px 24px'),
+            padding: (activeTab === 'dashboard' || activeTab === 'feedback') ? '16px 24px' : (activeTab === 'data_entry' ? '14px 20px' : '16px 24px'),
             maxWidth: '100%',
             width: '100%',
             boxSizing: 'border-box',
             overflowY: 'auto',
             scrollBehavior: 'smooth',
-            backgroundColor: activeTab === 'dashboard' ? 'var(--bg-canvas, #F3F6FB)' : (activeTab === 'data_entry' ? '#F3F5FA' : '#ffffff')
+            backgroundColor: (activeTab === 'dashboard' || activeTab === 'feedback') ? 'var(--bg-canvas, #F3F6FB)' : (activeTab === 'data_entry' ? '#F3F5FA' : '#ffffff')
           }}
         >
         
@@ -2093,6 +2162,15 @@ export default function App() {
             permissions={pagePermissions}
             userPermissions={userPagePermissions}
             moduleName={masterDataSubTab === 'food' ? 'Food' : masterDataSubTab === 'hostel' ? 'Hostel' : masterDataSubTab === 'cctv' ? 'CCTV' : masterDataSubTab === 'audit' ? 'Audit' : masterDataSubTab === 'purchase' ? 'Purchase' : masterDataSubTab === 'store' ? 'Store' : masterDataSubTab === 'asset_audit' ? 'Asset Audit' : masterDataSubTab === 'development' ? 'Development' : 'Transport'}
+          />
+        )}
+
+        {/* FEEDBACK HUB PAGE */}
+        {activeTab === 'feedback' && (
+          <FeedbackHubPage
+            selectedModule={feedbackSubTab || 'transport_feedback'}
+            currentUser={currentUser}
+            onNavigateInternal={handleNavigateInternal}
           />
         )}
 

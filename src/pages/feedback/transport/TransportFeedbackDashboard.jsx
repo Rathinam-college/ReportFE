@@ -1492,6 +1492,19 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
                         Closure Email: {selectedRow.resolution_email_status === 'sent' ? 'Sent ✓' : (selectedRow.resolution_email_status === 'failed' ? 'Failed' : selectedRow.resolution_email_status)}
                       </span>
                     )}
+                    {selectedRow.low_score_alert_status && (
+                      <span
+                        title={selectedRow.low_score_alert_error || (selectedRow.low_score_alert_sent_at ? `Alert sent ${fmtDate(selectedRow.low_score_alert_sent_at)}` : '')}
+                        style={{
+                          fontSize: '11px', fontWeight: '800', padding: '2px 9px', borderRadius: '9999px',
+                          backgroundColor: selectedRow.low_score_alert_status === 'sent' ? '#FEF2F2' : (selectedRow.low_score_alert_status === 'failed' ? '#FEE2E2' : '#F1F5F9'),
+                          color: selectedRow.low_score_alert_status === 'sent' ? '#991B1B' : (selectedRow.low_score_alert_status === 'failed' ? '#991B1B' : '#475569'),
+                          border: `1px solid ${selectedRow.low_score_alert_status === 'sent' ? '#FCA5A5' : (selectedRow.low_score_alert_status === 'failed' ? '#F87171' : '#CBD5E1')}`
+                        }}
+                      >
+                        Low-Score Alert: {selectedRow.low_score_alert_status === 'sent' ? 'Sent ✓' : (selectedRow.low_score_alert_status === 'failed' ? 'Failed' : selectedRow.low_score_alert_status)}
+                      </span>
+                    )}
                   </div>
                   <div style={{ fontSize: '12px', color: '#CBD5E1', fontWeight: '500' }}>
                     Submitted {fmtDate(selectedRow.created_at)} · {selectedRow.fleet} Fleet{selectedRow.route ? ` · ${selectedRow.route}` : ''}

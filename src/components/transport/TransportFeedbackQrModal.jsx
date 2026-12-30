@@ -1,53 +1,18 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
-  QrCode, X, Download, Printer, Copy, Check, FileDown, Globe, Bus,
+  QrCode, X, Download, Printer, Copy, Check, FileDown, Lock,
   Layers, ExternalLink, RefreshCw, AlertCircle
 } from 'lucide-react';
 import { APP_BASE } from '../../utils/api';
 
-const LIVE_BASE_URL = 'https://rguedu.in/Report';
-
-const formatFleetLabel = (name, fleets = []) => {
-  const matched = fleets.find((f) => (f.fleet_name || f.name) === name);
-  if (matched?.display_label || matched?.label) return matched.display_label || matched.label;
-  if (name === 'University') return 'University Fleet';
-  if (name === 'RPS' || name === 'KPM') return `${name} Branch`;
-  return name || 'Campus Bus';
-};
+// Permanently locked Transport feedback URL — safe to print & paste across ALL buses
+const PERMANENT_TRANSPORT_URL = 'https://rguedu.in/Report/#transport-feedback';
 
 export default function TransportFeedbackQrModal({
   isOpen,
-  onClose,
-  initialMode = 'universal',
-  initialFleet = '',
-  initialBus = '',
-  initialRoute = ''
+  onClose
 }) {
-  const defaultBaseUrl = useMemo(() => {
-    if (typeof window === 'undefined') return LIVE_BASE_URL;
-    const host = window.location.hostname;
-    if (host === 'localhost' || host === '127.0.0.1') {
-      return LIVE_BASE_URL;
-    }
-    return `${window.location.origin}${APP_BASE}`;
-  }, []);
-
-  const currentOriginUrl = useMemo(() => {
-    if (typeof window === 'undefined') return LIVE_BASE_URL;
-    return `${window.location.origin}${APP_BASE}`;
-  }, []);
-
-  const [mode, setMode] = useState(initialMode); // 'universal' | 'bus'
-  const [baseUrl, setBaseUrl] = useState(defaultBaseUrl);
-  const [fleets, setFleets] = useState([]);
-  const [buses, setBuses] = useState([]);
-  const [selectedFleet, setSelectedFleet] = useState(initialFleet || 'University');
-  const [selectedBusNo, setSelectedBusNo] = useState(initialBus || '');
-  const [selectedRoute, setSelectedRoute] = useState(initialRoute || '');
   const [pdfLayout, setPdfLayout] = useState('4up'); // '4up' | '2up' | '1up'
-  const [pdfFleet, setPdfFleet] = useState('all'); // 'all' | fleet name
-  const [pdfMode, setPdfMode] = useState('bus'); // 'bus' | 'universal'
-  const [loadingMaster, setLoadingMaster] = useState(false);
   const [busyAction, setBusyAction] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [copied, setCopied] = useState(false);
@@ -56,97 +21,17 @@ export default function TransportFeedbackQrModal({
   const [previewError, setPreviewError] = useState('');
   const previewBlobRef = useRef('');
 
-  // Sync initial selection whenever modal opens
-  useEffect(() => {
-    if (!isOpen) return;
-    setErrorMsg('');
-    setMode(initialBus ? 'bus' : initialMode);
-    if (initialFleet) setSelectedFleet(initialFleet);
-    setSelectedBusNo(initialBus || '');
-    setSelectedRoute(initialRoute || '');
-  }, [isOpen, initialMode, initialFleet, initialBus, initialRoute]);
+  const stickerApiUrl = `${APP_BASE}/api/transport/feedback/qr/sticker.png`;
 
-  // Load live fleets & buses from master DB when modal opens
-  useEffect(() => {
-    if (!isOpen) return;
-    let active = true;
-    setLoadingMaster(true);
-    Promise.all([
-      fetch('/api/transport/feedback/master/fleets').then((r) => (r.ok ? r.json() : null)),
-      fetch('/api/transport/feedback/master/buses').then((r) => (r.ok ? r.json() : null))
-    ])
-      .then(([flData, busData]) => {
-        if (!active) return;
-        const flRows = Array.isArray(flData?.items) ? flData.items.filter((f) => f.is_active) : [];
-        const busRows = Array.isArray(busData?.items) ? busData.items.filter((b) => b.is_active) : [];
-        setFleets(flRows);
-        setBuses(busRows);
-        if (!initialFleet && flRows.length > 0) {
-          setSelectedFleet((prev) => (flRows.some((f) => f.fleet_name === prev) ? prev : flRows[0].fleet_name));
-        }
-        if (initialBus && !initialRoute) {
-          const hit = busRows.find((b) => b.vehicle_no === initialBus);
-          if (hit?.route_name) setSelectedRoute(hit.route_name);
-        }
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (active) setLoadingMaster(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [isOpen, initialFleet, initialBus, initialRoute]);
-
-  const cleanBase = useMemo(() => (baseUrl || LIVE_BASE_URL).trim().replace(/\/+$/, ''), [baseUrl]);
-
-  const fleetBuses = useMemo(
-    () => buses.filter((b) => b.fleet === selectedFleet),
-    [buses, selectedFleet]
-  );
-
-  const activeBusObj = useMemo(
-    () => fleetBuses.find((b) => b.vehicle_no === selectedBusNo) || null,
-    [fleetBuses, selectedBusNo]
-  );
-
-  const activeRoute = activeBusObj ? (activeBusObj.route_name || selectedRoute) : selectedRoute;
-  const activeFleetLabel = formatFleetLabel(selectedFleet, fleets);
-
-  const targetFormUrl = useMemo(() => {
-    if (mode === 'bus' && selectedBusNo) {
-      const qs = new URLSearchParams({ fleet: selectedFleet, bus: selectedBusNo });
-      return `${cleanBase}/#transport-feedback?${qs.toString()}`;
-    }
-    return `${cleanBase}/#transport-feedback`;
-  }, [cleanBase, mode, selectedFleet, selectedBusNo]);
-
-  // Build backend sticker PNG preview URL (uses same-origin cookies automatically)
-  const stickerApiUrl = useMemo(() => {
-    const qs = new URLSearchParams({
-      base_url: cleanBase,
-      mode: mode === 'bus' && selectedBusNo ? 'bus' : 'universal',
-      fleet: mode === 'bus' ? selectedFleet : '',
-      fleet_label: mode === 'bus' ? activeFleetLabel : '',
-      bus: mode === 'bus' ? selectedBusNo : '',
-      route: mode === 'bus' ? activeRoute : ''
-    });
-    return `${APP_BASE}/api/transport/feedback/qr/sticker.png?${qs.toString()}`;
-  }, [cleanBase, mode, selectedFleet, activeFleetLabel, selectedBusNo, activeRoute]);
-
-  // Fetch sticker preview PNG through APP_BASE + credentials so subpath hosting (/Report) always works
   useEffect(() => {
     if (!isOpen) return undefined;
+    setErrorMsg('');
     const ctrl = new AbortController();
     let cancelled = false;
     setPreviewLoading(true);
     setPreviewError('');
-    const t = setTimeout(async () => {
-      try {
-        const res = await fetch(`${stickerApiUrl}&inline=true`, {
-          signal: ctrl.signal,
-          cache: 'no-store'
-        });
+    fetch(`${stickerApiUrl}?inline=true`, { signal: ctrl.signal, cache: 'no-store' })
+      .then(async (res) => {
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
           throw new Error(err.detail || `Preview failed (${res.status})`);
@@ -155,29 +40,29 @@ export default function TransportFeedbackQrModal({
         if (!ct.startsWith('image/')) {
           throw new Error('Server returned an unexpected response instead of a PNG image.');
         }
-        const blob = await res.blob();
+        return res.blob();
+      })
+      .then((blob) => {
         if (cancelled) return;
         const objUrl = URL.createObjectURL(blob);
-        if (previewBlobRef.current) {
-          URL.revokeObjectURL(previewBlobRef.current);
-        }
+        if (previewBlobRef.current) URL.revokeObjectURL(previewBlobRef.current);
         previewBlobRef.current = objUrl;
         setStickerPreviewUrl(objUrl);
-      } catch (err) {
+      })
+      .catch((err) => {
         if (cancelled || err?.name === 'AbortError') return;
         setPreviewError(err?.message || 'Could not load sticker preview.');
-      } finally {
+      })
+      .finally(() => {
         if (!cancelled) setPreviewLoading(false);
-      }
-    }, previewBlobRef.current ? 180 : 0);
+      });
+
     return () => {
       cancelled = true;
-      clearTimeout(t);
       ctrl.abort();
     };
   }, [isOpen, stickerApiUrl]);
 
-  // Revoke blob URL on unmount
   useEffect(() => {
     return () => {
       if (previewBlobRef.current) {
@@ -217,36 +102,27 @@ export default function TransportFeedbackQrModal({
   };
 
   const handleDownloadPng = () => {
-    const safeBus = (selectedBusNo || 'all').replace(/[^A-Za-z0-9_-]+/g, '_');
-    const name = mode === 'bus' && selectedBusNo
-      ? `bus_sticker_${selectedFleet}_${safeBus}.png`
-      : 'bus_sticker_universal_all_buses.png';
-    triggerDownload(stickerApiUrl, name, 'png');
+    triggerDownload(stickerApiUrl, 'bus_sticker_universal_permanent.png', 'png');
   };
 
   const handleDownloadSvg = () => {
-    const svgUrl = `${APP_BASE}/api/transport/feedback/qr/svg?url=${encodeURIComponent(targetFormUrl)}`;
-    triggerDownload(svgUrl, 'rathinam_transport_feedback_qr.svg', 'svg');
+    const svgUrl = `${APP_BASE}/api/transport/feedback/qr/svg?url=${encodeURIComponent(PERMANENT_TRANSPORT_URL)}`;
+    triggerDownload(svgUrl, 'rathinam_transport_feedback_permanent_qr.svg', 'svg');
   };
 
   const handleDownloadPdf = () => {
-    const qs = new URLSearchParams({
-      base_url: cleanBase,
-      fleet: pdfFleet,
-      mode: pdfMode,
-      layout: pdfLayout
-    });
-    const name = pdfMode === 'universal'
-      ? `rathinam_transport_universal_qr_${pdfLayout}.pdf`
-      : `rathinam_bus_qr_stickers_${pdfFleet}_${pdfLayout}.pdf`;
-    triggerDownload(`${APP_BASE}/api/transport/feedback/qr/all-buses.pdf?${qs.toString()}`, name, 'pdf');
+    triggerDownload(
+      `${APP_BASE}/api/transport/feedback/qr/all-buses.pdf?layout=${pdfLayout}`,
+      `rathinam_transport_universal_permanent_${pdfLayout}.pdf`,
+      'pdf'
+    );
   };
 
   const handlePrintSticker = async () => {
     setBusyAction('print');
     setErrorMsg('');
     try {
-      const res = await fetch(`${stickerApiUrl}&inline=true`);
+      const res = await fetch(`${stickerApiUrl}?inline=true`, { cache: 'no-store' });
       if (!res.ok) throw new Error('Could not render sticker for printing.');
       const blob = await res.blob();
       const objUrl = URL.createObjectURL(blob);
@@ -259,15 +135,15 @@ export default function TransportFeedbackQrModal({
         <!doctype html>
         <html>
           <head>
-            <title>Print Bus QR Sticker</title>
+            <title>Transport Feedback Permanent QR Poster</title>
             <style>
               @page { margin: 8mm; }
-              body { margin: 0; display: flex; align-items: center; justify-content: center; min-height: 96vh; background: #fff; }
-              img { max-width: 100%; max-height: 96vh; height: auto; width: auto; display: block; }
+              body { margin: 0; display: flex; justify-content: center; align-items: center; min-height: 98vh; background: #fff; }
+              img { max-width: 100%; max-height: 96vh; object-fit: contain; }
             </style>
           </head>
           <body>
-            <img src="${objUrl}" alt="Transport Feedback QR Sticker" onload="setTimeout(() => { window.print(); }, 250);" />
+            <img src="${objUrl}" onload="window.focus(); window.print();" />
           </body>
         </html>
       `);
@@ -282,39 +158,34 @@ export default function TransportFeedbackQrModal({
 
   const handleCopyUrl = async () => {
     try {
-      await navigator.clipboard.writeText(targetFormUrl);
+      await navigator.clipboard.writeText(PERMANENT_TRANSPORT_URL);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      setTimeout(() => setCopied(false), 1800);
     } catch {
-      window.prompt('Copy this feedback link:', targetFormUrl);
+      // ignore clipboard refusal
     }
   };
 
-  const activeBusCount = pdfFleet === 'all'
-    ? buses.length
-    : buses.filter((b) => b.fleet === pdfFleet).length;
-
-  const isLocalBase = cleanBase.includes('localhost') || cleanBase.includes('127.0.0.1');
-
   return (
     <div
-      className="responsive-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Permanent Universal Transport QR Sticker"
       onClick={onClose}
       style={{
-        position: 'fixed', inset: 0, zIndex: 1200,
-        backgroundColor: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(3px)',
+        position: 'fixed', inset: 0, zIndex: 2000,
+        backgroundColor: 'rgba(13, 25, 66, 0.62)',
+        backdropFilter: 'blur(4px)',
         display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px'
       }}
     >
       <div
-        className="responsive-modal-card"
         onClick={(e) => e.stopPropagation()}
         style={{
-          width: '100%', maxWidth: '1020px', maxHeight: '92vh',
-          backgroundColor: '#ffffff', borderRadius: '20px', overflow: 'hidden',
-          boxShadow: '0 24px 64px rgba(15, 23, 42, 0.35)',
-          display: 'flex', flexDirection: 'column',
-          fontFamily: "'Plus Jakarta Sans', sans-serif"
+          width: '100%', maxWidth: '860px', maxHeight: '92vh',
+          backgroundColor: '#FFFFFF', borderRadius: '20px', overflow: 'hidden',
+          boxShadow: '0 24px 64px rgba(13, 25, 66, 0.35)',
+          display: 'flex', flexDirection: 'column'
         }}
       >
         {/* Header */}
@@ -334,10 +205,10 @@ export default function TransportFeedbackQrModal({
             </div>
             <div>
               <div style={{ fontSize: '16.5px', fontWeight: '800' }}>
-                Feedback QR Code &amp; Printable Bus Sticker
+                Permanent Universal Transport QR Sticker
               </div>
               <div style={{ fontSize: '12px', color: '#CBD5E1', fontWeight: '500' }}>
-                Download 300-DPI stickers or print one A4 PDF for all campus buses
+                One fixed QR link for all campus buses — never changes after printing
               </div>
             </div>
           </div>
@@ -358,10 +229,10 @@ export default function TransportFeedbackQrModal({
         {/* Body */}
         <div style={{
           padding: '20px', overflowY: 'auto',
-          display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))',
+          display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))',
           gap: '22px', alignItems: 'start', backgroundColor: '#F4F6FA'
         }}>
-          {/* LEFT: Live Printable Sticker Preview */}
+          {/* LEFT: Live Poster Preview */}
           <div style={{
             display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px',
             backgroundColor: '#FFFFFF', borderRadius: '16px', padding: '18px',
@@ -372,19 +243,25 @@ export default function TransportFeedbackQrModal({
               fontSize: '12px', fontWeight: '800', color: '#14245C'
             }}>
               <span>LIVE PRINT PREVIEW (300 DPI)</span>
-              <span style={{ color: '#64748B', fontWeight: '700' }}>4 × 5.1 in</span>
+              <span style={{
+                display: 'inline-flex', alignItems: 'center', gap: '4px',
+                backgroundColor: '#E4F6EC', color: '#0F6B3A', borderRadius: '999px',
+                padding: '2px 8px', fontSize: '10.5px', fontWeight: '800'
+              }}>
+                <Lock size={10} /> PERMANENT
+              </span>
             </div>
 
             <div style={{
               width: '100%', maxWidth: '330px', aspectRatio: '1200 / 1540',
-              borderRadius: '14px', overflow: 'hidden', backgroundColor: '#F8FAFC',
+              borderRadius: '14px', overflow: 'hidden', backgroundColor: '#1B4380',
               border: '1px solid #D5DCEE', boxShadow: '0 10px 30px rgba(20, 36, 92, 0.14)',
               display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative'
             }}>
               {stickerPreviewUrl && !previewError && (
                 <img
                   src={stickerPreviewUrl}
-                  alt="Bus QR Sticker Preview"
+                  alt="Permanent Transport Feedback QR Poster"
                   style={{
                     width: '100%', height: '100%', objectFit: 'contain', display: 'block',
                     opacity: previewLoading ? 0.35 : 1, transition: 'opacity 0.18s ease'
@@ -393,11 +270,11 @@ export default function TransportFeedbackQrModal({
               )}
               {previewError && !previewLoading && (
                 <div style={{
-                  padding: '20px', textAlign: 'center', color: '#991B1B',
+                  padding: '20px', textAlign: 'center', color: '#FEE2E2',
                   fontSize: '12.5px', fontWeight: '700', lineHeight: 1.45,
                   display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px'
                 }}>
-                  <AlertCircle size={24} color="#DC2626" />
+                  <AlertCircle size={24} color="#FCA5A5" />
                   <span>{previewError}</span>
                 </div>
               )}
@@ -405,10 +282,10 @@ export default function TransportFeedbackQrModal({
                 <div style={{
                   position: 'absolute', inset: 0,
                   display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-                  gap: '8px', pointerEvents: 'none', color: '#14245C', fontSize: '12px', fontWeight: '700'
+                  gap: '8px', pointerEvents: 'none', color: '#FFFFFF', fontSize: '12px', fontWeight: '700'
                 }}>
-                  <RefreshCw size={22} color="#14245C" />
-                  <span>Generating sticker preview...</span>
+                  <RefreshCw size={22} color="#F5A524" />
+                  <span>Generating poster preview...</span>
                 </div>
               )}
             </div>
@@ -431,213 +308,73 @@ export default function TransportFeedbackQrModal({
               <button
                 type="button"
                 disabled={busyAction !== ''}
-                onClick={handlePrintSticker}
+                onClick={handleDownloadSvg}
                 style={{
-                  flex: '1 1 120px', minHeight: '42px', padding: '9px 14px', borderRadius: '10px',
-                  border: '1.5px solid #14245C', backgroundColor: '#FFFFFF', color: '#14245C',
-                  fontSize: '13px', fontWeight: '800', cursor: 'pointer',
-                  display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '7px'
+                  minHeight: '42px', padding: '9px 12px', borderRadius: '10px',
+                  border: '1px solid #CBD5E1', backgroundColor: '#FFFFFF', color: '#14245C',
+                  fontSize: '12.5px', fontWeight: '700', cursor: 'pointer',
+                  display: 'inline-flex', alignItems: 'center', gap: '6px'
                 }}
               >
-                <Printer size={15} />
-                {busyAction === 'print' ? 'Preparing...' : 'Print Sticker'}
+                <QrCode size={14} /> SVG
+              </button>
+              <button
+                type="button"
+                disabled={busyAction !== ''}
+                onClick={handlePrintSticker}
+                style={{
+                  minHeight: '42px', padding: '9px 12px', borderRadius: '10px',
+                  border: '1px solid #CBD5E1', backgroundColor: '#FEF8EC', color: '#92400E',
+                  fontSize: '12.5px', fontWeight: '700', cursor: 'pointer',
+                  display: 'inline-flex', alignItems: 'center', gap: '6px'
+                }}
+              >
+                <Printer size={14} /> Print
               </button>
             </div>
-
-            <button
-              type="button"
-              disabled={busyAction !== ''}
-              onClick={handleDownloadSvg}
-              style={{
-                width: '100%', minHeight: '38px', padding: '7px 12px', borderRadius: '10px',
-                border: '1px solid #CBD5E1', backgroundColor: '#F8FAFC', color: '#334155',
-                fontSize: '12px', fontWeight: '700', cursor: 'pointer',
-                display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px'
-              }}
-            >
-              <QrCode size={14} />
-              {busyAction === 'svg' ? 'Exporting SVG...' : 'Download QR Code Only (Vector SVG)'}
-            </button>
           </div>
 
-          {/* RIGHT: Controls + All-Buses Print PDF Pack */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          {/* RIGHT: Locked Permanent Link & A4 PDF Sheet */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
             {errorMsg && (
               <div style={{
-                padding: '10px 14px', borderRadius: '10px',
-                backgroundColor: '#FEF2F2', border: '1px solid #FECACA',
-                color: '#991B1B', fontSize: '12.5px', fontWeight: '700',
+                padding: '10px 12px', borderRadius: '10px',
+                backgroundColor: '#FEF2F2', border: '1px solid #FECACA', color: '#991B1B',
+                fontSize: '12.5px', fontWeight: '700',
                 display: 'flex', alignItems: 'center', gap: '8px'
               }}>
                 <AlertCircle size={16} /> <span>{errorMsg}</span>
               </div>
             )}
 
-            {/* 1. Sticker Type */}
-            <div style={{ backgroundColor: '#FFFFFF', borderRadius: '16px', padding: '16px', border: '1px solid #E1E6F2' }}>
-              <div style={{ fontSize: '12px', fontWeight: '800', color: '#14245C', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '10px' }}>
-                1. Sticker Type
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-                <button
-                  type="button"
-                  onClick={() => setMode('universal')}
-                  style={{
-                    minHeight: '46px', padding: '8px 12px', borderRadius: '11px',
-                    border: mode === 'universal' ? '2px solid #14245C' : '1.5px solid #CBD5E1',
-                    backgroundColor: mode === 'universal' ? '#EAF0FF' : '#FFFFFF',
-                    color: '#14245C', fontSize: '12.5px', fontWeight: '800', cursor: 'pointer',
-                    display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px'
-                  }}
-                >
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}><Globe size={14} /> Universal</span>
-                  <span style={{ fontSize: '10.5px', fontWeight: '600', color: '#475569' }}>1 design for all buses</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMode('bus');
-                    if (!selectedBusNo && fleetBuses.length > 0) {
-                      setSelectedBusNo(fleetBuses[0].vehicle_no);
-                      setSelectedRoute(fleetBuses[0].route_name || '');
-                    }
-                  }}
-                  style={{
-                    minHeight: '46px', padding: '8px 12px', borderRadius: '11px',
-                    border: mode === 'bus' ? '2px solid #14245C' : '1.5px solid #CBD5E1',
-                    backgroundColor: mode === 'bus' ? '#FFF8EA' : '#FFFFFF',
-                    color: '#14245C', fontSize: '12.5px', fontWeight: '800', cursor: 'pointer',
-                    display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px'
-                  }}
-                >
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}><Bus size={14} /> Per Bus</span>
-                  <span style={{ fontSize: '10.5px', fontWeight: '600', color: '#8A4A00' }}>Auto-fills Bus &amp; Route</span>
-                </button>
-              </div>
-
-              {mode === 'bus' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '12px' }}>
-                  <div>
-                    <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#334155', marginBottom: '4px' }}>
-                      BUS Fleet / Institution
-                    </label>
-                    <select
-                      value={selectedFleet}
-                      onChange={(e) => {
-                        const fl = e.target.value;
-                        setSelectedFleet(fl);
-                        const first = buses.find((b) => b.fleet === fl);
-                        setSelectedBusNo(first?.vehicle_no || '');
-                        setSelectedRoute(first?.route_name || '');
-                      }}
-                      style={{ width: '100%', minHeight: '38px', padding: '6px 10px', borderRadius: '9px', border: '1.5px solid #CBD5E1', fontSize: '13px', fontWeight: '700', color: '#14245C' }}
-                    >
-                      {(fleets.length > 0 ? fleets : [{ fleet_name: 'University', display_label: 'University Fleet' }, { fleet_name: 'RPS', display_label: 'RPS Branch' }, { fleet_name: 'KPM', display_label: 'KPM Branch' }]).map((f) => (
-                        <option key={f.fleet_name} value={f.fleet_name}>{f.display_label || f.fleet_name}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#334155', marginBottom: '4px' }}>
-                      Bus / Vehicle Number {loadingMaster ? '(loading...)' : `(${fleetBuses.length} buses)`}
-                    </label>
-                    <select
-                      value={selectedBusNo}
-                      onChange={(e) => {
-                        const vno = e.target.value;
-                        setSelectedBusNo(vno);
-                        const hit = fleetBuses.find((b) => b.vehicle_no === vno);
-                        setSelectedRoute(hit?.route_name || '');
-                      }}
-                      style={{ width: '100%', minHeight: '38px', padding: '6px 10px', borderRadius: '9px', border: '1.5px solid #CBD5E1', fontSize: '13px', fontWeight: '700', color: '#0F172A' }}
-                    >
-                      {fleetBuses.length === 0 ? (
-                        <option value="">No buses in this fleet</option>
-                      ) : (
-                        fleetBuses.map((b) => (
-                          <option key={b.id || b.vehicle_no} value={b.vehicle_no}>
-                            {b.vehicle_no}{b.route_name ? ` — ${b.route_name}` : ''}
-                          </option>
-                        ))
-                      )}
-                    </select>
-                  </div>
-                  <div>
-                    <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#334155', marginBottom: '4px' }}>
-                      Route Name Shown on Sticker (Optional)
-                    </label>
-                    <input
-                      type="text"
-                      value={activeRoute}
-                      onChange={(e) => setSelectedRoute(e.target.value)}
-                      placeholder="Auto-filled from master or type custom text"
-                      style={{ width: '100%', minHeight: '38px', padding: '6px 10px', borderRadius: '9px', border: '1.5px solid #CBD5E1', fontSize: '12.5px', boxSizing: 'border-box' }}
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* 2. Link / Domain Target */}
-            <div style={{ backgroundColor: '#FFFFFF', borderRadius: '16px', padding: '16px', border: '1px solid #E1E6F2' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '6px' }}>
-                <span style={{ fontSize: '12px', fontWeight: '800', color: '#14245C', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                  2. QR Destination URL
-                </span>
-                <div style={{ display: 'flex', gap: '6px' }}>
-                  <button
-                    type="button"
-                    onClick={() => setBaseUrl(LIVE_BASE_URL)}
-                    style={{
-                      padding: '3px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: '800',
-                      border: cleanBase === LIVE_BASE_URL ? '1.5px solid #18A058' : '1px solid #CBD5E1',
-                      backgroundColor: cleanBase === LIVE_BASE_URL ? '#E4F6EC' : '#F8FAFC',
-                      color: cleanBase === LIVE_BASE_URL ? '#0F6B3A' : '#475569', cursor: 'pointer'
-                    }}
-                  >
-                    Live Site
-                  </button>
-                  {currentOriginUrl !== LIVE_BASE_URL && (
-                    <button
-                      type="button"
-                      onClick={() => setBaseUrl(currentOriginUrl)}
-                      style={{
-                        padding: '3px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: '700',
-                        border: cleanBase === currentOriginUrl ? '1.5px solid #14245C' : '1px solid #CBD5E1',
-                        backgroundColor: cleanBase === currentOriginUrl ? '#EAF0FF' : '#F8FAFC',
-                        color: '#334155', cursor: 'pointer'
-                      }}
-                    >
-                      Local Test
-                    </button>
-                  )}
-                </div>
-              </div>
-              <input
-                type="text"
-                value={baseUrl}
-                onChange={(e) => setBaseUrl(e.target.value)}
-                placeholder="https://rguedu.in/Report"
-                style={{ width: '100%', minHeight: '38px', padding: '6px 10px', borderRadius: '9px', border: '1.5px solid #CBD5E1', fontSize: '12.5px', fontWeight: '600', color: '#0F172A', boxSizing: 'border-box' }}
-              />
-              {isLocalBase && (
-                <div style={{ marginTop: '6px', fontSize: '11px', color: '#B45309', fontWeight: '700' }}>
-                  Tip: Switch to &ldquo;Live Site&rdquo; before printing so students&rsquo; phones can open the form!
-                </div>
-              )}
+            <div style={{
+              backgroundColor: '#F0FDF4', borderRadius: '16px', padding: '16px',
+              border: '1.5px solid #86EFAC'
+            }}>
               <div style={{
-                marginTop: '10px', padding: '8px 10px', borderRadius: '9px',
-                backgroundColor: '#F3F6FB', border: '1px solid #D5DCEE',
+                display: 'flex', alignItems: 'center', gap: '7px',
+                fontSize: '12.5px', fontWeight: '800', color: '#0F6B3A',
+                textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '6px'
+              }}>
+                <Lock size={14} />
+                Locked Permanent Universal Link
+              </div>
+              <p style={{ margin: '0 0 12px', fontSize: '12.5px', color: '#166534', lineHeight: 1.45 }}>
+                Transport uses <strong>only this single permanent QR</strong> across all buses. Even if routes, bus numbers, or drivers change in Master Data, printed stickers stay valid forever.
+              </p>
+              <div style={{
+                padding: '9px 10px', borderRadius: '9px',
+                backgroundColor: '#FFFFFF', border: '1px solid #BBF7D0',
                 display: 'flex', alignItems: 'center', gap: '8px'
               }}>
-                <code style={{ flex: 1, fontSize: '11px', color: '#1E293B', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {targetFormUrl}
+                <code style={{ flex: 1, fontSize: '11.5px', color: '#0F172A', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {PERMANENT_TRANSPORT_URL}
                 </code>
                 <button
                   type="button"
                   onClick={handleCopyUrl}
                   style={{
-                    padding: '4px 9px', borderRadius: '6px', border: 'none',
+                    padding: '5px 10px', borderRadius: '6px', border: 'none',
                     backgroundColor: copied ? '#18A058' : '#14245C', color: '#FFFFFF',
                     fontSize: '11px', fontWeight: '700', cursor: 'pointer',
                     display: 'inline-flex', alignItems: 'center', gap: '4px', flexShrink: 0
@@ -647,83 +384,45 @@ export default function TransportFeedbackQrModal({
                   {copied ? 'Copied' : 'Copy'}
                 </button>
                 <a
-                  href={targetFormUrl}
+                  href={PERMANENT_TRANSPORT_URL}
                   target="_blank"
                   rel="noopener noreferrer"
                   title="Open form URL"
-                  style={{ color: '#2F4BB8', display: 'inline-flex', alignItems: 'center', flexShrink: 0 }}
+                  style={{ color: '#0F6B3A', display: 'inline-flex', alignItems: 'center', flexShrink: 0 }}
                 >
                   <ExternalLink size={14} />
                 </a>
               </div>
             </div>
 
-            {/* 3. Bulk Print PDF for ALL Buses */}
             <div style={{
               backgroundColor: '#FFFBEB', borderRadius: '16px', padding: '16px',
               border: '1.5px solid #F5A524'
             }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '7px', fontSize: '12.5px', fontWeight: '800', color: '#14245C', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '4px' }}>
                 <Layers size={15} color="#B45309" />
-                3. Print Sheet PDF (All Buses)
+                Print Sheet PDF (All Buses)
               </div>
               <p style={{ margin: '0 0 12px 0', fontSize: '12px', color: '#78350F', lineHeight: 1.4 }}>
-                Generates a ready-to-print A4 PDF with dashed scissor cut lines to stick across every bus.
+                Generates a ready-to-print A4 sheet of identical permanent Universal Transport QR stickers with dashed scissor cut lines.
               </p>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '10px' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontWeight: '800', color: '#78350F', marginBottom: '4px' }}>
-                    Content
-                  </label>
-                  <select
-                    value={pdfMode}
-                    onChange={(e) => setPdfMode(e.target.value)}
-                    style={{ width: '100%', minHeight: '36px', padding: '5px 8px', borderRadius: '8px', border: '1px solid #FCD34D', backgroundColor: '#FFFFFF', fontSize: '12px', fontWeight: '700', color: '#14245C' }}
-                  >
-                    <option value="bus">All Buses (Unique Bus QR)</option>
-                    <option value="universal">Universal (Identical QR Sheet)</option>
-                  </select>
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontWeight: '800', color: '#78350F', marginBottom: '4px' }}>
-                    A4 Layout
-                  </label>
-                  <select
-                    value={pdfLayout}
-                    onChange={(e) => setPdfLayout(e.target.value)}
-                    style={{ width: '100%', minHeight: '36px', padding: '5px 8px', borderRadius: '8px', border: '1px solid #FCD34D', backgroundColor: '#FFFFFF', fontSize: '12px', fontWeight: '700', color: '#14245C' }}
-                  >
-                    <option value="4up">4 Stickers / A4 (Cut &amp; Stick)</option>
-                    <option value="2up">2 Stickers / A4 (Large)</option>
-                    <option value="1up">1 Poster / A4 (Full Page)</option>
-                  </select>
-                </div>
-              </div>
-
-              {pdfMode === 'bus' && (
-                <div style={{ marginBottom: '10px' }}>
-                  <label style={{ display: 'block', fontSize: '11px', fontWeight: '800', color: '#78350F', marginBottom: '4px' }}>
-                    Fleet Filter
-                  </label>
-                  <select
-                    value={pdfFleet}
-                    onChange={(e) => setPdfFleet(e.target.value)}
-                    style={{ width: '100%', minHeight: '36px', padding: '5px 8px', borderRadius: '8px', border: '1px solid #FCD34D', backgroundColor: '#FFFFFF', fontSize: '12px', fontWeight: '700', color: '#14245C' }}
-                  >
-                    <option value="all">All Fleets ({buses.length} buses)</option>
-                    {fleets.map((f) => (
-                      <option key={f.fleet_name} value={f.fleet_name}>
-                        {f.display_label || f.fleet_name} ({buses.filter((b) => b.fleet === f.fleet_name).length} buses)
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
+              <label style={{ display: 'block', fontSize: '11px', fontWeight: '800', color: '#78350F', marginBottom: '4px' }}>
+                A4 Layout
+              </label>
+              <select
+                value={pdfLayout}
+                onChange={(e) => setPdfLayout(e.target.value)}
+                style={{ width: '100%', minHeight: '38px', padding: '5px 8px', borderRadius: '8px', border: '1px solid #FCD34D', backgroundColor: '#FFFFFF', fontSize: '12.5px', fontWeight: '700', color: '#14245C', marginBottom: '12px' }}
+              >
+                <option value="4up">4 Stickers / A4 (Cut &amp; Stick)</option>
+                <option value="2up">2 Stickers / A4 (Large)</option>
+                <option value="1up">1 Poster / A4 (Full Page)</option>
+              </select>
 
               <button
                 type="button"
-                disabled={busyAction !== '' || (pdfMode === 'bus' && activeBusCount === 0)}
+                disabled={busyAction !== ''}
                 onClick={handleDownloadPdf}
                 style={{
                   width: '100%', minHeight: '42px', padding: '9px 14px', borderRadius: '10px',
@@ -736,9 +435,7 @@ export default function TransportFeedbackQrModal({
                 <FileDown size={16} />
                 {busyAction === 'pdf'
                   ? 'Building Print PDF...'
-                  : pdfMode === 'universal'
-                    ? `Download Universal Sheet PDF (${pdfLayout === '4up' ? 4 : pdfLayout === '2up' ? 2 : 1} stickers)`
-                    : `Download Print PDF (${activeBusCount} buses)`}
+                  : `Download Universal Sheet PDF (${pdfLayout === '4up' ? 4 : pdfLayout === '2up' ? 2 : 1} stickers)`}
               </button>
             </div>
           </div>

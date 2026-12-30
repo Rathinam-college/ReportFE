@@ -11,13 +11,15 @@ import {
   Package,
   ClipboardList,
   Video,
-  Wrench
+  Wrench,
+  MessageSquareText
 } from 'lucide-react';
 
 export const WORKSPACE_PAGES = [
   { id: 'dashboard', group: 'Workspace Pages', name: 'Executive Dashboard (Home)', desc: 'KPI cards, charts and operational summaries', icon: LayoutDashboard, color: '#3b82f6' },
   { id: 'data_entry', group: 'Workspace Pages', name: 'Data Entry (Entry)', desc: 'Operational expense entry & monthly cycles', icon: Table, color: '#10b981' },
   { id: 'master_data', group: 'Workspace Pages', name: 'Master Data (Master)', desc: 'Categories, cost heads, billing periods & master lists', icon: Database, color: '#8b5cf6' },
+  { id: 'feedback', group: 'Workspace Pages', name: 'Feedback Hub (Feedback)', desc: 'Centralized feedback responses for Transport and future modules', icon: MessageSquareText, color: '#0891b2' },
   { id: 'settings', group: 'Workspace Pages', name: 'System Settings (Admin)', desc: 'User control, page control & database backups (Admin only recommended)', icon: SettingsIcon, color: '#f59e0b' }
 ];
 

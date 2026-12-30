@@ -222,7 +222,8 @@ export default function UserControl({
       admin: { label: 'Administrator', bg: '#f5f3ff', color: '#7c3aed', border: '#ddd6fe', dot: '#7c3aed' },
       gm: { label: 'General Manager', bg: '#eff6ff', color: '#2563eb', border: '#bfdbfe', dot: '#2563eb' },
       supervisor: { label: 'Supervisor', bg: '#ecfdf5', color: '#059669', border: '#a7f3d0', dot: '#059669' },
-      auditor: { label: 'Auditor', bg: '#fffbeb', color: '#d97706', border: '#fde68a', dot: '#d97706' }
+      auditor: { label: 'Auditor', bg: '#fffbeb', color: '#d97706', border: '#fde68a', dot: '#d97706' },
+      staff: { label: 'Staff', bg: '#ecfeff', color: '#0891b2', border: '#a5f3fc', dot: '#0891b2' }
     };
     const s = map[role] || { label: role, bg: '#f1f5f9', color: '#475569', border: '#e2e8f0', dot: '#64748b' };
     const renderPageAccessChecklist = (pagesMap, setPagesMap, isLocked = false) => {
@@ -827,6 +828,7 @@ export default function UserControl({
                     }}
                   >
                     <option value="supervisor">Dining / Facility Supervisor</option>
+                    <option value="staff">Staff</option>
                     <option value="gm">General Manager / Director</option>
                     <option value="auditor">Audit Officer</option>
                     <option value="admin">System Administrator</option>
@@ -1071,6 +1073,7 @@ export default function UserControl({
                     }}
                   >
                     <option value="supervisor">Dining / Facility Supervisor</option>
+                    <option value="staff">Staff</option>
                     <option value="gm">General Manager / Director</option>
                     <option value="auditor">Audit Officer</option>
                     <option value="admin">System Administrator</option>
