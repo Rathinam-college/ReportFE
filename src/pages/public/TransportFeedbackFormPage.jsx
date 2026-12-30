@@ -74,7 +74,7 @@ const labelStyle = {
   marginBottom: '6px'
 };
 
-function RouteSearchDropdown({ id, vehicles, selectedRoute, useCustomRoute, onSelectRoute }) {
+function RouteSearchDropdown({ id, routes = [], vehicles, selectedRoute, useCustomRoute, onSelectRoute }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const wrapRef = useRef(null);
@@ -108,8 +108,19 @@ function RouteSearchDropdown({ id, vehicles, selectedRoute, useCustomRoute, onSe
     }
   }, [open]);
 
-  // Unique uppercase route list with bus count & vehicle numbers for search matching
+  // Unique uppercase route list: prefer official clean routes list (no Cab numbers / bus numbers shown)
   const uniqueRoutes = useMemo(() => {
+    if (Array.isArray(routes) && routes.length > 0) {
+      const seen = new Set();
+      return routes
+        .map((r) => String(r || '').trim().toUpperCase())
+        .filter((rn) => {
+          if (!rn || seen.has(rn)) return false;
+          seen.add(rn);
+          return true;
+        })
+        .map((rn) => ({ route: rn, buses: [] }));
+    }
     const map = new Map();
     (vehicles || []).forEach((v) => {
       const routeUpper = String(v.route || '').trim().toUpperCase();
@@ -120,7 +131,7 @@ function RouteSearchDropdown({ id, vehicles, selectedRoute, useCustomRoute, onSe
       map.get(routeUpper).buses.push(String(v.vehicle_no || '').trim());
     });
     return Array.from(map.values());
-  }, [vehicles]);
+  }, [routes, vehicles]);
 
   const filteredItems = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -581,6 +592,7 @@ export default function TransportFeedbackFormPage() {
   const [options, setOptions] = useState({
     fleet_items: DEFAULT_FLEET_ITEMS,
     fleets: DEFAULT_FLEET_ITEMS.map((f) => f.name),
+    routes: [],
     submission_types: ['New Feedback', 'Repeated'],
     vehicles_by_fleet: {},
     bus_fields: [],
@@ -706,6 +718,7 @@ export default function TransportFeedbackFormPage() {
         setOptions({
           fleet_items: fleetItems,
           fleets: fleetItems.map((f) => f.name),
+          routes: Array.isArray(data.routes) ? data.routes : [],
           submission_types: Array.isArray(data.submission_types) && data.submission_types.length ? data.submission_types : ['New Feedback', 'Repeated'],
           vehicles_by_fleet: vbf,
           bus_fields: Array.isArray(data.bus_fields) ? data.bus_fields : [],
@@ -836,9 +849,12 @@ export default function TransportFeedbackFormPage() {
       return;
     }
     const targetUpper = String(routeVal || '').trim().toUpperCase();
-    const matching = fleetVehicles.filter(
-      (v) => String(v.route || '').trim().toUpperCase() === targetUpper
-    );
+    const useCleanRoutes = Array.isArray(options.routes) && options.routes.length > 0;
+    const matching = useCleanRoutes
+      ? []
+      : fleetVehicles.filter(
+          (v) => String(v.route || '').trim().toUpperCase() === targetUpper
+        );
     setUseCustomBus(false);
     setUseCustomStop(false);
     setForm((prev) => ({
@@ -1321,6 +1337,7 @@ export default function TransportFeedbackFormPage() {
                         </label>
                         <RouteSearchDropdown
                           id="tfb-route"
+                          routes={options.routes}
                           vehicles={fleetVehicles}
                           selectedRoute={form.route}
                           useCustomRoute={useCustomBus}
