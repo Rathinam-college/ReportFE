@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   Building2, RefreshCw, Download, FileSpreadsheet, Copy, Check, ExternalLink,
-  Search, Trash2, AlertTriangle, CheckCircle2, X, Save, Calendar, Filter, Lock
+  Search, Trash2, AlertTriangle, CheckCircle2, X, Save, Calendar, Filter, Lock, Mail
 } from 'lucide-react';
 import { APP_BASE } from '../../../utils/api';
 
@@ -190,11 +190,42 @@ export default function HostelFeedbackDashboard({ currentUser = null }) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.detail || 'Update failed');
-      showToast(`Updated ${selectedRow.ticket_ref} to ${editStatus}`);
+      if (data.resolution_email_status === 'sent') {
+        showToast(`Marked ${editStatus} · Closure email sent ✓ to ${selectedRow.email}`);
+      } else if (data.resolution_email_status) {
+        showToast(`Marked ${editStatus} · Mail ${data.resolution_email_status}: ${data.resolution_email_error || 'Check Admin → Email Settings'}`);
+      } else {
+        showToast(`Updated ${selectedRow.ticket_ref} to ${editStatus}`);
+      }
       setSelectedRow(null);
       await loadResponses();
     } catch (err) {
       setCloseNoteError(err.message || 'Could not update response');
+    } finally {
+      setSavingId(null);
+    }
+  };
+
+  const handleResendCompletionMail = async (row) => {
+    setSavingId(row.id);
+    setCloseNoteError('');
+    try {
+      const res = await fetch(`/api/hostel/feedback/responses/${row.id}/resend-completion-email`, {
+        method: 'POST'
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || 'Could not resend completion email');
+      if (data.resolution_email_status === 'sent') {
+        showToast(`Closure email resent ✓ to ${row.email}`);
+      } else {
+        setCloseNoteError(`Mail ${data.resolution_email_status || 'failed'}: ${data.resolution_email_error || 'Check Admin → Email Settings'}`);
+      }
+      await loadResponses();
+      setSelectedRow((prev) => prev && prev.id === row.id
+        ? { ...prev, resolution_email_status: data.resolution_email_status || prev.resolution_email_status, resolution_email_error: data.resolution_email_error || '' }
+        : prev);
+    } catch (err) {
+      setCloseNoteError(err.message || 'Could not resend completion email');
     } finally {
       setSavingId(null);
     }
@@ -692,10 +723,37 @@ export default function HostelFeedbackDashboard({ currentUser = null }) {
                         Already marked as <strong>{selectedRow.status}</strong>. Only an Admin can edit or reopen it.
                       </div>
                     )}
+                    {wasClosed && (
+                      <div style={{
+                        display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap',
+                        padding: '8px 11px', borderRadius: '9px',
+                        backgroundColor: selectedRow.resolution_email_status === 'sent' ? '#E4F6EC' : '#FEF2F2',
+                        border: `1px solid ${selectedRow.resolution_email_status === 'sent' ? '#86EFAC' : '#FCA5A5'}`,
+                        color: selectedRow.resolution_email_status === 'sent' ? '#0F6B3A' : '#991B1B',
+                        fontSize: '11.5px', fontWeight: '700'
+                      }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                          <Mail size={13} />
+                          {selectedRow.resolution_email_status === 'sent'
+                            ? 'Closure Email: Sent ✓'
+                            : `Closure Email: ${selectedRow.resolution_email_status || 'Not sent'}${selectedRow.resolution_email_error ? ` — ${selectedRow.resolution_email_error}` : ''}`}
+                        </span>
+                        {selectedRow.email && selectedRow.resolution_email_status !== 'sent' && (
+                          <button
+                            type="button"
+                            disabled={savingId === selectedRow.id}
+                            onClick={() => handleResendCompletionMail(selectedRow)}
+                            style={{ padding: '4px 10px', borderRadius: '7px', border: 'none', backgroundColor: '#991B1B', color: '#FFFFFF', fontSize: '11px', fontWeight: '800', cursor: 'pointer' }}
+                          >
+                            {savingId === selectedRow.id ? 'Sending...' : 'Resend Mail'}
+                          </button>
+                        )}
+                      </div>
+                    )}
                     <select value={editStatus} disabled={isLocked} onChange={(e) => { setEditStatus(e.target.value); setCloseNoteError(''); }} style={{ width: '100%', minHeight: '38px', padding: '7px 10px', borderRadius: '9px', border: '1.5px solid #CBD5E1', fontSize: '13px', fontWeight: '700', backgroundColor: isLocked ? '#F1F5F9' : '#FFFFFF' }}>
                       <option value="New">New</option>
                       <option value="Reviewed">Reviewed</option>
-                      <option value="Completed">Completed (Close)</option>
+                      <option value="Completed">Completed (Close &amp; Email Student)</option>
                     </select>
                     <textarea
                       rows={3}
@@ -711,7 +769,7 @@ export default function HostelFeedbackDashboard({ currentUser = null }) {
                       <button type="button" onClick={() => setSelectedRow(null)} style={{ minHeight: '36px', padding: '6px 14px', borderRadius: '9px', border: '1px solid #CBD5E1', backgroundColor: '#fff', fontWeight: '700', cursor: 'pointer' }}>Close</button>
                       {!isLocked && (
                         <button type="button" disabled={savingId === selectedRow.id} onClick={handleSaveReview} style={{ minHeight: '36px', padding: '6px 16px', borderRadius: '9px', border: 'none', backgroundColor: isClosing ? '#0F6B3A' : '#14245C', color: '#fff', fontWeight: '800', display: 'inline-flex', alignItems: 'center', gap: '5px', cursor: 'pointer' }}>
-                          <Save size={14} /> {savingId === selectedRow.id ? 'Saving...' : (isClosing ? 'Mark Completed' : 'Save Update')}
+                          {isClosing ? <Mail size={14} /> : <Save size={14} />} {savingId === selectedRow.id ? 'Saving...' : (isClosing ? 'Mark Completed & Send Mail' : 'Save Update')}
                         </button>
                       )}
                     </div>
