@@ -207,7 +207,6 @@ export default function HostelFeedbackFormPage() {
         throw new Error(typeof data.detail === 'string' ? data.detail : 'Could not submit feedback. Please try again.');
       }
       setSubmittedInfo({
-        ticket_ref: data.ticket_ref || 'HFB-SUBMITTED',
         hostel_category: form.hostel_category,
         hostel_name: finalHostel,
         student_name: form.student_name.trim(),
@@ -311,8 +310,8 @@ export default function HostelFeedbackFormPage() {
               display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', textAlign: 'left', fontSize: '13px'
             }}>
               <div>
-                <div style={{ fontSize: '10.5px', fontWeight: '700', color: '#64748B', textTransform: 'uppercase' }}>Reference ID</div>
-                <div style={{ fontWeight: '900', color: '#74236C', fontSize: '16px' }}>{submittedInfo.ticket_ref}</div>
+                <div style={{ fontSize: '10.5px', fontWeight: '700', color: '#64748B', textTransform: 'uppercase' }}>Status</div>
+                <div style={{ fontWeight: '900', color: '#18A058', fontSize: '15px' }}>Submitted ✓</div>
               </div>
               <div>
                 <div style={{ fontSize: '10.5px', fontWeight: '700', color: '#64748B', textTransform: 'uppercase' }}>Overall Score</div>

@@ -1089,7 +1089,6 @@ export default function TransportFeedbackFormPage() {
         throw new Error(msg);
       }
       setSubmittedInfo({
-        ticket_ref: data.ticket_ref || 'TFB-SUBMITTED',
         submission_type: form.submission_type,
         fleet: form.fleet,
         vehicle_no: finalVehicleNo || 'Not specified',
@@ -1215,8 +1214,8 @@ export default function TransportFeedbackFormPage() {
               display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', textAlign: 'left', fontSize: '13px'
             }}>
               <div>
-                <div style={{ fontSize: '10.5px', fontWeight: '700', color: '#64748B', textTransform: 'uppercase' }}>Reference ID</div>
-                <div style={{ fontWeight: '900', color: '#7B2082', fontSize: '16px' }}>{submittedInfo.ticket_ref}</div>
+                <div style={{ fontSize: '10.5px', fontWeight: '700', color: '#64748B', textTransform: 'uppercase' }}>Status</div>
+                <div style={{ fontWeight: '900', color: '#18A058', fontSize: '15px' }}>Submitted ✓</div>
               </div>
               <div>
                 <div style={{ fontSize: '10.5px', fontWeight: '700', color: '#64748B', textTransform: 'uppercase' }}>Remark Type</div>
