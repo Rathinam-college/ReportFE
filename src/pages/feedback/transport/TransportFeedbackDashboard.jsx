@@ -1503,7 +1503,7 @@ export default function TransportFeedbackDashboard({ currentUser = null, onOpenF
                           border: `1px solid ${selectedRow.email_status === 'sent' ? '#86EFAC' : (selectedRow.email_status === 'failed' ? '#FECACA' : '#CBD5E1')}`
                         }}
                       >
-                        Email: {selectedRow.email_status === 'sent' ? 'Sent ✓' : (selectedRow.email_status === 'failed' ? 'Failed' : selectedRow.email_status)}
+                        Email: {selectedRow.email_status === 'sent' ? 'Sent ✓' : (selectedRow.email_status === 'failed' ? 'Failed' : (selectedRow.email_status === 'skipped_high' ? 'Skipped (≥3★)' : selectedRow.email_status))}
                       </span>
                     )}
                     {selectedRow.resolution_email_status && (

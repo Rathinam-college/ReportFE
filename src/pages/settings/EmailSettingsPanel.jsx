@@ -657,10 +657,10 @@ export default function EmailSettingsPanel({ currentUser }) {
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
                 <div>
                   <h3 style={{ margin: 0, fontSize: '15px', fontWeight: '900', color: '#991b1b' }}>
-                    3. Low-Score Alert Emails (Score 1–2 Stars)
+                    3. Low-Score Alert Emails (Score 1–2 Stars Only)
                   </h3>
                   <p style={{ margin: '2px 0 0 0', fontSize: '12px', color: '#64748b' }}>
-                    Whenever a student rates <strong>2 or below (1–2 ★)</strong> on any feedback score, an urgent alert email with full details, remarks &amp; damage photo is automatically sent to both recipients below.
+                    Emails are sent <strong>only when a student rates 1 or 2 stars</strong> on any feedback score — sent to <strong>both the Student (reporter)</strong> and the <strong>Operations Team</strong> below. Normal 3–5 star reviews do not send emails.
                   </p>
                 </div>
 
